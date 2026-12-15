@@ -1,8 +1,7 @@
 --[[
-	StoryData  (ModuleScript)
-	Put in: ReplicatedStorage > StoryData
-
+	StoryData
 	All the story text lives here, so you can rewrite dialogue without touching code.
+	(It gets built into 1-GameServer.lua by tools/build.py.)
 
 	A line looks like:
 		{ speaker = "Theo", text = "Hi {name}!" }
@@ -271,6 +270,12 @@ StoryData.Escape = {
 		{ speaker = "Note", text = "\"Day 3 — Left a note on their locker. Blamed it on Milo. Now they'll let me walk them home ♡\"" },
 		{ speaker = "You", text = "(...It was him. It was always him.)", effect = "flicker" },
 		{ text = "(You took the heart-shaped key.)" },
+	},
+	polaroids = {
+		{ text = "(A corkboard covered in polaroids.)" },
+		{ text = "(You walking home. You at the café. You waiting for the bus.)" },
+		{ text = "(You... asleep.)", effect = "flicker" },
+		{ speaker = "You", text = "(When did he take these...?)" },
 	},
 	doorLocked = {
 		{ text = "(Locked. There's a heart-shaped keyhole.)" },
