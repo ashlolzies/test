@@ -426,7 +426,6 @@ StoryData.Fortunes = {
 
 -- Things to buy at the Sakura Goods stall (with petals you collect)
 StoryData.ShopItems = {
-	{ id = "flashlight", name = "Paper Flashlight", price = 150, desc = "A little light for dark places. Click to turn it on and off." },
 	{ id = "charm", name = "Lucky Omamori", price = 100, desc = "A good luck charm. Gives you 30 more seconds to escape." },
 	{ id = "ears", name = "Bunny Ears", price = 80, desc = "Soft pink bunny ears. Very cute. Very innocent." },
 	{ id = "trail", name = "Petal Trail", price = 120, desc = "Sakura petals follow you wherever you walk." },
@@ -436,7 +435,106 @@ StoryData.ShopItems = {
 -- then paste each pass ID here. While it's 0 the pass shows as "coming soon".
 StoryData.GamePasses = {
 	{ id = 0, grants = "vip", name = "VIP Regular", desc = "Double petals forever, plus a pink name." },
-	{ id = 0, grants = "flashlight", name = "Flashlight", desc = "Get the Paper Flashlight without saving up." },
+}
+
+---------------------------------------------------------------------
+-- Lobby people. Each time you talk to someone you get the next set of lines
+-- (it loops back to the start). EVERYTHING BELOW IS DRAFT DIALOGUE written
+-- by Claude to fill the gap. Rewrite it however you like.
+---------------------------------------------------------------------
+
+StoryData.LobbyPeople = {
+	fumiko = {
+		name = "Fumiko", -- runs the Sakura Goods stall
+		talk = {
+			{ -- DRAFT
+				{ speaker = "Fumiko", text = "Oh! A new face. Welcome to Sakura Street, dear." },
+				{ speaker = "Fumiko", text = "Everything on this counter is lucky. Probably. Have a look around." },
+			},
+			{ -- DRAFT
+				{ speaker = "Fumiko", text = "You're working at the café? Theo's place?" },
+				{ speaker = "Fumiko", text = "Lovely man. Always buys the most expensive charms. Never says who they're for." },
+			},
+			{ -- DRAFT
+				{ speaker = "Fumiko", text = "That poster on the board... Milo used to buy a ramune here every evening." },
+				{ speaker = "Fumiko", text = "Lemon. Always lemon. I keep one in the cooler, just in case." },
+			},
+		},
+	},
+	pip = {
+		name = "Pip", -- the little kid with the donation box
+		talk = {
+			{ -- DRAFT
+				{ speaker = "Pip", text = "Hi! I'm saving up for more lanterns so the street is never dark." },
+				{ speaker = "Pip", text = "If you want to help, you can put something in the box. You don't have to!" },
+			},
+			{ -- DRAFT
+				{ speaker = "Pip", text = "My mum says don't walk home alone after the festival." },
+				{ speaker = "Pip", text = "I asked why and she just made me another rice ball." },
+			},
+		},
+	},
+	sato = {
+		name = "Mr. Sato", -- sweeps the shrine
+		talk = {
+			{ -- DRAFT
+				{ speaker = "Mr. Sato", text = "Mm. Petals every day. I sweep, they fall. We have an understanding." },
+			},
+			{ -- DRAFT
+				{ speaker = "Mr. Sato", text = "Pull a fortune if you like. The box is honest. People are less so." },
+			},
+			{ -- DRAFT
+				{ speaker = "Mr. Sato", text = "Some kids came up here asking the gods to find their friend." },
+				{ speaker = "Mr. Sato", text = "The gods are patient. I hope the friend is too." },
+			},
+		},
+	},
+	ume = {
+		name = "Grandma Ume", -- rings the shrine bell
+		talk = {
+			{ -- DRAFT
+				{ speaker = "Grandma Ume", text = "I ring it twice. Once for luck, once so he can hear it, wherever he is." },
+			},
+			{ -- DRAFT
+				{ speaker = "Grandma Ume", text = "My grandson loved this festival. He'd have liked you." },
+				{ speaker = "Grandma Ume", text = "He worked at that sweet little café, you know. Before." },
+			},
+		},
+	},
+	hina = {
+		name = "Hina", -- feeds the koi
+		talk = {
+			{ -- DRAFT
+				{ speaker = "Hina", text = "The orange one is called Biscuit. The white one bites. Don't tell her I said that." },
+			},
+			{ -- DRAFT
+				{ speaker = "Hina", text = "Milo and I used to feed them after his shifts. He'd bring leftover mochi." },
+				{ speaker = "Hina", text = "He said his boss always packed extra. Like he wanted him to stay longer." },
+			},
+		},
+	},
+	kenji = {
+		name = "Kenji", -- delivery guy walking up and down the street
+		talk = {
+			{ -- DRAFT
+				{ speaker = "Kenji", text = "Can't stop, can't stop, these taiyaki get cold in four minutes." },
+			},
+			{ -- DRAFT
+				{ speaker = "Kenji", text = "I deliver to the café sometimes. Theo always tips. Always asks who else is working that night." },
+			},
+		},
+	},
+	daichi = {
+		name = "Daichi", -- always at the arcade
+		talk = {
+			{ -- DRAFT
+				{ speaker = "Daichi", text = "Mochi Catch. Best game ever made. Beat my score and I'll... be sad, I guess." },
+			},
+			{ -- DRAFT
+				{ speaker = "Daichi", text = "Waiting for your friends? Play a round. They always take forever." },
+			},
+		},
+	},
 }
 
 return StoryData

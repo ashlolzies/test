@@ -455,7 +455,6 @@ local StoryData = (function()
 
 	-- Things to buy at the Sakura Goods stall (with petals you collect)
 	StoryData.ShopItems = {
-		{ id = "flashlight", name = "Paper Flashlight", price = 150, desc = "A little light for dark places. Click to turn it on and off." },
 		{ id = "charm", name = "Lucky Omamori", price = 100, desc = "A good luck charm. Gives you 30 more seconds to escape." },
 		{ id = "ears", name = "Bunny Ears", price = 80, desc = "Soft pink bunny ears. Very cute. Very innocent." },
 		{ id = "trail", name = "Petal Trail", price = 120, desc = "Sakura petals follow you wherever you walk." },
@@ -465,7 +464,106 @@ local StoryData = (function()
 	-- then paste each pass ID here. While it's 0 the pass shows as "coming soon".
 	StoryData.GamePasses = {
 		{ id = 0, grants = "vip", name = "VIP Regular", desc = "Double petals forever, plus a pink name." },
-		{ id = 0, grants = "flashlight", name = "Flashlight", desc = "Get the Paper Flashlight without saving up." },
+	}
+
+	---------------------------------------------------------------------
+	-- Lobby people. Each time you talk to someone you get the next set of lines
+	-- (it loops back to the start). EVERYTHING BELOW IS DRAFT DIALOGUE written
+	-- by Claude to fill the gap. Rewrite it however you like.
+	---------------------------------------------------------------------
+
+	StoryData.LobbyPeople = {
+		fumiko = {
+			name = "Fumiko", -- runs the Sakura Goods stall
+			talk = {
+				{ -- DRAFT
+					{ speaker = "Fumiko", text = "Oh! A new face. Welcome to Sakura Street, dear." },
+					{ speaker = "Fumiko", text = "Everything on this counter is lucky. Probably. Have a look around." },
+				},
+				{ -- DRAFT
+					{ speaker = "Fumiko", text = "You're working at the café? Theo's place?" },
+					{ speaker = "Fumiko", text = "Lovely man. Always buys the most expensive charms. Never says who they're for." },
+				},
+				{ -- DRAFT
+					{ speaker = "Fumiko", text = "That poster on the board... Milo used to buy a ramune here every evening." },
+					{ speaker = "Fumiko", text = "Lemon. Always lemon. I keep one in the cooler, just in case." },
+				},
+			},
+		},
+		pip = {
+			name = "Pip", -- the little kid with the donation box
+			talk = {
+				{ -- DRAFT
+					{ speaker = "Pip", text = "Hi! I'm saving up for more lanterns so the street is never dark." },
+					{ speaker = "Pip", text = "If you want to help, you can put something in the box. You don't have to!" },
+				},
+				{ -- DRAFT
+					{ speaker = "Pip", text = "My mum says don't walk home alone after the festival." },
+					{ speaker = "Pip", text = "I asked why and she just made me another rice ball." },
+				},
+			},
+		},
+		sato = {
+			name = "Mr. Sato", -- sweeps the shrine
+			talk = {
+				{ -- DRAFT
+					{ speaker = "Mr. Sato", text = "Mm. Petals every day. I sweep, they fall. We have an understanding." },
+				},
+				{ -- DRAFT
+					{ speaker = "Mr. Sato", text = "Pull a fortune if you like. The box is honest. People are less so." },
+				},
+				{ -- DRAFT
+					{ speaker = "Mr. Sato", text = "Some kids came up here asking the gods to find their friend." },
+					{ speaker = "Mr. Sato", text = "The gods are patient. I hope the friend is too." },
+				},
+			},
+		},
+		ume = {
+			name = "Grandma Ume", -- rings the shrine bell
+			talk = {
+				{ -- DRAFT
+					{ speaker = "Grandma Ume", text = "I ring it twice. Once for luck, once so he can hear it, wherever he is." },
+				},
+				{ -- DRAFT
+					{ speaker = "Grandma Ume", text = "My grandson loved this festival. He'd have liked you." },
+					{ speaker = "Grandma Ume", text = "He worked at that sweet little café, you know. Before." },
+				},
+			},
+		},
+		hina = {
+			name = "Hina", -- feeds the koi
+			talk = {
+				{ -- DRAFT
+					{ speaker = "Hina", text = "The orange one is called Biscuit. The white one bites. Don't tell her I said that." },
+				},
+				{ -- DRAFT
+					{ speaker = "Hina", text = "Milo and I used to feed them after his shifts. He'd bring leftover mochi." },
+					{ speaker = "Hina", text = "He said his boss always packed extra. Like he wanted him to stay longer." },
+				},
+			},
+		},
+		kenji = {
+			name = "Kenji", -- delivery guy walking up and down the street
+			talk = {
+				{ -- DRAFT
+					{ speaker = "Kenji", text = "Can't stop, can't stop, these taiyaki get cold in four minutes." },
+				},
+				{ -- DRAFT
+					{ speaker = "Kenji", text = "I deliver to the café sometimes. Theo always tips. Always asks who else is working that night." },
+				},
+			},
+		},
+		daichi = {
+			name = "Daichi", -- always at the arcade
+			talk = {
+				{ -- DRAFT
+					{ speaker = "Daichi", text = "Mochi Catch. Best game ever made. Beat my score and I'll... be sad, I guess." },
+				},
+				{ -- DRAFT
+					{ speaker = "Daichi", text = "Waiting for your friends? Play a round. They always take forever." },
+				},
+			},
+		},
 	}
 
 	return StoryData
@@ -855,18 +953,52 @@ local Build = (function()
 	end
 
 	-- A tall festival banner (nobori)
-	function Build.nobori(parent, ground, text, color)
+	function Build.nobori(parent, ground, text, color, options)
+		options = options or {}
 		local flag = Build.make("Model", { Name = "Nobori" }, parent)
-		Build.cylinder(flag, "Pole", 11, 0.25, ground, Color3.fromRGB(60, 45, 40), M.Wood)
-		local cloth = Build.part(flag, "Cloth", Vector3.new(1.8, 6.5, 0.08), ground + Vector3.new(1, 7, 0), color, M.Fabric, { CanCollide = false })
+		local height = options.height or 11
+		Build.cylinder(flag, "Pole", height, 0.25, ground, Color3.fromRGB(60, 45, 40), M.Wood)
+		local clothHeight = height - 4.5
+		local cloth = Build.part(flag, "Cloth", Vector3.new(1.8, clothHeight, 0.08), ground + Vector3.new(1, height - 0.6 - clothHeight / 2, 0), color, M.Fabric, { CanCollide = false })
+		if options.trim then
+			-- a coloured strip along the top and down the pole side, different on every banner
+			Build.part(flag, "TrimTop", Vector3.new(1.8, 0.45, 0.1), ground + Vector3.new(1, height - 0.82, 0), options.trim, M.Fabric, { CanCollide = false })
+			Build.part(flag, "TrimSide", Vector3.new(0.25, clothHeight, 0.1), ground + Vector3.new(0.22, height - 0.6 - clothHeight / 2, 0), options.trim, M.Fabric, { CanCollide = false })
+		end
+		if options.dots then
+			for i = 1, 3 do
+				Build.part(flag, "Dot", Vector3.new(0.3, 0.3, 0.1), ground + Vector3.new(1.55, 1.3 + i * 0.5, 0), options.dots, M.Fabric, { CanCollide = false })
+			end
+		end
+		Build.part(flag, "CrossBar", Vector3.new(2, 0.12, 0.12), ground + Vector3.new(1, height - 0.55, 0), Color3.fromRGB(60, 45, 40), M.Wood, { CanCollide = false })
 		local chars = {}
 		for _, code in utf8.codes(text) do
 			table.insert(chars, utf8.char(code))
 		end
 		local vertical = table.concat(chars, "\n")
-		Build.sign(cloth, vertical, Enum.NormalId.Front, { color = Color3.new(1, 1, 1) })
-		Build.sign(cloth, vertical, Enum.NormalId.Back, { color = Color3.new(1, 1, 1) })
+		local textColor = options.textColor or Color3.new(1, 1, 1)
+		Build.sign(cloth, vertical, Enum.NormalId.Front, { color = textColor })
+		Build.sign(cloth, vertical, Enum.NormalId.Back, { color = textColor })
 		return flag
+	end
+
+	-- A picture on a surface. With an image ID it shows your picture; without one
+	-- it shows a grey placeholder box with its name, so you know what goes there.
+	function Build.artSurface(part, face, imageId, label)
+		local gui = Build.make("SurfaceGui", {
+			Name = "Art",
+			Face = face,
+			SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud,
+			PixelsPerStud = 50,
+			LightInfluence = 1,
+		}, part)
+		if imageId and imageId ~= "" then
+			Build.make("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = "rbxassetid://" .. imageId, ScaleType = Enum.ScaleType.Crop }, gui)
+		else
+			local frame = Build.make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(150, 150, 150), BorderSizePixel = 0 }, gui)
+			Build.make("TextLabel", { Size = UDim2.fromScale(0.9, 0.5), Position = UDim2.fromScale(0.05, 0.25), BackgroundTransparency = 1, Text = label .. "\n(placeholder)", TextScaled = true, FontFace = Build.SOFT, TextColor3 = Color3.fromRGB(60, 60, 60) }, frame)
+		end
+		return gui
 	end
 
 	-- Glowing fireflies floating inside an invisible box
@@ -1544,21 +1676,259 @@ local CafeWorld = (function()
 
 	return CafeWorld
 end)()
+local People = (function()
+	--[[
+		People: Roblox-style NPCs for the lobby (and later the café).
+
+		Each person is a normal R15 Roblox character with their own outfit colours,
+		a little hat or accessory built from parts, and something in their hands.
+		They play Roblox's standard idle/walk animations, and each one has an
+		"Action" (sweep, wipe, feed, ring, read, jar, carry, play) that the player's
+		screen layers on top as a small looping animation (see ClientUI, "NPC life").
+	]]
+
+	local Players = game:GetService("Players")
+	local Build = Build -- (already loaded above)
+
+	local People = {}
+
+	local M = Enum.Material
+	local V = Vector3.new
+
+	-- Roblox's own default R15 animations (free to use in any game)
+	People.ANIM = {
+		idle = "rbxassetid://507766388",
+		walk = "rbxassetid://507777826",
+	}
+
+	local function weld(part, target)
+		Build.make("WeldConstraint", { Part0 = part, Part1 = target }, part)
+	end
+
+	local function attach(model, target, name, size, offset, color, material, shape)
+		if not target then
+			return nil
+		end
+		local p = Build.part(model, name, size, target.CFrame * offset, color, material or M.SmoothPlastic, { Anchored = false, CanCollide = false, CanQuery = false, Massless = true, Shape = shape })
+		weld(p, target)
+		return p
+	end
+
+	-- Little hats and accessories made from parts
+	local HATS = {
+		bandana = function(model, head, color)
+			attach(model, head, "Bandana", V(1.25, 0.35, 1.25), CFrame.new(0, 0.35, 0), color, M.Fabric)
+			attach(model, head, "BandanaKnot", V(0.35, 0.3, 0.3), CFrame.new(0, 0.25, 0.65), color, M.Fabric)
+		end,
+		strawHat = function(model, head, color)
+			attach(model, head, "HatBrim", V(0.12, 2.6, 2.6), CFrame.new(0, 0.62, 0) * CFrame.Angles(0, 0, math.rad(90)), color, M.Fabric, Enum.PartType.Cylinder)
+			attach(model, head, "HatTop", V(0.6, 1.3, 1.3), CFrame.new(0, 0.9, 0) * CFrame.Angles(0, 0, math.rad(90)), color, M.Fabric, Enum.PartType.Cylinder)
+			attach(model, head, "HatBand", V(0.18, 1.34, 1.34), CFrame.new(0, 0.72, 0) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(200, 70, 80), M.Fabric, Enum.PartType.Cylinder)
+		end,
+		beanie = function(model, head, color)
+			attach(model, head, "Beanie", V(1.3, 0.7, 1.3), CFrame.new(0, 0.5, 0.02), color, M.Fabric)
+			attach(model, head, "Pompom", V(0.45, 0.45, 0.45), CFrame.new(0, 0.95, 0), Color3.fromRGB(255, 250, 245), M.Fabric, Enum.PartType.Ball)
+		end,
+		bun = function(model, head, color)
+			attach(model, head, "HairBun", V(0.7, 0.7, 0.7), CFrame.new(0, 0.55, 0.4), color, M.SmoothPlastic, Enum.PartType.Ball)
+			attach(model, head, "Hairpin", V(0.08, 0.08, 0.9), CFrame.new(0.15, 0.65, 0.4) * CFrame.Angles(0, math.rad(40), math.rad(20)), Color3.fromRGB(230, 120, 150), M.SmoothPlastic)
+		end,
+		cap = function(model, head, color)
+			attach(model, head, "Cap", V(1.25, 0.4, 1.25), CFrame.new(0, 0.5, 0), color, M.Fabric)
+			attach(model, head, "CapBrim", V(1.1, 0.1, 0.7), CFrame.new(0, 0.35, -0.85), color, M.Fabric)
+		end,
+		headband = function(model, head, color)
+			attach(model, head, "Headband", V(1.24, 0.22, 1.24), CFrame.new(0, 0.38, 0), color, M.Fabric)
+		end,
+	}
+
+	-- Things held in the hands
+	local PROPS = {
+		broom = function(model, hand)
+			attach(model, hand, "BroomHandle", V(0.22, 5, 0.22), CFrame.new(0, -1.6, -0.2), Color3.fromRGB(170, 130, 90), M.Wood)
+			attach(model, hand, "BroomHead", V(1.1, 0.9, 0.35), CFrame.new(0, -4.3, -0.2), Color3.fromRGB(205, 175, 110), M.Fabric)
+		end,
+		cloth = function(model, hand)
+			attach(model, hand, "Cloth", V(0.7, 0.12, 0.6), CFrame.new(0, -0.2, -0.1), Color3.fromRGB(170, 205, 230), M.Fabric)
+		end,
+		book = function(model, hand)
+			attach(model, hand, "Book", V(0.9, 1.2, 0.25), CFrame.new(0, -0.3, -0.5) * CFrame.Angles(math.rad(70), 0, 0), Color3.fromRGB(150, 80, 90), M.SmoothPlastic)
+		end,
+		jar = function(model, hand)
+			attach(model, hand, "Jar", V(0.9, 0.9, 0.9), CFrame.new(0, -0.35, -0.5) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(210, 235, 240), M.Glass, Enum.PartType.Cylinder)
+		end,
+		foodBag = function(model, hand)
+			attach(model, hand, "FoodBag", V(0.6, 0.8, 0.4), CFrame.new(0, -0.45, 0), Color3.fromRGB(240, 210, 150), M.Fabric)
+		end,
+	}
+
+	--[[
+		spec = {
+			id, name, ground (Vector3 on the floor), facing (Vector3 to look at),
+			skin, shirt, pants (Color3), hat = { kind, color }, prop = "broom", apron = Color3,
+			action = "sweep", walker = true/false,
+		}
+	]]
+	function People.spawn(parent, spec)
+		local desc = Instance.new("HumanoidDescription")
+		local skin = spec.skin or Color3.fromRGB(234, 196, 170)
+		desc.HeadColor = skin
+		desc.LeftArmColor = spec.sleeves or skin
+		desc.RightArmColor = spec.sleeves or skin
+		desc.TorsoColor = spec.shirt or Color3.fromRGB(240, 230, 220)
+		desc.LeftLegColor = spec.pants or Color3.fromRGB(80, 70, 80)
+		desc.RightLegColor = spec.pants or Color3.fromRGB(80, 70, 80)
+		if spec.small then -- children are a bit shorter
+			desc.HeightScale = 0.8
+			desc.WidthScale = 0.85
+			desc.DepthScale = 0.85
+		end
+
+		local ok, model = pcall(function()
+			return Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
+		end)
+		if not ok or not model then
+			warn("[MochiMoon] Couldn't make NPC " .. tostring(spec.name) .. ":", model)
+			return nil
+		end
+		model.Name = spec.name
+		local humanoid = model:FindFirstChildOfClass("Humanoid")
+		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+		humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+		humanoid.WalkSpeed = 7
+		local root = model:FindFirstChild("HumanoidRootPart")
+
+		-- stand exactly on the floor, whatever their height
+		local lift = humanoid.HipHeight + root.Size.Y / 2
+		model:PivotTo(CFrame.lookAt(spec.ground + V(0, lift, 0), V(spec.facing.X, spec.ground.Y + lift, spec.facing.Z)))
+		root.Anchored = not spec.walker
+		model.Parent = parent
+
+		local head = model:FindFirstChild("Head")
+		local torso = model:FindFirstChild("UpperTorso")
+		if spec.hat and HATS[spec.hat[1]] and head then
+			HATS[spec.hat[1]](model, head, spec.hat[2])
+		end
+		if spec.apron and torso then
+			attach(model, torso, "Apron", V(1.7, 1.9, 0.12), CFrame.new(0, -0.45, -0.52), spec.apron, M.Fabric)
+			attach(model, torso, "ApronPocket", V(0.8, 0.45, 0.06), CFrame.new(0, -0.75, -0.6), Color3.fromRGB(255, 250, 245), M.Fabric)
+		end
+		if spec.scarf and torso then
+			attach(model, torso, "Scarf", V(1.6, 0.35, 1.15), CFrame.new(0, 0.75, 0), spec.scarf, M.Fabric)
+		end
+		if spec.prop and PROPS[spec.prop] then
+			PROPS[spec.prop](model, model:FindFirstChild("RightHand"))
+		end
+		if spec.carry and torso then
+			attach(model, torso, "DeliveryBox", V(1.6, 1, 1.1), CFrame.new(0, -0.4, -1.05), Color3.fromRGB(200, 150, 100), M.Cardboard)
+			attach(model, torso, "BoxRibbon", V(1.62, 0.15, 1.12), CFrame.new(0, -0.15, -1.05), Color3.fromRGB(230, 90, 110), M.Fabric)
+		end
+
+		model:SetAttribute("Action", spec.action or "idle")
+		model:SetAttribute("Person", spec.id)
+
+		-- Roblox's standard idle animation, so they breathe and shift their weight
+		local animator = humanoid:FindFirstChildOfClass("Animator") or Build.make("Animator", {}, humanoid)
+		local idleTrack, walkTrack
+		pcall(function()
+			idleTrack = animator:LoadAnimation(Build.make("Animation", { AnimationId = People.ANIM.idle }))
+			idleTrack.Looped = true
+			idleTrack.Priority = Enum.AnimationPriority.Idle
+			idleTrack:Play(0.3)
+			if spec.walker then
+				walkTrack = animator:LoadAnimation(Build.make("Animation", { AnimationId = People.ANIM.walk }))
+				walkTrack.Looped = true
+				walkTrack.Priority = Enum.AnimationPriority.Movement
+			end
+		end)
+
+		local prompt = Build.prompt(root, "Talk", spec.name, 0, 9)
+		prompt.UIOffset = Vector2.new(0, 40)
+
+		local person = { model = model, humanoid = humanoid, root = root, prompt = prompt, walkTrack = walkTrack, spec = spec }
+		return person
+	end
+
+	-- Walk between points at a relaxed pace, pausing at each one.
+	-- Stops when someone talks to them (person.busy = true).
+	function People.wander(person, points, pause)
+		task.spawn(function()
+			local index = 1
+			while person.model.Parent do
+				if person.busy then
+					task.wait(0.5)
+				else
+					local target = points[index]
+					index = index % #points + 1
+					if person.walkTrack then
+						person.walkTrack:Play(0.25)
+						person.walkTrack:AdjustSpeed(person.humanoid.WalkSpeed / 12)
+					end
+					person.humanoid:MoveTo(target)
+					local reached = false
+					local conn = person.humanoid.MoveToFinished:Connect(function()
+						reached = true
+					end)
+					local start = os.clock()
+					while not reached and os.clock() - start < 20 and not person.busy do
+						task.wait(0.2)
+					end
+					conn:Disconnect()
+					if person.busy then
+						person.humanoid:MoveTo(person.root.Position)
+					end
+					if person.walkTrack then
+						person.walkTrack:Stop(0.35)
+					end
+					task.wait(pause or 4)
+				end
+			end
+		end)
+	end
+
+	-- Turn smoothly to look at a player while talking
+	function People.faceTowards(person, position)
+		if not person.root then
+			return
+		end
+		local from = person.root.Position
+		local look = Vector3.new(position.X, from.Y, position.Z)
+		if (look - from).Magnitude < 0.1 then
+			return
+		end
+		if person.root.Anchored then
+			local goal = CFrame.lookAt(from, look)
+			task.spawn(function()
+				local start = person.root.CFrame
+				for i = 1, 12 do
+					local a = i / 12
+					a = a * a * (3 - 2 * a)
+					person.root.CFrame = start:Lerp(goal, a)
+					task.wait(1 / 30)
+				end
+			end)
+		else
+			person.humanoid:MoveTo(from + (look - from).Unit * 0.1)
+		end
+	end
+
+	return People
+end)()
 local Lobby = (function()
 	--[[
-		Lobby
-		"Sakura Street": a little lantern festival at dusk.
+		Lobby: "Sakura Street", a little lantern festival at dusk.
 
-			- Spawn plaza with a notice board (read the posters...)
-			- Festival street with stalls: Sakura Goods (shop), Premium (gamepasses),
-			  free snacks (taiyaki, dango, ramune)
-			- A shrine with a bell and fortune papers (omikuji)
-			- A koi pond with a bridge. You can feed the koi.
-			- Glowing petals to collect everywhere (spend them at Sakura Goods)
-			- Four party cafés for 2-5 players
+			- Spawn plaza: notice board, leaderboards, Pip's lantern fund
+			- Festival street: Sakura Goods (Fumiko's trinket stall), Premium,
+			  free snacks, lots of different banners, Kenji doing deliveries
+			- Break Room: arcade machines (Mochi Catch), a ball to kick around
+			- Shrine: Mr. Sato sweeping, Grandma Ume ringing the bell, fortunes
+			- Koi pond: real water, rocky banks, a bridge with a little roof, Hina feeding the koi
+			- Waiting rooms (Table for Two...Five) at the end of the street
 	]]
 
 	local Build = Build -- (already loaded above)
+	local People = People -- (already loaded above)
 
 	local Lobby = {}
 
@@ -1566,12 +1936,12 @@ local Lobby = (function()
 	local P = Build.part
 	local V = Vector3.new
 
-	local PINK = Color3.fromRGB(255, 205, 220)
 	local CREAM = Color3.fromRGB(255, 246, 235)
 	local DARK_WOOD = Color3.fromRGB(100, 70, 55)
+	local MID_WOOD = Color3.fromRGB(150, 100, 72)
 	local STONE = Color3.fromRGB(205, 196, 188)
 	local PATH = Color3.fromRGB(196, 188, 180)
-	local TEXT = Color3.fromRGB(150, 70, 100)
+	local RED = Color3.fromRGB(200, 55, 45)
 	local LANTERNS = { Color3.fromRGB(255, 150, 170), Color3.fromRGB(255, 226, 170), Color3.fromRGB(255, 120, 120), Color3.fromRGB(250, 245, 235) }
 
 	local HUTS = { { 2, "Table for Two" }, { 3, "Table for Three" }, { 4, "Table for Four" }, { 5, "Table for Five" } }
@@ -1582,35 +1952,66 @@ local Lobby = (function()
 		for i = 0, steps do
 			local pos = from + dir.Unit * (i * 4.5)
 			local jitter = ((i * 37) % 7 - 3) * 0.08
-			P(parent, "PathStone", V(width, 0.4, 3.6), CFrame.lookAt(pos + V(jitter, 0.1, 0), pos + dir + V(0, 0.1, 0)), PATH, M.Slate)
+			local turn = ((i * 53) % 5 - 2) * 1.5
+			P(parent, "PathStone", V(width, 0.4, 3.6), CFrame.lookAt(pos + V(jitter, 0.1, 0), pos + dir + V(0, 0.1, 0)) * CFrame.Angles(0, math.rad(turn), 0), PATH, M.Slate)
 		end
 	end
+
+	-- small helpers for clutter
+	local function box(parent, name, size, cf, color, material)
+		return P(parent, name, size, cf, color, material or M.SmoothPlastic, { CanCollide = false })
+	end
+	local function jar(parent, bottom, height, diameter, color, lidColor)
+		Build.cylinder(parent, "Jar", height, diameter, bottom, color, M.Glass, { CanCollide = false, Transparency = 0.25 })
+		Build.cylinder(parent, "JarLid", 0.12, diameter * 1.05, bottom + V(0, height, 0), lidColor or Color3.fromRGB(230, 200, 160), M.Wood, { CanCollide = false })
+	end
+	local function books(parent, cf, count, seed)
+		local x = 0
+		for i = 1, count do
+			local w = 0.18 + ((i * seed) % 3) * 0.06
+			local h = 0.8 + ((i * seed * 7) % 4) * 0.1
+			local colors = { Color3.fromRGB(180, 90, 100), Color3.fromRGB(110, 140, 180), Color3.fromRGB(230, 200, 140), Color3.fromRGB(140, 170, 120), Color3.fromRGB(200, 160, 200), Color3.fromRGB(240, 235, 225) }
+			local tilt = (i == count and seed % 2 == 0) and 12 or 0
+			box(parent, "Book", V(w, h, 0.7), cf * CFrame.new(x + w / 2, h / 2, 0) * CFrame.Angles(0, 0, math.rad(tilt)), colors[(i * seed) % #colors + 1])
+			x += w + 0.02
+		end
+	end
+
+	---------------------------------------------------------------------
+	-- Terrain (grass + far mountains). The pond water is dug in buildPond.
+	---------------------------------------------------------------------
 
 	local function buildTerrain()
 		local terrain = workspace:FindFirstChildOfClass("Terrain")
 		if not terrain then
-			return false
+			return nil
 		end
 		terrain:FillBlock(CFrame.new(0, -6, 0), V(420, 12, 420), M.Grass)
-		terrain:FillBlock(CFrame.new(-78, -2, 30), V(48, 4, 38), M.Water)
-		terrain:FillBlock(CFrame.new(-78, -4.5, 30), V(48, 1, 38), M.Sand)
 		for i, x in ipairs({ -170, -40, 90, 200 }) do
 			local radius = 95 + (i % 2) * 25
 			local center = V(x, -40, -300)
 			terrain:FillBall(center, radius, M.Rock)
 			terrain:FillBall(center + V(0, radius * 0.72, 0), radius * 0.38, M.Snow)
 		end
-		return true
+		return terrain
 	end
 
 	---------------------------------------------------------------------
-	-- Party cafés
+	-- Waiting rooms (the party cafés)
 	---------------------------------------------------------------------
 
-	local function buildHut(parent, center, capacity, name)
+	local HUT_PALETTES = {
+		{ wall = Color3.fromRGB(250, 222, 230), accent = Color3.fromRGB(235, 140, 170), cushion = Color3.fromRGB(255, 225, 150) },
+		{ wall = Color3.fromRGB(232, 228, 250), accent = Color3.fromRGB(160, 140, 220), cushion = Color3.fromRGB(255, 200, 210) },
+		{ wall = Color3.fromRGB(226, 242, 230), accent = Color3.fromRGB(120, 180, 140), cushion = Color3.fromRGB(250, 235, 200) },
+		{ wall = Color3.fromRGB(252, 236, 214), accent = Color3.fromRGB(230, 150, 100), cushion = Color3.fromRGB(200, 220, 255) },
+	}
+
+	local function buildHut(parent, center, capacity, name, index, Config)
 		local hut = Build.make("Model", { Name = "PartyCafe_" .. capacity }, parent)
 		local c = center
-		local wall = Color3.fromRGB(250, 222, 230)
+		local pal = HUT_PALETTES[index]
+		local wall = pal.wall
 
 		P(hut, "Step", V(14, 0.5, 2), c + V(0, 0.05, 8), STONE, M.Slate)
 		P(hut, "Floor", V(18, 1, 14), c + V(0, 0.1, 0), Color3.fromRGB(196, 146, 112), M.WoodPlanks)
@@ -1627,26 +2028,82 @@ local Lobby = (function()
 		P(hut, "RoofTop", V(15, 1, 11), c + V(0, 13, 0), DARK_WOOD, M.WoodPlanks)
 		P(hut, "Ridge", V(16, 0.6, 1.2), c + V(0, 13.8, 0), Color3.fromRGB(70, 50, 40), M.Wood)
 
+		-- curtain strips over the door (plain cloth, slightly uneven)
 		for i = -1, 1 do
-			local panel = P(hut, "Noren", V(3.9, 2.4, 0.08), c + V(i * 4, 7.4, 7.05), Color3.fromRGB(235, 140, 170), M.Fabric, { CanCollide = false })
-			Build.sign(panel, ({ "カ", "フ", "ェ" })[i + 2], Enum.NormalId.Back, { color = Color3.new(1, 1, 1) })
+			P(hut, "Noren", V(3.9, 2.4 + (i == 0 and 0.15 or 0), 0.08), c + V(i * 4, 7.4, 7.05), pal.accent, M.Fabric, { CanCollide = false })
 		end
 
-		-- Inside: a cozy table, a window painting, a lamp
-		local rug = P(hut, "Rug", V(13, 0.1, 9), c + V(0, 0.65, 0), Color3.fromRGB(255, 232, 238), M.Fabric)
-		Build.sign(rug, "wait here for your friends", Enum.NormalId.Top, { color = TEXT })
-		Build.roundTable(hut, c + V(0, 0.6, -2.5))
-		for side = -1, 1, 2 do
-			local pos = c + V(3.6 * side, 0.6, -2.5)
-			Build.chair(hut, CFrame.lookAt(pos, c + V(0, 0.6, -2.5)), side < 0 and Color3.fromRGB(255, 225, 150) or Color3.fromRGB(185, 212, 255))
+		-- Inside: low table, cushions, tea set
+		P(hut, "Rug", V(12, 0.1, 8), c + V(0, 0.65, -0.5), Color3.fromRGB(255, 240, 232), M.Fabric)
+		P(hut, "RugBorder", V(12.4, 0.08, 8.4), c + V(0, 0.62, -0.5), pal.accent, M.Fabric)
+		P(hut, "LowTable", V(5, 0.4, 3.2), c + V(0, 2, -1), Color3.fromRGB(150, 100, 72), M.Wood)
+		for _, x in ipairs({ -2.2, 2.2 }) do
+			for _, z in ipairs({ -2.3, 0.3 }) do
+				P(hut, "TableLeg", V(0.4, 1.3, 0.4), c + V(x, 1.15, z), DARK_WOOD, M.Wood)
+			end
 		end
-		Build.cylinder(hut, "Candle", 0.6, 0.4, c + V(0, 4.2, -2.5), CREAM)
-		local flame = Build.ball(hut, "Flame", 0.28, c + V(0, 4.95, -2.5), Color3.fromRGB(255, 200, 120), M.Neon, { CanCollide = false })
-		Build.light(flame, 0.8, 10, Color3.fromRGB(255, 180, 110))
-		local lamp = Build.ball(hut, "Lamp", 1.2, c + V(0, 9.5, 0), Color3.fromRGB(255, 235, 205), M.Neon, { CanCollide = false })
-		Build.light(lamp, 1, 18, Color3.fromRGB(255, 214, 170), true)
+		for k = 1, capacity do
+			local angle = (k / capacity) * math.pi * 2 + 0.3
+			local pos = c + V(math.cos(angle) * 4.2, 0.85, -1 + math.sin(angle) * 3.2)
+			local cushion = P(hut, "Cushion", V(2.2, 0.5, 2.2), CFrame.new(pos) * CFrame.Angles(0, angle + k * 0.2, 0), (k % 2 == 0) and pal.cushion or CREAM, M.Fabric)
+			Build.make("Seat", { Name = "CushionSeat", Size = V(2, 0.2, 2), CFrame = cushion.CFrame * CFrame.new(0, 0.2, 0), Anchored = true, Transparency = 1, CanCollide = false }, hut)
+		end
+		-- teapot + cups + a plate of dango on the table
+		local top = c + V(0, 2.2, -1)
+		Build.ball(hut, "Teapot", 0.9, top + V(-1, 0.4, 0), Color3.fromRGB(120, 150, 130), M.SmoothPlastic, { CanCollide = false })
+		box(hut, "TeapotSpout", V(0.5, 0.15, 0.15), CFrame.new(top + V(-0.4, 0.5, 0)) * CFrame.Angles(0, 0, math.rad(30)), Color3.fromRGB(120, 150, 130))
+		box(hut, "TeapotLid", V(0.35, 0.12, 0.35), CFrame.new(top + V(-1, 0.9, 0)), Color3.fromRGB(100, 130, 110))
+		for k = 1, math.min(capacity, 4) do
+			Build.cylinder(hut, "TeaCup", 0.35, 0.4, top + V(0.4 + (k % 2) * 0.7, 0, -0.8 + math.floor((k - 1) / 2) * 1.4), CREAM, M.SmoothPlastic, { CanCollide = false })
+		end
+		Build.cylinder(hut, "Plate", 0.08, 1.1, top + V(1.5, 0, 0.6), Color3.new(1, 1, 1), M.SmoothPlastic, { CanCollide = false })
+		for k = 0, 2 do
+			Build.ball(hut, "Dango", 0.3, top + V(1.2 + k * 0.3, 0.2, 0.6), ({ Color3.fromRGB(255, 190, 205), Color3.fromRGB(255, 250, 240), Color3.fromRGB(170, 210, 150) })[k + 1], M.SmoothPlastic, { CanCollide = false })
+		end
+
+		-- Back wall: hanging scroll (your art), shelf with books and jars, clock
+		local scroll = P(hut, "Scroll", V(2.2, 5.4, 0.1), c + V(-4.5, 6.4, -5.9), Color3.fromRGB(245, 238, 225), M.Fabric, { CanCollide = false })
+		Build.artSurface(scroll, Enum.NormalId.Front, Config.ART.hutScroll, "Waiting room scroll")
+		box(hut, "ScrollRod", V(2.6, 0.2, 0.2), CFrame.new(c + V(-4.5, 9.2, -5.85)), DARK_WOOD, M.Wood)
+		box(hut, "ScrollWeight", V(2.4, 0.18, 0.18), CFrame.new(c + V(-4.5, 3.6, -5.85)), DARK_WOOD, M.Wood)
+		local shelfCF = CFrame.new(c + V(3.2, 6.2, -5.6))
+		box(hut, "Shelf", V(6, 0.2, 1), shelfCF, MID_WOOD, M.Wood)
+		box(hut, "Shelf2", V(6, 0.2, 1), shelfCF * CFrame.new(0, 1.8, 0), MID_WOOD, M.Wood)
+		books(hut, shelfCF * CFrame.new(-2.8, 0.1, 0), 6, index + 2)
+		jar(hut, (shelfCF * CFrame.new(0.9, 0.1, 0)).Position, 0.7, 0.55, Color3.fromRGB(255, 220, 230))
+		jar(hut, (shelfCF * CFrame.new(1.8, 0.1, 0)).Position, 0.5, 0.45, Color3.fromRGB(220, 240, 255), Color3.fromRGB(200, 120, 140))
+		Build.plant(hut, (shelfCF * CFrame.new(-1.8, 1.9, 0)).Position, 0.6)
+		books(hut, shelfCF * CFrame.new(0, 1.9, 0), 4, index + 5)
+		-- a little cat plush on the top shelf, looking slightly the wrong way
+		local cat = Build.ball(hut, "CatPlush", 0.8, (shelfCF * CFrame.new(2.4, 2.35, 0)).Position, Color3.fromRGB(250, 245, 240), M.Fabric, { CanCollide = false })
+		for _, dx in ipairs({ -0.22, 0.22 }) do
+			box(hut, "CatEar", V(0.2, 0.25, 0.2), cat.CFrame * CFrame.new(dx, 0.4, 0) * CFrame.Angles(0, math.rad(60), 0), Color3.fromRGB(250, 245, 240), M.Fabric)
+		end
+		box(hut, "Clock", V(1.3, 1.3, 0.15), CFrame.new(c + V(0, 8.5, -5.9)), CREAM, M.Wood)
+		box(hut, "ClockHand", V(0.06, 0.5, 0.05), CFrame.new(c + V(0, 8.7, -5.8)) * CFrame.Angles(0, 0, math.rad(-35)), Color3.fromRGB(60, 40, 40))
+
+		-- side walls: window with curtains, coat hooks, a lamp
+		box(hut, "Window", V(0.2, 3.2, 4), CFrame.new(c + V(-7.95, 6, -1)), Color3.fromRGB(255, 225, 190), M.Neon)
+		box(hut, "WindowFrame", V(0.25, 0.25, 4.4), CFrame.new(c + V(-7.9, 6, -1)), DARK_WOOD, M.Wood)
+		for _, z in ipairs({ -3.3, 1.3 }) do
+			box(hut, "Curtain", V(0.15, 3.8, 1.2), CFrame.new(c + V(-7.85, 6, z)), pal.accent, M.Fabric)
+		end
+		for k = 0, 2 do
+			box(hut, "Hook", V(0.4, 0.15, 0.15), CFrame.new(c + V(7.85, 7, -3 + k * 1.5)), DARK_WOOD, M.Wood)
+		end
+		box(hut, "Scarf", V(0.15, 2.2, 0.8), CFrame.new(c + V(7.8, 5.9, -1.5)) * CFrame.Angles(math.rad(6), 0, 0), pal.cushion, M.Fabric)
+		Build.cylinder(hut, "LampPole", 4, 0.2, c + V(6.3, 0.6, -4.6), DARK_WOOD, M.Wood, { CanCollide = false })
+		local shade = Build.cylinder(hut, "LampShade", 1.1, 1.5, c + V(6.3, 4.4, -4.6), Color3.fromRGB(255, 240, 220), M.Fabric, { CanCollide = false })
+		Build.light(shade, 0.9, 14, Color3.fromRGB(255, 205, 160), true)
+		Build.plant(hut, c + V(-6.6, 0.6, 4.6), 1)
+		-- a stack of board games in the corner
+		for k = 0, 2 do
+			box(hut, "BoardGame", V(1.8 - k * 0.15, 0.3, 1.2), CFrame.new(c + V(6.2, 0.8 + k * 0.32, 4.4)) * CFrame.Angles(0, math.rad(k * 9 - 6), 0), ({ pal.accent, CREAM, pal.cushion })[k + 1])
+		end
 		Build.paperLantern(hut, c + V(-9.6, 8.6, 7.6), LANTERNS[1])
-		Build.paperLantern(hut, c + V(9.6, 8.6, 7.6), LANTERNS[1])
+		Build.paperLantern(hut, c + V(9.6, 8.6, 7.6), LANTERNS[2])
+		local lamp = Build.ball(hut, "CeilingLamp", 1.2, c + V(0, 9.5, -1), Color3.fromRGB(255, 235, 205), M.Neon, { CanCollide = false })
+		Build.light(lamp, 1, 18, Color3.fromRGB(255, 214, 170), true)
 
 		local zone = P(hut, "Zone", V(15, 9, 12), c + V(0, 5, 0.5), Color3.new(1, 1, 1), M.SmoothPlastic, { Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false })
 		local status = Build.label(lintel, "0 / " .. capacity, 6, 220, 48)
@@ -1655,18 +2112,252 @@ local Lobby = (function()
 	end
 
 	---------------------------------------------------------------------
+	-- Sakura Goods: Fumiko's trinket stall
+	---------------------------------------------------------------------
+
+	local function buildGoods(parent, cf, refs)
+		local shop = Build.make("Model", { Name = "SakuraGoods" }, parent)
+		local wood = Color3.fromRGB(150, 104, 74)
+		local rose = Color3.fromRGB(236, 150, 172)
+
+		P(shop, "Deck", V(13, 0.5, 9), cf * CFrame.new(0, 0.25, -1), Color3.fromRGB(170, 120, 85), M.WoodPlanks)
+		P(shop, "BackWall", V(13, 9, 0.6), cf * CFrame.new(0, 4.8, -5.2), Color3.fromRGB(245, 232, 215), M.Plaster)
+		for _, x in ipairs({ -6.2, 6.2 }) do
+			P(shop, "Post", V(0.6, 10, 0.6), cf * CFrame.new(x, 5, 3.2), DARK_WOOD, M.Wood)
+			P(shop, "SideWall", V(0.4, 9, 8), cf * CFrame.new(x, 4.8, -1), Color3.fromRGB(245, 232, 215), M.Plaster)
+		end
+		-- tiled roof, two slopes and a ridge
+		P(shop, "RoofFront", V(15, 0.5, 6.4), cf * CFrame.new(0, 10.6, 1.6) * CFrame.Angles(math.rad(22), 0, 0), Color3.fromRGB(70, 58, 62), M.Slate)
+		P(shop, "RoofBack", V(15, 0.5, 6.4), cf * CFrame.new(0, 10.6, -3.6) * CFrame.Angles(math.rad(-22), 0, 0), Color3.fromRGB(70, 58, 62), M.Slate)
+		P(shop, "Ridge", V(15.4, 0.6, 0.8), cf * CFrame.new(0, 11.9, -1), Color3.fromRGB(55, 45, 48), M.Slate)
+
+		-- hanging wooden sign on two cords
+		local sign = P(shop, "Sign", V(6.5, 1.6, 0.3), cf * CFrame.new(0, 8.3, 3.6) * CFrame.Angles(0, 0, math.rad(-1.5)), Color3.fromRGB(110, 76, 58), M.Wood)
+		Build.sign(sign, "Sakura Goods", Enum.NormalId.Front, { color = Color3.fromRGB(255, 236, 214) })
+		for _, x in ipairs({ -2.6, 2.6 }) do
+			box(shop, "Cord", V(0.08, 1.4, 0.08), cf * CFrame.new(x, 9.7, 3.6), Color3.fromRGB(60, 40, 35))
+		end
+		-- short noren curtain under the roof edge
+		for i = -2, 2 do
+			box(shop, "Noren", V(2.4, 1.2, 0.06), cf * CFrame.new(i * 2.5, 9.3, 3.9), (i % 2 == 0) and rose or CREAM, M.Fabric)
+		end
+
+		-- the counter, covered in trinkets
+		local counter = P(shop, "Counter", V(10, 3.2, 2.4), cf * CFrame.new(0, 2.1, 1.6), wood, M.WoodPlanks)
+		P(shop, "CounterTop", V(10.4, 0.25, 2.8), cf * CFrame.new(0, 3.8, 1.6), Color3.fromRGB(230, 205, 175), M.Wood)
+		box(shop, "Runner", V(10.5, 0.05, 1.2), cf * CFrame.new(0, 3.95, 1.6), rose, M.Fabric)
+		local topCF = cf * CFrame.new(0, 3.93, 1.6)
+		-- tray of omamori charms
+		box(shop, "CharmTray", V(2.2, 0.15, 1.2), topCF * CFrame.new(-3.6, 0.08, 0), Color3.fromRGB(120, 80, 60), M.Wood)
+		for k = 0, 5 do
+			box(shop, "Omamori", V(0.28, 0.5, 0.08), topCF * CFrame.new(-4.4 + k * 0.32, 0.4, (k % 2) * 0.2 - 0.1) * CFrame.Angles(math.rad(-20), 0, math.rad((k % 3 - 1) * 6)), ({ RED, rose, Color3.fromRGB(120, 160, 220), Color3.fromRGB(240, 200, 90) })[k % 4 + 1], M.Fabric)
+		end
+		-- candy jar
+		jar(shop, (topCF * CFrame.new(-1.6, 0, 0.1)).Position, 1.1, 0.9, Color3.fromRGB(230, 245, 255), Color3.fromRGB(230, 120, 150))
+		for k = 0, 7 do
+			Build.ball(shop, "Candy", 0.22, (topCF * CFrame.new(-1.6 + math.cos(k) * 0.22, 0.2 + (k % 3) * 0.2, 0.1 + math.sin(k) * 0.22)).Position, ({ Color3.fromRGB(255, 160, 190), Color3.fromRGB(255, 230, 140), Color3.fromRGB(170, 220, 255) })[k % 3 + 1], M.SmoothPlastic, { CanCollide = false })
+		end
+		-- daruma doll
+		local daruma = Build.ball(shop, "Daruma", 0.9, (topCF * CFrame.new(0, 0.42, -0.2)).Position, RED, M.SmoothPlastic, { CanCollide = false })
+		box(shop, "DarumaFace", V(0.5, 0.42, 0.1), daruma.CFrame * CFrame.new(0, 0.05, 0.4), Color3.fromRGB(255, 240, 225))
+		-- lucky cat
+		local catBody = box(shop, "LuckyCat", V(0.7, 0.8, 0.6), topCF * CFrame.new(1.3, 0.4, -0.1), Color3.new(1, 1, 1))
+		box(shop, "LuckyCatHead", V(0.75, 0.6, 0.6), catBody.CFrame * CFrame.new(0, 0.65, 0), Color3.new(1, 1, 1))
+		box(shop, "LuckyCatPaw", V(0.2, 0.45, 0.2), catBody.CFrame * CFrame.new(0.4, 0.75, 0.05) * CFrame.Angles(0, 0, math.rad(-15)), Color3.new(1, 1, 1))
+		box(shop, "LuckyCatBib", V(0.5, 0.2, 0.62), catBody.CFrame * CFrame.new(0, 0.35, 0), RED, M.Fabric)
+		-- postcard stand
+		box(shop, "CardStand", V(1.2, 0.9, 0.5), topCF * CFrame.new(2.8, 0.45, -0.2) * CFrame.Angles(math.rad(-15), 0, 0), Color3.fromRGB(120, 80, 60), M.Wood)
+		for k = 0, 2 do
+			box(shop, "Postcard", V(0.35, 0.5, 0.04), topCF * CFrame.new(2.45 + k * 0.38, 0.75, 0) * CFrame.Angles(math.rad(-15), 0, math.rad((k - 1) * 4)), ({ Color3.fromRGB(255, 210, 220), Color3.fromRGB(200, 230, 250), Color3.fromRGB(250, 240, 200) })[k + 1])
+		end
+		-- tiny shop bell and a cash box
+		Build.ball(shop, "CounterBell", 0.35, (topCF * CFrame.new(4.3, 0.18, 0.5)).Position, Color3.fromRGB(220, 180, 90), M.Metal, { CanCollide = false })
+		box(shop, "CashBox", V(0.9, 0.5, 0.6), topCF * CFrame.new(4.2, 0.25, -0.4), Color3.fromRGB(150, 160, 170), M.Metal)
+
+		-- back shelves full of little things
+		for level = 0, 2 do
+			local shelfCF = cf * CFrame.new(0, 2.6 + level * 2, -4.5)
+			box(shop, "Shelf", V(11, 0.2, 1.2), shelfCF, MID_WOOD, M.Wood)
+			for k = 0, 9 do
+				local x = -5 + k * 1.1 + ((k * level) % 3) * 0.08
+				local kind = (k + level) % 4
+				local color = ({ rose, CREAM, Color3.fromRGB(170, 210, 240), Color3.fromRGB(250, 220, 140), Color3.fromRGB(190, 220, 170) })[(k * 3 + level) % 5 + 1]
+				if kind == 0 then
+					jar(shop, (shelfCF * CFrame.new(x, 0.1, 0)).Position, 0.6, 0.5, color)
+				elseif kind == 1 then
+					Build.ball(shop, "Plush", 0.6, (shelfCF * CFrame.new(x, 0.4, 0)).Position, color, M.Fabric, { CanCollide = false })
+				elseif kind == 2 then
+					box(shop, "GiftBox", V(0.6, 0.5, 0.6), shelfCF * CFrame.new(x, 0.35, 0) * CFrame.Angles(0, math.rad(k * 13), 0), color)
+				else
+					Build.ball(shop, "MiniDaruma", 0.5, (shelfCF * CFrame.new(x, 0.35, 0)).Position, RED, M.SmoothPlastic, { CanCollide = false })
+				end
+			end
+		end
+
+		-- wind chimes along the front
+		for k = 0, 3 do
+			local pos = cf * CFrame.new(-4.5 + k * 3, 8.6, 3.2)
+			box(shop, "ChimeString", V(0.04, 1, 0.04), pos * CFrame.new(0, -0.5, 0), Color3.fromRGB(240, 240, 240))
+			Build.ball(shop, "Chime", 0.45, (pos * CFrame.new(0, -1.2, 0)).Position, ({ Color3.fromRGB(200, 230, 255), rose, Color3.fromRGB(255, 240, 200), Color3.fromRGB(200, 240, 210) })[k + 1], M.Glass, { CanCollide = false, Transparency = 0.2 })
+		end
+		-- crates, a potted plant and lanterns outside
+		for k = 0, 2 do
+			box(shop, "Crate", V(1.6, 1.2, 1.6), cf * CFrame.new(7.4, 0.6 + (k == 2 and 1.2 or 0), 1 + (k == 1 and 1.7 or 0)) * CFrame.Angles(0, math.rad(k * 11), 0), Color3.fromRGB(190, 150, 105), M.WoodPlanks)
+		end
+		Build.plant(shop, (cf * CFrame.new(-7.4, 0, 2.2)).Position, 1.2)
+		Build.paperLantern(shop, (cf * CFrame.new(-6.2, 7.6, 3.6)).Position, LANTERNS[2])
+		Build.paperLantern(shop, (cf * CFrame.new(6.2, 7.6, 3.6)).Position, LANTERNS[1])
+
+		refs.shopPrompt = Build.prompt(counter, "Browse", "Sakura Goods", 0, 10)
+		refs.shopkeeperSpot = { ground = (cf * CFrame.new(0, 0.5, -1.2)).Position, facing = (cf * CFrame.new(0, 0.5, 6)).Position }
+		return shop
+	end
+
+	---------------------------------------------------------------------
+	-- Break Room: arcade machines, a ball, snacks, places to sit
+	---------------------------------------------------------------------
+
+	local function buildArcade(parent, center, refs, Config)
+		local room = Build.make("Model", { Name = "BreakRoom" }, parent)
+		local c = center
+		P(room, "Deck", V(26, 0.6, 18), c + V(0, 0.3, 0), Color3.fromRGB(176, 128, 92), M.WoodPlanks)
+		for _, x in ipairs({ -12.5, 0, 12.5 }) do
+			for _, z in ipairs({ -8.5, 8.5 }) do
+				P(room, "Post", V(0.7, 10, 0.7), c + V(x, 5.3, z), DARK_WOOD, M.Wood)
+			end
+		end
+		P(room, "RoofL", V(28, 0.5, 10.5), CFrame.new(c + V(0, 11.4, -4.6)) * CFrame.Angles(math.rad(-16), 0, 0), Color3.fromRGB(80, 62, 66), M.Slate)
+		P(room, "RoofR", V(28, 0.5, 10.5), CFrame.new(c + V(0, 11.4, 4.6)) * CFrame.Angles(math.rad(16), 0, 0), Color3.fromRGB(80, 62, 66), M.Slate)
+		P(room, "Ridge", V(28.4, 0.6, 0.9), c + V(0, 12.9, 0), Color3.fromRGB(60, 46, 50), M.Slate)
+		P(room, "BackWall", V(26, 8, 0.4), c + V(0, 4.6, -8.8), Color3.fromRGB(245, 230, 215), M.Plaster)
+		Build.lanternString(room, c + V(-12.5, 9.6, -8.5), c + V(12.5, 9.6, -8.5), 9, LANTERNS)
+		Build.lanternString(room, c + V(-12.5, 9.6, 8.5), c + V(12.5, 9.6, 8.5), 9, LANTERNS)
+		local sign = P(room, "Sign", V(6, 1.4, 0.3), c + V(0, 9, 8.9), Color3.fromRGB(110, 76, 58), M.Wood)
+		Build.sign(sign, "Break Room", Enum.NormalId.Back, { color = Color3.fromRGB(255, 236, 214) })
+		Build.sign(sign, "Break Room", Enum.NormalId.Front, { color = Color3.fromRGB(255, 236, 214) })
+
+		-- two arcade machines against the back wall
+		refs.arcade = {}
+		for i, x in ipairs({ -8, -3.5 }) do
+			local base = c + V(x, 0.6, -7)
+			local body = (i == 1) and Color3.fromRGB(236, 150, 172) or Color3.fromRGB(150, 140, 220)
+			P(room, "Cabinet", V(3.4, 6.4, 2.6), base + V(0, 3.2, 0), body, M.SmoothPlastic)
+			local screen = P(room, "Screen", V(2.6, 2, 0.1), CFrame.new(base + V(0, 4.3, 1.2)) * CFrame.Angles(math.rad(-10), 0, 0), Color3.fromRGB(20, 16, 24), M.SmoothPlastic, { CanCollide = false })
+			local screenGui = Build.artSurface(screen, Enum.NormalId.Back, Config.ART.arcadeScreen, "Arcade attract screen")
+			local best = Build.make("TextLabel", { Name = "Best", Size = UDim2.fromScale(1, 0.22), Position = UDim2.fromScale(0, 0.78), BackgroundTransparency = 0.3, BackgroundColor3 = Color3.fromRGB(30, 20, 34), BorderSizePixel = 0, Text = "best: nobody yet", TextScaled = true, FontFace = Build.SOFT, TextColor3 = Color3.fromRGB(255, 230, 240) }, screenGui)
+			local marquee = P(room, "Marquee", V(3.4, 0.9, 0.2), base + V(0, 6.1, 1.3), Color3.fromRGB(255, 240, 230), M.SmoothPlastic, { CanCollide = false })
+			Build.artSurface(marquee, Enum.NormalId.Back, Config.ART.arcadeMarquee, "Arcade sign")
+			local panel = P(room, "Controls", V(3.2, 0.3, 1.2), CFrame.new(base + V(0, 3.1, 1.8)) * CFrame.Angles(math.rad(15), 0, 0), Color3.fromRGB(40, 32, 46), M.SmoothPlastic)
+			for b = 0, 2 do
+				Build.cylinder(room, "Button", 0.15, 0.35, (panel.CFrame * CFrame.new(0.2 + b * 0.5, 0.12, 0)).Position, ({ RED, Color3.fromRGB(255, 220, 90), Color3.fromRGB(110, 180, 240) })[b + 1], M.SmoothPlastic, { CanCollide = false })
+			end
+			box(room, "Joystick", V(0.12, 0.5, 0.12), panel.CFrame * CFrame.new(-0.8, 0.3, 0), Color3.fromRGB(30, 30, 30))
+			Build.ball(room, "JoystickTop", 0.3, (panel.CFrame * CFrame.new(-0.8, 0.6, 0)).Position, RED, M.SmoothPlastic, { CanCollide = false })
+			Build.light(screen, 0.6, 8, Color3.fromRGB(255, 180, 220))
+			table.insert(refs.arcade, { prompt = Build.prompt(panel, "Play Mochi Catch", "Arcade", 0, 8), best = best })
+		end
+		refs.arcadeSpot = { ground = c + V(-8, 0.6, -4.2), facing = c + V(-8, 0.6, -8) }
+
+		-- capsule toy machine
+		Build.cylinder(room, "GachaBase", 2.2, 1.8, c + V(1, 0.6, -7.4), RED, M.SmoothPlastic)
+		Build.ball(room, "GachaGlobe", 1.9, c + V(1, 3.7, -7.4), Color3.fromRGB(230, 245, 255), M.Glass, { Transparency = 0.3, CanCollide = false })
+		for k = 0, 5 do
+			Build.ball(room, "Capsule", 0.45, c + V(1 + math.cos(k) * 0.45, 3.2 + (k % 2) * 0.4, -7.4 + math.sin(k) * 0.45), LANTERNS[k % 4 + 1], M.SmoothPlastic, { CanCollide = false })
+		end
+
+		-- vending machine (glowing front, rows of drinks)
+		local vend = P(room, "VendingMachine", V(3.6, 6.6, 2.6), c + V(5.6, 3.9, -7.2), Color3.fromRGB(220, 230, 240), M.SmoothPlastic)
+		box(room, "VendGlass", V(3, 4, 0.1), CFrame.new(c + V(5.6, 4.8, -5.85)), Color3.fromRGB(255, 250, 240), M.Neon).Transparency = 0.3
+		for row = 0, 2 do
+			for col = 0, 3 do
+				Build.cylinder(room, "Can", 0.6, 0.4, c + V(4.5 + col * 0.72, 3.3 + row * 1.25, -5.95), ({ RED, Color3.fromRGB(120, 180, 240), Color3.fromRGB(255, 200, 90), Color3.fromRGB(150, 210, 150) })[(row + col) % 4 + 1], M.SmoothPlastic, { CanCollide = false })
+			end
+		end
+		Build.light(vend, 0.7, 10, Color3.fromRGB(230, 240, 255))
+
+		-- seating: low table with a board game, cushions, a bench
+		P(room, "LowTable", V(4, 0.4, 3), c + V(6, 1.8, 2), MID_WOOD, M.Wood)
+		P(room, "TableBase", V(3, 1, 2), c + V(6, 1.1, 2), DARK_WOOD, M.Wood)
+		for gx = 0, 3 do
+			for gz = 0, 3 do
+				box(room, "BoardSquare", V(0.6, 0.05, 0.6), CFrame.new(c + V(5.1 + gx * 0.6, 2.03, 1.1 + gz * 0.6)), ((gx + gz) % 2 == 0) and CREAM or Color3.fromRGB(90, 70, 70))
+			end
+		end
+		for k, off in ipairs({ V(3.3, 0, 2), V(8.7, 0, 2), V(6, 0, 4.6) }) do
+			local cushion = P(room, "Cushion", V(2, 0.5, 2), c + off + V(0, 0.85, 0), ({ Color3.fromRGB(255, 205, 215), Color3.fromRGB(200, 220, 255), Color3.fromRGB(255, 235, 180) })[k], M.Fabric)
+			Build.make("Seat", { Name = "CushionSeat", Size = V(1.8, 0.2, 1.8), CFrame = cushion.CFrame * CFrame.new(0, 0.2, 0), Anchored = true, Transparency = 1, CanCollide = false }, room)
+		end
+		Build.chair(room, CFrame.lookAt(c + V(-10, 0.6, 5), c + V(-6, 0.6, 2)), Color3.fromRGB(255, 220, 160))
+		Build.chair(room, CFrame.lookAt(c + V(-7.5, 0.6, 6.4), c + V(-6, 0.6, 2)), Color3.fromRGB(200, 230, 210))
+		Build.plant(room, c + V(11.5, 0.6, -7.5), 1.2)
+		Build.plant(room, c + V(-11.5, 0.6, 7.5), 1)
+		Build.cylinder(room, "Bin", 1.4, 1, c + V(10.8, 0.6, 7.4), Color3.fromRGB(150, 160, 150), M.Metal)
+
+		-- a temari ball to kick around together (real physics)
+		local ball = Build.ball(room, "TemariBall", 2.2, c + V(-4, 2.5, 3), Color3.fromRGB(255, 120, 150), M.Fabric, { Anchored = false })
+		ball.CustomPhysicalProperties = PhysicalProperties.new(0.2, 0.4, 0.6)
+		refs.ball = { part = ball, home = ball.Position }
+		return room
+	end
+
+	---------------------------------------------------------------------
+	-- Leaderboard board + donation box near the spawn
+	---------------------------------------------------------------------
+
+	local function buildLeaderboard(parent, ground, facing)
+		local model = Build.make("Model", { Name = "Leaderboards" }, parent)
+		local cf = CFrame.lookAt(ground, V(facing.X, ground.Y, facing.Z))
+		for _, x in ipairs({ -7.6, 7.6 }) do
+			P(model, "Post", V(0.8, 13, 0.8), cf * CFrame.new(x, 6.5, 0), DARK_WOOD, M.Wood)
+		end
+		P(model, "Roof", V(18, 0.6, 3), cf * CFrame.new(0, 13.2, 0.3), Color3.fromRGB(70, 58, 62), M.Slate)
+		P(model, "Backing", V(15, 10, 0.5), cf * CFrame.new(0, 7.4, 0), Color3.fromRGB(120, 84, 62), M.Wood)
+		local screen = P(model, "LeaderboardScreen", V(14, 9, 0.2), cf * CFrame.new(0, 7.4, -0.35), Color3.fromRGB(46, 32, 48), M.SmoothPlastic)
+		screen:SetAttribute("Leaderboard", true)
+		Build.light(screen, 0.4, 12, Color3.fromRGB(255, 210, 220))
+		Build.paperLantern(model, (cf * CFrame.new(-8.6, 11, -0.8)).Position, LANTERNS[1])
+		Build.paperLantern(model, (cf * CFrame.new(8.6, 11, -0.8)).Position, LANTERNS[2])
+		return screen
+	end
+
+	local function buildDonationBox(parent, ground, refs)
+		local model = Build.make("Model", { Name = "LanternFund" }, parent)
+		local boxPart = P(model, "DonationBox", V(2.6, 2.4, 2), ground + V(0, 1.2, 0), Color3.fromRGB(150, 100, 72), M.WoodPlanks)
+		box(model, "Slot", V(1.4, 0.05, 0.2), CFrame.new(ground + V(0, 2.42, 0)), Color3.fromRGB(30, 20, 20))
+		local sign = P(model, "FundSign", V(3.2, 1.2, 0.2), ground + V(0, 3.5, -0.2), CREAM, M.Wood, { CanCollide = false })
+		Build.sign(sign, "lantern fund", Enum.NormalId.Front, { color = Color3.fromRGB(150, 70, 100), font = Build.HAND })
+		Build.sign(sign, "lantern fund", Enum.NormalId.Back, { color = Color3.fromRGB(150, 70, 100), font = Build.HAND })
+		for k = 0, 2 do
+			Build.paperLantern(model, ground + V(-2 + k * 2, 0.8, 1.8), LANTERNS[k + 1])
+		end
+		refs.donatePrompt = Build.prompt(boxPart, "Donate", "Lantern Fund", 0, 9)
+	end
+
+	---------------------------------------------------------------------
 	-- Shrine
 	---------------------------------------------------------------------
 
+	local function foxStatue(parent, ground, facing)
+		local cf = CFrame.lookAt(ground, V(facing.X, ground.Y, facing.Z))
+		P(parent, "Pedestal", V(2.2, 2.4, 2.2), cf * CFrame.new(0, 1.2, 0), STONE, M.Slate)
+		local stone = Color3.fromRGB(225, 220, 212)
+		box(parent, "FoxBody", V(1, 1.6, 1.4), cf * CFrame.new(0, 3.2, 0.1), stone, M.Slate)
+		local head = box(parent, "FoxHead", V(0.9, 0.8, 0.9), cf * CFrame.new(0, 4.3, -0.3) * CFrame.Angles(0, math.rad(8), 0), stone, M.Slate)
+		box(parent, "FoxSnout", V(0.4, 0.35, 0.5), head.CFrame * CFrame.new(0, -0.1, -0.6), stone, M.Slate)
+		for _, x in ipairs({ -0.28, 0.28 }) do
+			box(parent, "FoxEar", V(0.25, 0.5, 0.15), head.CFrame * CFrame.new(x, 0.55, 0), stone, M.Slate)
+		end
+		box(parent, "FoxBib", V(1.05, 0.5, 0.2), cf * CFrame.new(0, 3.7, -0.62), RED, M.Fabric)
+		box(parent, "FoxTail", V(0.5, 1.4, 0.5), cf * CFrame.new(0.35, 3.4, 0.95) * CFrame.Angles(math.rad(-25), 0, math.rad(-15)), stone, M.Slate)
+	end
+
 	local function buildShrine(parent, center, refs)
 		local shrine = Build.make("Model", { Name = "Shrine" }, parent)
-		local red = Color3.fromRGB(200, 55, 45)
 		local c = center
 
-		-- stone platform + steps
 		P(shrine, "Platform", V(30, 1.2, 26), c + V(0, 0.6, 0), STONE, M.Slate)
 		for i = 0, 2 do
-			P(shrine, "Step", V(10, 0.4, 1.6), c + V(-16 - i * 1.6, 1.0 - i * 0.4, 0) , STONE, M.Slate)
+			P(shrine, "Step", V(10, 0.4, 1.6), c + V(-16 - i * 1.6, 1.0 - i * 0.4, 0), STONE, M.Slate)
 		end
 
 		-- the shrine building (faces west, toward the festival)
@@ -1674,118 +2365,312 @@ local Lobby = (function()
 		P(shrine, "Floor", V(12, 1, 14), base + V(0, 0.5, 0), Color3.fromRGB(140, 100, 75), M.WoodPlanks)
 		for _, x in ipairs({ -5.5, 5.5 }) do
 			for _, z in ipairs({ -6.5, 6.5 }) do
-				Build.cylinder(shrine, "Pillar", 9, 0.9, base + V(x, 1, z), red, M.SmoothPlastic)
+				Build.cylinder(shrine, "Pillar", 9, 0.9, base + V(x, 1, z), RED, M.SmoothPlastic)
 			end
 		end
 		P(shrine, "BackWall", V(0.6, 8, 13), base + V(5.5, 5, 0), Color3.fromRGB(240, 230, 215), M.Plaster)
 		P(shrine, "Roof", V(16, 1.2, 18), base + V(0, 10.6, 0), Color3.fromRGB(55, 45, 45), M.Slate)
 		P(shrine, "Roof2", V(12, 1, 14), base + V(0, 11.6, 0), Color3.fromRGB(55, 45, 45), M.Slate)
-		P(shrine, "Beam", V(0.8, 0.8, 14), base + V(-5.5, 9.4, 0), red)
+		P(shrine, "Beam", V(0.8, 0.8, 14), base + V(-5.5, 9.4, 0), RED)
+		-- thick rope across the front with paper streamers
+		P(shrine, "Shimenawa", V(13, 0.7, 0.7), CFrame.new(base + V(-5.9, 8.6, 0)) * CFrame.Angles(0, math.rad(90), 0), Color3.fromRGB(215, 190, 140), M.Fabric, { Shape = Enum.PartType.Cylinder, CanCollide = false })
+		for k = 0, 4 do
+			local z = -4.8 + k * 2.4
+			for seg = 0, 2 do
+				box(shrine, "Shide", V(0.05, 0.5, 0.35), CFrame.new(base + V(-5.95, 8 - seg * 0.45, z + ((seg % 2) * 0.2 - 0.1))), Color3.new(1, 1, 1))
+			end
+		end
 
-		-- bell + rope
+		-- bell + rope + offering box
 		local bell = Build.ball(shrine, "Bell", 1.6, base + V(-5.2, 8.2, 0), Color3.fromRGB(215, 175, 90), M.Metal)
-		P(shrine, "Rope", V(0.35, 5.5, 0.35), base + V(-5.6, 4.6, 0), Color3.fromRGB(230, 70, 60), M.Fabric, { CanCollide = false })
-		local box = P(shrine, "OfferingBox", V(2.4, 2, 4), base + V(-4, 2, 0), Color3.fromRGB(120, 80, 55), M.Wood)
+		P(shrine, "BellRope", V(0.35, 5.5, 0.35), base + V(-5.6, 4.6, 0), Color3.fromRGB(230, 70, 60), M.Fabric, { CanCollide = false })
+		local offering = P(shrine, "OfferingBox", V(2.4, 2, 4), base + V(-4, 2, 0), Color3.fromRGB(120, 80, 55), M.Wood)
+		for k = 0, 4 do
+			box(shrine, "Slat", V(2.42, 0.1, 0.2), CFrame.new(base + V(-4, 3.02, -1.6 + k * 0.8)), DARK_WOOD, M.Wood)
+		end
 		refs.bell = bell
-		refs.bellPrompt = Build.prompt(box, "Ring the bell", "Shrine", 0, 10)
+		refs.bellPrompt = Build.prompt(offering, "Ring the bell", "Shrine", 0, 10)
+		-- fruit offering on a little stand inside
+		P(shrine, "OfferingStand", V(1.6, 1.4, 1.6), base + V(3.5, 1.7, 0), Color3.fromRGB(230, 220, 200), M.Wood)
+		for k = 0, 3 do
+			Build.ball(shrine, "Orange", 0.55, base + V(3.5 + (k % 2) * 0.4 - 0.2, 2.7 + math.floor(k / 3) * 0.4, (k % 3) * 0.4 - 0.4), Color3.fromRGB(255, 160, 60), M.SmoothPlastic, { CanCollide = false })
+		end
+		-- sake barrels stacked by the wall
+		for k = 0, 2 do
+			local pos = base + V(4, (k == 2 and 1.6 or 0), 8.6 + (k == 1 and 1.7 or 0) - (k == 2 and 0.85 or 0))
+			Build.cylinder(shrine, "Barrel", 1.6, 1.6, pos, Color3.fromRGB(250, 248, 240), M.SmoothPlastic)
+			Build.cylinder(shrine, "BarrelBand", 0.3, 1.65, pos + V(0, 0.6, 0), RED, M.Fabric)
+		end
 
-		-- omikuji (fortune papers)
-		local omikuji = P(shrine, "OmikujiBox", V(2, 3, 2), c + V(-6, 2.7, 9), red, M.Wood)
+		-- omikuji (the lucky box) + fortune rack
+		local omikuji = P(shrine, "OmikujiBox", V(2, 3, 2), c + V(-6, 2.7, 9), RED, M.Wood)
 		local sign = P(shrine, "OmikujiSign", V(2.6, 1, 0.2), c + V(-6, 4.8, 9), CREAM, M.Wood)
 		sign.CFrame = CFrame.lookAt(sign.Position, sign.Position + V(-1, 0, 0))
-		Build.sign(sign, "おみくじ", Enum.NormalId.Front, { color = red })
+		Build.sign(sign, "おみくじ", Enum.NormalId.Front, { color = RED })
 		refs.fortunePrompt = Build.prompt(omikuji, "Draw a fortune", "Omikuji", 0.5, 10)
-
-		-- a rack full of tied fortunes
 		P(shrine, "RackTop", V(0.3, 0.3, 8), c + V(-8, 5, -9), DARK_WOOD, M.Wood)
 		P(shrine, "RackPost", V(0.4, 4.5, 0.4), c + V(-8, 3.5, -12.8), DARK_WOOD, M.Wood)
 		P(shrine, "RackPost", V(0.4, 4.5, 0.4), c + V(-8, 3.5, -5.2), DARK_WOOD, M.Wood)
 		for k = 0, 13 do
-			P(shrine, "Paper", V(0.1, 0.9, 0.3), c + V(-8, 4.4, -12.4 + k * 0.55), Color3.new(1, 1, 1), M.SmoothPlastic, { CanCollide = false })
+			box(shrine, "Paper", V(0.1, 0.9, 0.3), CFrame.new(c + V(-8, 4.4, -12.4 + k * 0.55)) * CFrame.Angles(math.rad((k % 3 - 1) * 8), 0, 0), Color3.new(1, 1, 1))
 		end
 
+		-- ema: wooden wish plaques hanging on a frame
+		P(shrine, "EmaFrame", V(0.4, 0.4, 6.6), c + V(-3, 5.4, -9.5), DARK_WOOD, M.Wood)
+		for _, z in ipairs({ -12.6, -6.4 }) do
+			P(shrine, "EmaPost", V(0.4, 4.2, 0.4), c + V(-3, 3.3, z), DARK_WOOD, M.Wood)
+		end
+		P(shrine, "EmaRoof", V(1.6, 0.25, 7.2), c + V(-3, 5.8, -9.5), Color3.fromRGB(70, 58, 62), M.Slate)
+		for k = 0, 9 do
+			local row = k % 2
+			box(shrine, "Ema", V(0.08, 0.7, 0.9), CFrame.new(c + V(-3 + row * 0.12, 4.7 - row * 0.8, -12 + math.floor(k / 2) * 1.2 + row * 0.5)) * CFrame.Angles(math.rad((k % 3 - 1) * 7), 0, 0), Color3.fromRGB(225, 190, 140), M.Wood)
+		end
+
+		-- water basin with ladles
+		P(shrine, "BasinStone", V(4, 2, 2.4), c + V(-9, 2.2, 3.6), STONE, M.Slate)
+		box(shrine, "BasinWater", V(3.4, 0.1, 1.8), CFrame.new(c + V(-9, 3.2, 3.6)), Color3.fromRGB(120, 170, 200), M.Glass).Transparency = 0.3
+		for k = 0, 1 do
+			box(shrine, "LadleHandle", V(0.08, 0.08, 1.8), CFrame.new(c + V(-9.6 + k * 1.1, 3.35, 3.6)) * CFrame.Angles(math.rad(-10), math.rad(20 - k * 30), 0), Color3.fromRGB(200, 170, 120), M.Wood)
+		end
+
+		-- incense burner with smoke
+		Build.cylinder(shrine, "IncenseBurner", 1.4, 1.6, c + V(-11, 1.2, -3), Color3.fromRGB(120, 95, 60), M.Metal)
+		local smoke = box(shrine, "IncenseTop", V(1.2, 0.1, 1.2), CFrame.new(c + V(-11, 2.65, -3)), Color3.fromRGB(80, 70, 60))
+		Build.make("ParticleEmitter", { Texture = "rbxasset://textures/particles/smoke_main.dds", Color = ColorSequence.new(Color3.fromRGB(230, 225, 235)), Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 1) }), Size = NumberSequence.new(0.4, 2), Lifetime = NumberRange.new(3, 5), Rate = 4, Speed = NumberRange.new(1, 1.6), SpreadAngle = Vector2.new(10, 10), Acceleration = V(0.3, 0.2, 0) }, smoke)
+
+		foxStatue(shrine, c + V(-14, 1.2, -5), c + V(-30, 1.2, -5))
+		foxStatue(shrine, c + V(-14, 1.2, 5), c + V(-30, 1.2, 5))
 		Build.stoneLantern(shrine, c + V(-12, 1.2, -8))
 		Build.stoneLantern(shrine, c + V(-12, 1.2, 8))
 		Build.sakuraTree(shrine, c + V(4, 1.2, -16), 1.3, 99)
 		Build.sakuraTree(shrine, c + V(4, 1.2, 16), 1.2, 98)
+		-- a broom leaning on a pillar and a bucket
+		box(shrine, "LeaningBroom", V(0.2, 4.5, 0.2), CFrame.new(base + V(-4.9, 2.2, 7.2)) * CFrame.Angles(math.rad(14), 0, 0), Color3.fromRGB(170, 130, 90), M.Wood)
+		Build.cylinder(shrine, "Bucket", 1, 1, base + V(-3.5, 0, 7.8), Color3.fromRGB(150, 110, 75), M.Wood)
 
-		-- torii in front, turned to face the path
 		local torii = Build.torii(shrine, c + V(-22, 0, 0), 10, 13)
 		torii.WorldPivot = CFrame.new(c + V(-22, 0, 0))
 		torii:PivotTo(CFrame.new(c + V(-22, 0, 0)) * CFrame.Angles(0, math.rad(90), 0))
+
+		refs.keeperSpot = { ground = c + V(-19, 0, -4), facing = c + V(-19, 0, 4) }
+		refs.bellSpot = { ground = c + V(-2.6, 1.2, 0), facing = base + V(-4, 1.2, 0) }
 	end
 
 	---------------------------------------------------------------------
-	-- Koi pond
+	-- Koi pond: real water, rocky banks, a bridge with a little roof
 	---------------------------------------------------------------------
 
-	local function buildPond(parent, center, refs)
+	local POND_BLOBS = { { V(-10, 0, 0), 13 }, { V(6, 0, -2), 12 }, { V(15, 0, 3), 9 } }
+
+	local function inPond(c, pos, margin)
+		for _, blob in ipairs(POND_BLOBS) do
+			local d = (V(pos.X, 0, pos.Z) - V(c.X + blob[1].X, 0, c.Z + blob[1].Z)).Magnitude
+			if d < blob[2] - (margin or 0) then
+				return true
+			end
+		end
+		return false
+	end
+
+	local function buildPond(parent, center, refs, terrain)
 		local pond = Build.make("Model", { Name = "Pond" }, parent)
 		local c = center
-		local bridgeColor = Color3.fromRGB(200, 60, 50)
+		local rockColors = { Color3.fromRGB(150, 145, 140), Color3.fromRGB(125, 122, 118), Color3.fromRGB(170, 162, 150) }
 
-		-- rocks around the edge
-		for k = 0, 21 do
-			local angle = k / 22 * math.pi * 2
-			local pos = c + V(math.cos(angle) * 25, 0.3, math.sin(angle) * 20)
-			Build.ball(pond, "Rock", 2 + (k % 3) * 0.7, pos, Color3.fromRGB(150, 145, 140), M.Rock)
-		end
-
-		-- arched red bridge
-		for i = -5, 5 do
-			local z = i * 3.6
-			local y = 1.6 + math.cos(i / 5 * math.pi / 2) * 2.2
-			P(pond, "BridgeDeck", V(6, 0.5, 3.8), c + V(0, y, z), Color3.fromRGB(150, 100, 72), M.WoodPlanks)
-			for _, dx in ipairs({ -3, 3 }) do
-				P(pond, "BridgePost", V(0.4, 2.4, 0.4), c + V(dx, y + 1.2, z), bridgeColor)
+		if terrain then
+			for _, blob in ipairs(POND_BLOBS) do
+				terrain:FillCylinder(CFrame.new(c + blob[1] + V(0, -2, 0)), 4, blob[2], M.Water)
+				terrain:FillCylinder(CFrame.new(c + blob[1] + V(0, -4.6, 0)), 1.2, blob[2], M.Mud)
 			end
-		end
-		for _, dx in ipairs({ -3, 3 }) do
-			for i = -5, 4 do
-				local y1 = 1.6 + math.cos(i / 5 * math.pi / 2) * 2.2 + 2.3
-				local y2 = 1.6 + math.cos((i + 1) / 5 * math.pi / 2) * 2.2 + 2.3
-				local a, b = c + V(dx, y1, i * 3.6), c + V(dx, y2, (i + 1) * 3.6)
-				P(pond, "BridgeRail", V(0.3, 0.3, (b - a).Magnitude), CFrame.lookAt((a + b) / 2, b), bridgeColor)
+			-- rocky bank: terrain rock all around the edge
+			for _, blob in ipairs(POND_BLOBS) do
+				for k = 0, 27 do
+					local angle = k / 28 * math.pi * 2
+					local pos = c + blob[1] + V(math.cos(angle) * blob[2], -0.6, math.sin(angle) * blob[2])
+					if not inPond(c, pos, 1.5) then
+						terrain:FillBall(pos, 1.3 + (k % 3) * 0.5, M.Rock)
+					end
+				end
 			end
+		else
+			P(pond, "Water", V(46, 0.3, 26), c + V(2, 0.1, 0), Color3.fromRGB(110, 160, 190), M.Glass, { Transparency = 0.3, CanCollide = false })
 		end
 
-		-- lily pads + lotus flowers
-		for k = 1, 10 do
-			local pos = c + V(((k * 53) % 36) - 18, 0.05, ((k * 29) % 28) - 14)
-			if math.abs(pos.X - c.X) > 4 then
-				Build.cylinder(pond, "LilyPad", 0.08, 2.4, pos, Color3.fromRGB(110, 170, 100), M.SmoothPlastic, { CanCollide = false })
-				if k % 2 == 0 then
-					Build.ball(pond, "Lotus", 0.8, pos + V(0, 0.35, 0), Color3.fromRGB(255, 190, 210), M.SmoothPlastic, { CanCollide = false })
+		-- big rocks along the bank, half sunk, all different
+		for _, blob in ipairs(POND_BLOBS) do
+			for k = 0, 9 do
+				local angle = k / 10 * math.pi * 2 + blob[2]
+				local pos = c + blob[1] + V(math.cos(angle) * (blob[2] + 0.5), 0.1, math.sin(angle) * (blob[2] + 0.5))
+				if not inPond(c, pos, 0.5) and math.abs(pos.X - c.X) > 4 then
+					local size = 1.6 + ((k * 7) % 5) * 0.4
+					P(pond, "BankRock", V(size * 1.3, size * 0.8, size), CFrame.new(pos) * CFrame.Angles(math.rad((k * 31) % 20 - 10), math.rad(k * 47), math.rad((k * 13) % 16 - 8)), rockColors[k % 3 + 1], M.Rock)
 				end
 			end
 		end
 
-		-- little dock with a sign for feeding the koi
-		local dock = P(pond, "Dock", V(6, 0.5, 5), c + V(22, 0.6, -10), Color3.fromRGB(150, 100, 72), M.WoodPlanks)
+		-- arched bridge across the middle (runs north-south)
+		local bridgeWood = Color3.fromRGB(150, 100, 72)
+		local railRed = Color3.fromRGB(200, 60, 50)
+		local function bridgeY(i)
+			return 1.6 + math.cos(i / 5 * math.pi / 2) * 2.2
+		end
+		for i = -5, 5 do
+			local z = i * 3.6
+			P(pond, "BridgeDeck", V(6, 0.5, 3.8), c + V(0, bridgeY(i), z), bridgeWood, M.WoodPlanks)
+			for _, dx in ipairs({ -3, 3 }) do
+				P(pond, "BridgePost", V(0.4, 2.4, 0.4), c + V(dx, bridgeY(i) + 1.2, z), railRed)
+			end
+		end
+		for _, dx in ipairs({ -3, 3 }) do
+			for i = -5, 4 do
+				local a, b = c + V(dx, bridgeY(i) + 2.3, i * 3.6), c + V(dx, bridgeY(i + 1) + 2.3, (i + 1) * 3.6)
+				P(pond, "BridgeRail", V(0.3, 0.3, (b - a).Magnitude), CFrame.lookAt((a + b) / 2, b), railRed)
+			end
+		end
+		-- the little canopy over the top of the bridge
+		local topY = bridgeY(0)
+		for _, dx in ipairs({ -3, 3 }) do
+			for _, z in ipairs({ -3.6, 3.6 }) do
+				P(pond, "CanopyPost", V(0.45, 6, 0.45), c + V(dx, topY + 3.2, z), railRed)
+			end
+		end
+		P(pond, "CanopyL", V(4.4, 0.35, 10), CFrame.new(c + V(-1.9, topY + 6.8, 0)) * CFrame.Angles(0, 0, math.rad(24)), Color3.fromRGB(70, 58, 62), M.Slate)
+		P(pond, "CanopyR", V(4.4, 0.35, 10), CFrame.new(c + V(1.9, topY + 6.8, 0)) * CFrame.Angles(0, 0, math.rad(-24)), Color3.fromRGB(70, 58, 62), M.Slate)
+		P(pond, "CanopyRidge", V(0.6, 0.5, 10.4), c + V(0, topY + 7.7, 0), Color3.fromRGB(55, 45, 48), M.Slate)
+		Build.paperLantern(pond, c + V(0, topY + 5.2, -3.6), LANTERNS[2])
+		Build.paperLantern(pond, c + V(0, topY + 5.2, 3.6), LANTERNS[1])
+
+		-- lily pads, lotus, reeds
+		for k = 1, 16 do
+			local pos = c + V(((k * 53) % 44) - 22, 0.05, ((k * 29) % 22) - 11)
+			if inPond(c, pos, 2) and math.abs(pos.X - c.X) > 4 then
+				Build.cylinder(pond, "LilyPad", 0.08, 2 + (k % 3) * 0.5, pos, Color3.fromRGB(110, 170, 100), M.SmoothPlastic, { CanCollide = false })
+				if k % 3 == 0 then
+					Build.ball(pond, "Lotus", 0.8, pos + V(0, 0.35, 0), Color3.fromRGB(255, 190, 210), M.SmoothPlastic, { CanCollide = false })
+				end
+			end
+		end
+		for _, blob in ipairs(POND_BLOBS) do
+			for k = 0, 3 do
+				local angle = k * 1.7 + blob[2]
+				local pos = c + blob[1] + V(math.cos(angle) * (blob[2] - 1), -1, math.sin(angle) * (blob[2] - 1))
+				if math.abs(pos.X - c.X) > 4 then
+					for r = 0, 4 do
+						box(pond, "Reed", V(0.12, 3 + (r % 3) * 0.6, 0.12), CFrame.new(pos + V((r % 3) * 0.3 - 0.3, 1.5, math.floor(r / 3) * 0.3)) * CFrame.Angles(math.rad((r - 2) * 5), 0, math.rad((r % 2) * 6 - 3)), Color3.fromRGB(110, 150, 80), M.Grass)
+					end
+				end
+			end
+		end
+
+		-- the dock where Hina feeds the koi
+		local dockCenter = c + V(22, 0.7, 3)
+		local dock = P(pond, "Dock", V(7, 0.5, 4), dockCenter, MID_WOOD, M.WoodPlanks)
+		for _, dx in ipairs({ -3, 3 }) do
+			for _, dz in ipairs({ -1.7, 1.7 }) do
+				P(pond, "DockPost", V(0.5, 3, 0.5), dockCenter + V(dx, -1.2, dz), DARK_WOOD, M.Wood)
+			end
+		end
 		refs.koiPrompt = Build.prompt(dock, "Feed the koi", "Koi Pond", 0.5, 10)
+		refs.feederSpot = { ground = dockCenter + V(-1.5, 0.25, -1), facing = dockCenter + V(-8, 0.25, -1) }
+		refs.dockSpot = c + V(16, -0.6, 3)
+
+		-- stepping stones from the path
+		for k = 0, 4 do
+			Build.cylinder(pond, "SteppingStone", 0.4, 2.2 - (k % 2) * 0.3, c + V(30 - k * 2.6, -0.1, 0 + math.sin(k) * 1.5), STONE, M.Slate)
+		end
 
 		-- koi fish
 		refs.koi = {}
-		local colors = { Color3.fromRGB(255, 130, 50), Color3.new(1, 1, 1), Color3.fromRGB(255, 160, 70), Color3.fromRGB(240, 70, 50), Color3.fromRGB(255, 240, 220), Color3.fromRGB(255, 120, 40) }
+		local colors = { Color3.fromRGB(255, 130, 50), Color3.new(1, 1, 1), Color3.fromRGB(255, 160, 70), Color3.fromRGB(240, 70, 50), Color3.fromRGB(255, 240, 220), Color3.fromRGB(255, 120, 40), Color3.fromRGB(255, 200, 120) }
 		for i, color in ipairs(colors) do
-			local fish = P(pond, "Koi", V(0.7, 0.35, 2), c + V(0, -0.5, 0), color, M.SmoothPlastic, { CanCollide = false, CanQuery = false, CanTouch = false })
-			table.insert(refs.koi, { part = fish, radius = 8 + i * 1.6, speed = 0.25 + (i % 3) * 0.08, phase = i * 1.1 })
+			local fish = P(pond, "Koi", V(0.7, 0.35, 2), c + V(0, -0.6, 0), color, M.SmoothPlastic, { CanCollide = false, CanQuery = false, CanTouch = false })
+			table.insert(refs.koi, { part = fish, radius = 4 + i * 1.1, speed = 0.22 + (i % 3) * 0.07, phase = i * 1.1 })
 		end
-		refs.pondCenter = c
-		refs.dockSpot = c + V(19, -0.5, -10)
+		refs.pondCenter = c + V(2, 0, 0)
 
-		Build.fireflies(pond, V(60, 8, 50), c + V(0, 5, 0), 10)
-		for _, z in ipairs({ -26, 26 }) do
-			P(pond, "BenchSeat", V(6, 0.5, 2), c + V(30, 1.7, z), Color3.fromRGB(150, 100, 72), M.Wood)
+		Build.stoneLantern(pond, c + V(-8, 0, 15))
+		Build.stoneLantern(pond, c + V(12, 0, -13))
+		Build.fireflies(pond, V(60, 8, 40), c + V(0, 5, 0), 10)
+		for _, z in ipairs({ -18, 18 }) do
+			P(pond, "BenchSeat", V(6, 0.5, 2), c + V(30, 1.7, z), MID_WOOD, M.Wood)
 			P(pond, "BenchLegs", V(5, 1.5, 1.6), c + V(30, 0.75, z), Color3.fromRGB(90, 65, 50), M.Wood)
 		end
 	end
 
 	---------------------------------------------------------------------
+	-- Banners: every one different
+	---------------------------------------------------------------------
+
+	local BANNERS = {
+		{ "甘味処", Color3.fromRGB(250, 240, 225), Color3.fromRGB(120, 60, 80), Color3.fromRGB(236, 150, 172) },
+		{ "だんご", Color3.fromRGB(240, 150, 175), Color3.new(1, 1, 1), Color3.fromRGB(150, 200, 140) },
+		{ "かき氷", Color3.fromRGB(170, 215, 245), Color3.fromRGB(200, 50, 60), Color3.new(1, 1, 1) },
+		{ "お茶", Color3.fromRGB(120, 160, 110), Color3.fromRGB(255, 248, 235), Color3.fromRGB(220, 200, 150) },
+		{ "祭", Color3.fromRGB(200, 55, 50), Color3.new(1, 1, 1), Color3.fromRGB(250, 210, 90) },
+		{ "たい焼き", Color3.fromRGB(70, 70, 120), Color3.fromRGB(255, 236, 200), Color3.fromRGB(230, 150, 90) },
+		{ "縁日", Color3.fromRGB(240, 150, 80), Color3.new(1, 1, 1), Color3.fromRGB(120, 60, 50) },
+		{ "ラムネ", Color3.fromRGB(200, 235, 245), Color3.fromRGB(40, 80, 140), Color3.fromRGB(110, 180, 220) },
+		{ "福", Color3.fromRGB(255, 252, 245), Color3.fromRGB(200, 40, 50), Color3.fromRGB(200, 40, 50) },
+		{ "花見", Color3.fromRGB(200, 180, 235), Color3.new(1, 1, 1), Color3.fromRGB(255, 200, 220) },
+	}
+
+	---------------------------------------------------------------------
 	-- The whole lobby
 	---------------------------------------------------------------------
 
-	function Lobby.build(StoryData)
+	local function spawnPeople(lobby, refs, StoryData)
+		local people = {}
+		local function add(id, spec)
+			spec.id = id
+			spec.name = StoryData.LobbyPeople[id] and StoryData.LobbyPeople[id].name or id
+			local person = People.spawn(lobby, spec)
+			if person then
+				people[id] = person
+			end
+			return person
+		end
+		add("fumiko", {
+			ground = refs.shopkeeperSpot.ground, facing = refs.shopkeeperSpot.facing,
+			skin = Color3.fromRGB(240, 205, 180), shirt = Color3.fromRGB(90, 100, 150), pants = Color3.fromRGB(70, 60, 70),
+			apron = Color3.fromRGB(236, 150, 172), hat = { "bun", Color3.fromRGB(190, 185, 185) }, prop = "cloth", action = "wipe",
+		})
+		add("pip", {
+			ground = V(26.5, 0, 101.5), facing = V(0, 0, 95), small = true,
+			skin = Color3.fromRGB(200, 150, 120), shirt = Color3.fromRGB(255, 215, 100), pants = Color3.fromRGB(90, 130, 200),
+			hat = { "cap", Color3.fromRGB(220, 80, 90) }, prop = "jar", action = "jar",
+		})
+		add("sato", {
+			ground = refs.keeperSpot.ground, facing = refs.keeperSpot.facing,
+			skin = Color3.fromRGB(225, 185, 150), shirt = Color3.fromRGB(250, 248, 242), pants = Color3.fromRGB(110, 80, 130),
+			hat = { "strawHat", Color3.fromRGB(225, 200, 140) }, prop = "broom", action = "sweep",
+		})
+		add("ume", {
+			ground = refs.bellSpot.ground, facing = refs.bellSpot.facing,
+			skin = Color3.fromRGB(235, 200, 175), shirt = Color3.fromRGB(150, 100, 140), pants = Color3.fromRGB(80, 60, 80),
+			scarf = Color3.fromRGB(200, 180, 230), hat = { "bun", Color3.fromRGB(240, 240, 240) }, action = "ring",
+		})
+		add("hina", {
+			ground = refs.feederSpot.ground, facing = refs.feederSpot.facing,
+			skin = Color3.fromRGB(245, 215, 195), shirt = Color3.fromRGB(170, 225, 200), pants = Color3.fromRGB(60, 70, 110),
+			hat = { "headband", Color3.fromRGB(255, 170, 190) }, prop = "foodBag", action = "feed",
+		})
+		add("daichi", {
+			ground = refs.arcadeSpot.ground, facing = refs.arcadeSpot.facing,
+			skin = Color3.fromRGB(215, 170, 140), shirt = Color3.fromRGB(210, 80, 80), pants = Color3.fromRGB(60, 60, 70),
+			hat = { "beanie", Color3.fromRGB(110, 170, 120) }, action = "play",
+		})
+		local kenji = add("kenji", {
+			ground = V(2.5, 0, 70), facing = V(2.5, 0, 0), walker = true,
+			skin = Color3.fromRGB(230, 190, 160), shirt = Color3.fromRGB(240, 150, 80), pants = Color3.fromRGB(70, 70, 90),
+			hat = { "cap", Color3.fromRGB(60, 70, 120) }, carry = true, action = "carry",
+		})
+		if kenji then
+			People.wander(kenji, { V(2.5, 0, 20), V(-2.5, 0, -20), V(-2.5, 0, 40), V(2.5, 0, 70) }, 3)
+		end
+		refs.people = people
+	end
+
+	function Lobby.build(StoryData, Config)
 		local old = workspace:FindFirstChild("SakuraLobby")
 		if old then
 			old:Destroy()
@@ -1793,7 +2678,8 @@ local Lobby = (function()
 		local lobby = Build.make("Model", { Name = "SakuraLobby" }, workspace)
 		local refs = { snacks = {}, petals = {} }
 
-		if not buildTerrain() then
+		local terrain = buildTerrain()
+		if not terrain then
 			P(lobby, "Ground", V(420, 2, 420), V(0, -1, 0), Color3.fromRGB(110, 160, 90), M.Grass)
 		end
 
@@ -1809,6 +2695,17 @@ local Lobby = (function()
 			local angle = k / 6 * math.pi * 2
 			Build.stoneLantern(lobby, V(math.cos(angle) * 17, 0, 95 + math.sin(angle) * 17))
 		end
+		-- flower planters around the plaza edge
+		for k = 0, 7 do
+			local angle = k / 8 * math.pi * 2 + 0.4
+			local pos = V(math.cos(angle) * 21, 0, 95 + math.sin(angle) * 21)
+			if not (pos.Z < 90 and math.abs(pos.X) < 12) then
+				P(lobby, "Planter", V(3, 1.2, 1.6), CFrame.lookAt(pos + V(0, 0.6, 0), V(0, 0.6, 95)), MID_WOOD, M.WoodPlanks)
+				for f = 0, 3 do
+					Build.ball(lobby, "Flower", 0.6, pos + V(math.cos(angle + f) * 0.6, 1.5, math.sin(angle + f) * 0.4), LANTERNS[(k + f) % 4 + 1], M.SmoothPlastic, { CanCollide = false })
+				end
+			end
+		end
 
 		-- Notice board (read the posters)
 		local boardPos = V(-12, 0, 84)
@@ -1820,12 +2717,14 @@ local Lobby = (function()
 		for i, notice in ipairs(StoryData.Notices) do
 			local paper = P(lobby, "Poster", V(0.1, 3.4, 2.8), boardPos + V(0.25, 4.8, -3.3 + (i - 1) * 3.3), Color3.fromRGB(252, 248, 238))
 			paper.CFrame = paper.CFrame * CFrame.Angles(math.rad(({ -3, 2, -1 })[i]), 0, 0)
+			local missing = notice.title == "MISSING"
 			local gui = Build.make("SurfaceGui", { Face = Enum.NormalId.Right, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 60 }, paper)
-			Build.make("TextLabel", { Size = UDim2.fromScale(0.9, 0.22), Position = UDim2.fromScale(0.05, 0.04), BackgroundTransparency = 1, Text = notice.title, TextScaled = true, FontFace = Build.SERIF, TextColor3 = (notice.title == "MISSING") and Color3.fromRGB(170, 30, 40) or TEXT }, gui)
-			if notice.title == "MISSING" then
-				Build.make("Frame", { Size = UDim2.fromScale(0.5, 0.3), Position = UDim2.fromScale(0.25, 0.27), BackgroundColor3 = Color3.fromRGB(70, 70, 80), BorderSizePixel = 0 }, gui)
+			Build.make("TextLabel", { Size = UDim2.fromScale(0.9, 0.2), Position = UDim2.fromScale(0.05, 0.04), BackgroundTransparency = 1, Text = notice.title, TextScaled = true, FontFace = Build.SERIF, TextColor3 = missing and Color3.fromRGB(170, 30, 40) or Color3.fromRGB(150, 70, 100) }, gui)
+			Build.make("TextLabel", { Size = UDim2.fromScale(0.9, missing and 0.34 or 0.66), Position = UDim2.fromScale(0.05, missing and 0.62 or 0.28), BackgroundTransparency = 1, Text = notice.body, TextScaled = true, FontFace = Build.HAND, TextColor3 = Color3.fromRGB(70, 60, 60) }, gui)
+			if missing then
+				local photo = P(lobby, "MissingPhoto", V(0.05, 1.1, 1.1), paper.CFrame * CFrame.new(0.06, 0.25, 0), Color3.fromRGB(150, 150, 150), M.SmoothPlastic, { CanCollide = false })
+				Build.artSurface(photo, Enum.NormalId.Right, Config.ART.miloPoster, "Milo poster photo")
 			end
-			Build.make("TextLabel", { Size = UDim2.fromScale(0.9, notice.title == "MISSING" and 0.36 or 0.66), Position = UDim2.fromScale(0.05, notice.title == "MISSING" and 0.6 or 0.28), BackgroundTransparency = 1, Text = notice.body, TextScaled = true, FontFace = Build.HAND, TextColor3 = Color3.fromRGB(70, 60, 60) }, gui)
 			Build.ball(lobby, "Pin", 0.3, paper.Position + V(0.15, 1.5, 0), LANTERNS[i], M.SmoothPlastic, { CanCollide = false })
 		end
 
@@ -1836,28 +2735,28 @@ local Lobby = (function()
 			P(lobby, "SignPost", V(0.6, 7, 0.6), V(13, 3.5, z), DARK_WOOD, M.Wood)
 		end
 
+		refs.leaderboard = buildLeaderboard(lobby, V(-24, 0, 101), V(0, 0, 95))
+		buildDonationBox(lobby, V(24, 0, 98), refs)
+
 		-- Main festival street
 		local paths = Build.make("Model", { Name = "Paths" }, lobby)
 		stoneRow(paths, V(0, 0, 80), V(0, 0, -36), 8)
 		stoneRow(paths, V(-66, 0, -34), V(66, 0, -34), 8)
 		stoneRow(paths, V(4, 0, 30), V(52, 0, 30), 5) -- to the shrine
-		stoneRow(paths, V(-4, 0, 30), V(-48, 0, 30), 5) -- to the pond
+		stoneRow(paths, V(-4, 0, 30), V(-46, 0, 30), 5) -- to the pond
+		stoneRow(paths, V(9, 0, -8), V(26, 0, -8), 4) -- to the break room
+		stoneRow(paths, V(-6, 0, 98), V(-17, 0, 100), 4) -- to the leaderboards
 
 		Build.torii(lobby, V(0, 0, 76), 14, 16)
 		Build.torii(lobby, V(0, 0, -24), 12, 13)
 
-		-- Stalls along the street
+		-- Sakura Goods (left side) and the other stalls
+		buildGoods(lobby, CFrame.lookAt(V(-14, 0, 58), V(-15, 0, 58)), refs)
 		local function stall(side, z, name, clothA, clothB)
 			local pos = V(13 * side, 0, z)
 			return Build.stall(lobby, CFrame.lookAt(pos, pos + V(side, 0, 0)), 10, name, clothA, clothB)
 		end
 		local pink, white, red, blue = Color3.fromRGB(255, 170, 195), Color3.fromRGB(255, 250, 245), Color3.fromRGB(220, 70, 70), Color3.fromRGB(150, 185, 235)
-
-		local goods, goodsCounter = stall(-1, 58, "Sakura Goods", pink, white)
-		refs.shopPrompt = Build.prompt(goodsCounter, "Browse", "Sakura Goods", 0, 10)
-		Build.cake(goods, (goodsCounter.CFrame * CFrame.new(-2.5, 1.85, 0)).Position, 0.5)
-		Build.paperLantern(goods, (goodsCounter.CFrame * CFrame.new(2.5, 2.7, 0)).Position, LANTERNS[2])
-
 		local premium, premiumCounter = stall(1, 58, "Premium", Color3.fromRGB(200, 170, 255), white)
 		refs.premiumPrompt = Build.prompt(premiumCounter, "Browse", "Premium Passes", 0, 10)
 		Build.ball(premium, "Orb", 1.2, (premiumCounter.CFrame * CFrame.new(0, 2.4, 0)).Position, Color3.fromRGB(230, 210, 255), M.Neon)
@@ -1868,33 +2767,43 @@ local Lobby = (function()
 			{ -1, 16, "Ramune", blue, white, "Ramune" },
 			{ 1, 16, "Kakigori", Color3.fromRGB(170, 215, 255), white, "Shaved Ice" },
 		}) do
-			local _, counter = stall(snack[1], snack[2], snack[3], snack[4], snack[5])
+			local s, counter = stall(snack[1], snack[2], snack[3], snack[4], snack[5])
 			table.insert(refs.snacks, { prompt = Build.prompt(counter, "Take one", snack[6], 0, 10), item = snack[6] })
+			-- a few things on each counter so none look empty
+			for k = 0, 2 do
+				Build.cylinder(s, "Dish", 0.15, 1, (counter.CFrame * CFrame.new(-3 + k * 3, 1.85, 0.3)).Position, CREAM, M.SmoothPlastic, { CanCollide = false })
+			end
 		end
 
-		-- Lantern strings + banners over the street
-		for _, z in ipairs({ 68, 48, 27, 6 }) do
+		-- Lantern strings, streamers and banners over the street
+		for i, z in ipairs({ 68, 48, 27, 6 }) do
 			for _, x in ipairs({ -9, 9 }) do
 				P(lobby, "StringPost", V(0.5, 13, 0.5), V(x, 6.5, z), DARK_WOOD, M.Wood)
 			end
 			Build.lanternString(lobby, V(-9, 13, z), V(9, 13, z), 7, LANTERNS)
+			if i % 2 == 0 then
+				for k = 0, 4 do
+					box(lobby, "Streamer", V(0.4, 3.5 - (k % 2) * 0.8, 0.05), CFrame.new(V(9.4, 10.6 + (k % 2) * 0.4, z - 1 + k * 0.5)), LANTERNS[k % 4 + 1], M.Fabric)
+				end
+			end
 		end
 		for i, z in ipairs({ 72, 52, 35, 10, -12 }) do
-			local text = ({ "まつり", "さくら", "だんご", "おちゃ", "カフェ" })[i]
-			Build.nobori(lobby, V(-6.5, 0, z), text, (i % 2 == 0) and Color3.fromRGB(230, 110, 140) or Color3.fromRGB(200, 60, 70))
-			Build.nobori(lobby, V(5.3, 0, z + 2), text, (i % 2 == 0) and Color3.fromRGB(200, 60, 70) or Color3.fromRGB(230, 110, 140))
+			local a, b = BANNERS[i * 2 - 1], BANNERS[i * 2]
+			Build.nobori(lobby, V(-6.5, 0, z), a[1], a[2], { textColor = a[3], trim = a[4], dots = (i % 2 == 0) and a[4] or nil, height = 11 + (i % 3) * 0.5 })
+			Build.nobori(lobby, V(5.3, 0, z + 2), b[1], b[2], { textColor = b[3], trim = b[4], height = 10.5 + (i % 2) })
 		end
 
-		-- Big sakura in the middle of the café row
+		-- Big sakura in the middle
 		Build.cylinder(lobby, "TreePlaza", 0.5, 30, V(0, -0.25, -6), STONE, M.Slate)
 		Build.sakuraTree(lobby, V(0, 0, -6), 1.9, 7)
 
 		buildShrine(lobby, V(72, 0, 30), refs)
-		buildPond(lobby, V(-78, 0, 30), refs)
+		buildPond(lobby, V(-78, 0, 30), refs, terrain)
+		buildArcade(lobby, V(40, 0, -6), refs, Config)
 
 		-- Trees all around
 		local treeSpots = {
-			V(-26, 0, 70), V(26, 0, 74), V(-34, 0, 96), V(34, 0, 100), V(-36, 0, 4), V(36, 0, 2),
+			V(-26, 0, 70), V(26, 0, 74), V(-34, 0, 96), V(34, 0, 108), V(-36, 0, 4),
 			V(-110, 0, -10), V(110, 0, -15), V(-110, 0, 80), V(100, 0, 75), V(-40, 0, -82), V(0, 0, -88),
 			V(40, 0, -82), V(-120, 0, 40), V(80, 0, -66), V(-82, 0, -62), V(28, 0, 48), V(-28, 0, 50), V(60, 0, 70), V(-60, 0, 80),
 		}
@@ -1907,11 +2816,11 @@ local Lobby = (function()
 		end
 		Build.fireflies(lobby, V(180, 12, 140), V(0, 6, 20), 14)
 
-		-- Party cafés
+		-- Waiting rooms
 		refs.huts = {}
 		for i, hut in ipairs(HUTS) do
 			local x = -54 + (i - 1) * 36
-			table.insert(refs.huts, buildHut(lobby, V(x, 0, -52), hut[1], hut[2]))
+			table.insert(refs.huts, buildHut(lobby, V(x, 0, -52), hut[1], hut[2], i, Config))
 		end
 
 		-- Glowing petals to collect
@@ -1920,9 +2829,10 @@ local Lobby = (function()
 		local count = 0
 		while count < 34 do
 			local pos = V(rng:NextNumber(-120, 120), 1.6, rng:NextNumber(-80, 110))
-			local inPond = ((pos.X + 78) / 25) ^ 2 + ((pos.Z - 30) / 20) ^ 2 < 1.1
+			local wet = inPond(V(-78, 0, 30), pos, -3)
 			local onStreet = math.abs(pos.X) < 18 and pos.Z > 0 and pos.Z < 75
-			if not inPond and not onStreet then
+			local inBreakRoom = math.abs(pos.X - 40) < 15 and math.abs(pos.Z + 6) < 11
+			if not wet and not onStreet and not inBreakRoom then
 				count += 1
 				local petal = P(petalFolder, "Petal", V(1, 0.2, 1.4), CFrame.new(pos) * CFrame.Angles(math.rad(20), rng:NextNumber(0, 6), 0), Color3.fromRGB(255, 160, 200), M.Neon, { CanCollide = false, CastShadow = false })
 				Build.make("ParticleEmitter", { Color = ColorSequence.new(Color3.fromRGB(255, 220, 235)), LightEmission = 1, Size = NumberSequence.new(0.18), Lifetime = NumberRange.new(1, 1.6), Rate = 3, Speed = NumberRange.new(0.6, 1), SpreadAngle = Vector2.new(180, 180) }, petal)
@@ -1934,6 +2844,8 @@ local Lobby = (function()
 		Build.boundary(lobby, V(340, 60, 1), V(0, 30, -140))
 		Build.boundary(lobby, V(1, 60, 280), V(-165, 30, 0))
 		Build.boundary(lobby, V(1, 60, 280), V(165, 30, 0))
+
+		spawnPeople(lobby, refs, StoryData)
 
 		lobby:SetAttribute("CameraFocus", V(0, 10, 40))
 		lobby:SetAttribute("SpawnPoint", V(0, 3, 95)) -- the title screen films around this spot
@@ -1956,7 +2868,7 @@ local Lobby = (function()
 					if feeding then
 						target = refs.dockSpot + Vector3.new(math.cos(angle * 3) * 2.5, 0, math.sin(angle * 3) * 2.5)
 					else
-						target = refs.pondCenter + Vector3.new(math.cos(angle) * fish.radius, -0.5, math.sin(angle) * fish.radius * 0.7)
+						target = refs.pondCenter + Vector3.new(math.cos(angle) * fish.radius, -0.6, math.sin(angle) * fish.radius * 0.6)
 					end
 					local current = fish.part.Position
 					local nextPos = current:Lerp(target, feeding and 0.06 or 0.08)
@@ -1969,6 +2881,96 @@ local Lobby = (function()
 	end
 
 	return Lobby
+end)()
+local Config = (function()
+	--[[
+		Config: numbers you'll want to change, all in one place.
+		(Story text lives in StoryData.lua. This file is rewards, money and IDs.)
+	]]
+
+	local Config = {}
+
+	---------------------------------------------------------------------
+	-- Your Roblox group. Find the number in your group's web address:
+	-- roblox.com/communities/12345678/...  ->  GROUP_ID = 12345678
+	-- While it's 0 the group reward says "coming soon".
+	---------------------------------------------------------------------
+	Config.GROUP_ID = 0
+	Config.GROUP_REVIVES = 3 -- free revives for joining the group
+
+	---------------------------------------------------------------------
+	-- Daily reward: petals for day 1, 2, 3... of logging in in a row.
+	-- After day 7 it starts again from day 1 (but keeps counting your streak).
+	---------------------------------------------------------------------
+	Config.DAILY = { 10, 15, 20, 25, 30, 40, 75 }
+
+	---------------------------------------------------------------------
+	-- Rewards for total time played
+	---------------------------------------------------------------------
+	Config.PLAYTIME_REWARDS = {
+		{ id = "play30", minutes = 30, petals = 50, label = "Play for 30 minutes" },
+		{ id = "play120", minutes = 120, petals = 150, label = "Play for 2 hours" },
+		{ id = "play300", minutes = 300, revives = 1, label = "Play for 5 hours" },
+	}
+
+	---------------------------------------------------------------------
+	-- Rewards for endings. Use `endings = N` for "find N endings",
+	-- or `ending = "good"` for one specific ending (names are in StoryData.Endings).
+	---------------------------------------------------------------------
+	Config.ENDING_REWARDS = {
+		{ id = "end1", endings = 1, petals = 100, label = "Find your first ending" },
+		{ id = "endGood", ending = "good", petals = 150, label = "Reach the ending \"Last Call\"" },
+		{ id = "endAll", endings = 4, revives = 3, label = "Find every ending" },
+	}
+
+	---------------------------------------------------------------------
+	-- Donations: make Developer Products on the Creator Hub
+	-- (your game > Monetization > Developer Products), one per amount,
+	-- and paste each product ID here. While an ID is 0 it says "coming soon".
+	---------------------------------------------------------------------
+	Config.DONATIONS = {
+		{ id = 0, robux = 10 },
+		{ id = 0, robux = 50 },
+		{ id = 0, robux = 100 },
+		{ id = 0, robux = 500 },
+	}
+
+	---------------------------------------------------------------------
+	-- Lobby leaderboards. While there's no real data yet (or in Studio),
+	-- the board shows sample rows marked "(sample)".
+	---------------------------------------------------------------------
+	Config.SHOW_SAMPLE_LEADERBOARD = true
+
+	---------------------------------------------------------------------
+	-- Arcade (Mochi Catch): petals per point, and the most petals per game
+	---------------------------------------------------------------------
+	Config.ARCADE_PETALS_PER_POINT = 0.2
+	Config.ARCADE_MAX_PETALS = 15
+
+	---------------------------------------------------------------------
+	-- ART: your own pictures. Upload an image (Creator Hub > Development Items >
+	-- Decals, or the Asset Manager in Studio), copy its ID number, paste it here.
+	-- While a slot is "" you see a grey box with the name on it.
+	-- (Size = what to draw your picture at.)
+	---------------------------------------------------------------------
+	Config.ART = {
+		-- Title screen
+		logo = "", -- "Mochi Moon logo"          1200 x 600, transparent background
+		startButton = "", -- "Start button"      600 x 200, transparent background
+		soloCard = "", -- "Play Alone card"      480 x 600
+		friendsCard = "", -- "With Friends card" 480 x 600
+
+		-- Lobby
+		miloPoster = "", -- "Milo poster photo"          400 x 500 (photo on the MISSING poster)
+		hutScroll = "", -- "Waiting room scroll"         300 x 900 (hanging scroll in each waiting room)
+		arcadeMarquee = "", -- "Arcade sign"              1024 x 256 (top of the arcade machines)
+		arcadeScreen = "", -- "Arcade attract screen"    512 x 384 (arcade machine screen)
+		mochiPiece = "", -- "Mochi Catch: mochi"          128 x 128, transparent background
+		basketPiece = "", -- "Mochi Catch: basket"       256 x 128, transparent background
+		arcadeBackdrop = "", -- "Mochi Catch: background" 1024 x 768
+	}
+
+	return Config
 end)()
 
 ---------------------------------------------------------------------
@@ -1991,7 +2993,7 @@ if not Lighting:FindFirstChildOfClass("Atmosphere") then
 	Build.make("Atmosphere", { Density = 0.3, Offset = 0.2, Color = Color3.fromRGB(255, 215, 225), Decay = Color3.fromRGB(255, 180, 200), Glare = 0.3, Haze = 1.5 }, Lighting)
 end
 
-local LobbyWorld = Lobby.build(StoryData)
+local LobbyWorld = Lobby.build(StoryData, Config)
 Lobby.animateKoi(LobbyWorld)
 print("[MochiMoon] Lobby built!")
 
@@ -2013,6 +3015,16 @@ local ProfileRemote = newRemote("Profile") -- S->C: save info for the title scre
 local ShopRemote = newRemote("Shop") -- C->S: buy things at Sakura Goods
 remotes.Parent = ReplicatedStorage
 
+-- Your pictures (Config.ART) are shared with every player's screen from here
+do
+	local art = Instance.new("Folder")
+	art.Name = "MochiArt"
+	for key, id in pairs(Config.ART) do
+		art:SetAttribute(key, id)
+	end
+	art.Parent = ReplicatedStorage
+end
+
 ---------------------------------------------------------------------
 -- Saving
 ---------------------------------------------------------------------
@@ -2031,19 +3043,49 @@ local function newGameData()
 	return { coins = 0, day = 1, theo = 0, milo = 0, upgrades = {}, flags = {} }
 end
 
-local profiles = {} -- player -> { solo, endings, petals, items, passes }
+local profiles = {} -- player -> everything we remember about them
+local checkGroup, rewardsReady -- (written further down)
+local arcadeTimes, talkIndex = {}, {}
+
+local SAVED_FIELDS = { "solo", "endings", "petals", "items", "playtime", "longestRun", "spent", "revives", "daily", "claimed", "chapters", "settings", "arcadeBest" }
+
+local function newProfile()
+	return {
+		solo = nil,
+		endings = {},
+		petals = 0,
+		items = {},
+		passes = {},
+		playtime = 0, -- seconds
+		longestRun = 0, -- seconds, the longest single game
+		spent = 0, -- Robux spent on passes + donations
+		revives = 0,
+		daily = { day = 0, streak = 0 },
+		claimed = {}, -- reward id -> true
+		chapters = 0, -- chapters finished
+		settings = { music = 0.6, sfx = 0.8, bob = true, textSpeed = "normal" },
+		arcadeBest = 0,
+	}
+end
 
 local function loadProfile(player)
-	local profile = { solo = nil, endings = {}, petals = 0, items = {}, passes = {} }
+	local profile = newProfile()
 	if store then
 		local ok, saved = pcall(function()
 			return store:GetAsync("player_" .. player.UserId)
 		end)
 		if ok and type(saved) == "table" then
-			profile.solo = saved.solo
-			profile.endings = saved.endings or {}
-			profile.petals = saved.petals or 0
-			profile.items = saved.items or {}
+			for _, key in ipairs(SAVED_FIELDS) do
+				if saved[key] ~= nil then
+					if type(profile[key]) == "table" and type(saved[key]) == "table" and key == "settings" then
+						for k, v in pairs(saved[key]) do
+							profile.settings[k] = v
+						end
+					else
+						profile[key] = saved[key]
+					end
+				end
+			end
 		elseif not ok then
 			warn("[MochiMoon] Couldn't load save (that's normal in Studio unless API access is on):", saved)
 		end
@@ -2056,8 +3098,12 @@ local function saveProfile(player)
 	if not store or not profile then
 		return
 	end
+	local data = {}
+	for _, key in ipairs(SAVED_FIELDS) do
+		data[key] = profile[key]
+	end
 	local ok, err = pcall(function()
-		store:SetAsync("player_" .. player.UserId, { solo = profile.solo, endings = profile.endings, petals = profile.petals, items = profile.items })
+		store:SetAsync("player_" .. player.UserId, data)
 	end)
 	if not ok then
 		warn("[MochiMoon] Couldn't save:", err)
@@ -2077,6 +3123,7 @@ local function sendProfile(player)
 		soloDay = profile.solo and profile.solo.day or nil,
 		endings = found,
 		totalEndings = #StoryData.EndingOrder,
+		settings = profile.settings,
 	})
 end
 
@@ -2095,13 +3142,8 @@ local function lobbyTalk(player, lines)
 	EffectRemote:FireClient(player, "lobbyDialogue", lines)
 end
 
-local function updateLeaderstats(player)
-	local stats = player:FindFirstChild("leaderstats")
-	local profile = profiles[player]
-	if stats and profile then
-		stats.Petals.Value = profile.petals
-	end
-end
+-- (There's no leaderboard list in the corner any more: petals show in the menus.)
+local function updateLeaderstats(_player) end
 
 local function addPetals(player, amount, reason)
 	local profile = profiles[player]
@@ -2285,6 +3327,13 @@ MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passI
 		if pass.id == passId then
 			profiles[player].passes[pass.grants] = true
 			giveItems(player)
+			local ok, info = pcall(function()
+				return MarketplaceService:GetProductInfo(passId, Enum.InfoType.GamePass)
+			end)
+			if ok and info and info.PriceInRobux then
+				profiles[player].spent += info.PriceInRobux
+				saveProfile(player)
+			end
 			EffectRemote:FireClient(player, "popup", "Thank you for supporting the café!")
 		end
 	end
@@ -2329,9 +3378,9 @@ LobbyWorld.fortunePrompt.Triggered:Connect(function(player)
 end)
 
 local bellBusy = false
-LobbyWorld.bellPrompt.Triggered:Connect(function(player)
+local function swingBell()
 	if bellBusy then
-		return
+		return false
 	end
 	bellBusy = true
 	local bell = LobbyWorld.bell
@@ -2341,8 +3390,14 @@ LobbyWorld.bellPrompt.Triggered:Connect(function(player)
 		task.wait(0.12)
 	end
 	bell.CFrame = start
-	whisper(player, "The bell rings softly. You make a wish.")
 	bellBusy = false
+	return true
+end
+LobbyWorld.bellPrompt.Triggered:Connect(function(player)
+	if not bellBusy then
+		task.spawn(swingBell)
+		whisper(player, "The bell rings softly. You make a wish.")
+	end
 end)
 
 LobbyWorld.koiPrompt.Triggered:Connect(function(player)
@@ -2957,6 +4012,7 @@ local function playEnding(session, endingId)
 		local profile = profiles[player]
 		if profile then
 			profile.endings[endingId] = true
+			profile.chapters = math.max(profile.chapters, 1)
 			if session.mode == "solo" then
 				profile.solo = nil -- story finished, next solo game starts fresh
 			end
@@ -2982,10 +4038,13 @@ local function playEnding(session, endingId)
 		end
 		task.spawn(function()
 			runDialogue(session, {
-				{ text = "Thank you for playing Mochi Moon Café." },
-				{ text = "Endings found: " .. found .. "/" .. #StoryData.EndingOrder .. ". Your choices change the ending... try again?" },
+				{ speaker = "Mochi Moon Café", text = "Thank you for playing Mochi Moon Café." },
+				{ speaker = "Mochi Moon Café", text = "Endings found: " .. found .. "/" .. #StoryData.EndingOrder .. "\nYour choices change the ending. Try again?" },
 			}, { player })
 			stillReading -= 1
+			if player.Parent then
+				EffectRemote:FireClient(player, "rewardsDot", true)
+			end
 		end)
 	end
 	while alive(session) and stillReading > 0 do
@@ -3094,7 +4153,15 @@ end
 -- Starting and ending sessions
 ---------------------------------------------------------------------
 
+local function recordRun(player, session)
+	local profile = profiles[player]
+	if profile and session and session.startedAt then
+		profile.longestRun = math.max(profile.longestRun, math.floor(os.clock() - session.startedAt))
+	end
+end
+
 local function returnToLobby(player)
+	recordRun(player, sessionOf[player])
 	sessionOf[player] = nil
 	teleportPlayer(player, LobbyWorld.spawn)
 	HUDRemote:FireClient(player, { hidden = true })
@@ -3175,6 +4242,7 @@ local function startSession(members, mode)
 		holding = {},
 		inDialogue = false,
 	}
+	session.startedAt = os.clock()
 	session.world = CafeWorld.create(StoryData, slot)
 	connectCafe(session)
 	connectBedroom(session)
@@ -3207,6 +4275,15 @@ MenuRemote.OnServerEvent:Connect(function(player, action, newGame)
 		startSession({ player }, "solo")
 	end
 end)
+
+local MenuActions = {} -- filled in below (rewards, profile, settings...)
+MenuRemote.OnServerEvent:Connect(function(player, action, arg)
+	local handler = MenuActions[action]
+	if handler and profiles[player] then
+		handler(player, arg)
+	end
+end)
+
 
 ---------------------------------------------------------------------
 -- Lobby: party cafés with countdowns
@@ -3300,6 +4377,450 @@ task.spawn(function()
 end)
 
 ---------------------------------------------------------------------
+-- Lobby people, rewards, profile, settings, leaderboards, donations, arcade
+---------------------------------------------------------------------
+
+-- Talking to lobby people: each talk gives the next set of lines
+for id, person in pairs(LobbyWorld.people or {}) do
+	local info = StoryData.LobbyPeople[id]
+	local homeFacing = person.spec.facing
+	person.prompt.Triggered:Connect(function(player)
+		if not info or not profiles[player] then
+			return
+		end
+		talkIndex[player] = talkIndex[player] or {}
+		local index = talkIndex[player][id] or 1
+		talkIndex[player][id] = (index % #info.talk) + 1
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		person.busy = true
+		if root then
+			People.faceTowards(person, root.Position)
+		end
+		lobbyTalk(player, info.talk[index])
+		task.delay(7, function()
+			person.busy = false
+			if person.root.Anchored then
+				People.faceTowards(person, homeFacing)
+			end
+		end)
+	end)
+end
+
+-- Grandma Ume rings the shrine bell every so often (the client animates her arm)
+task.spawn(function()
+	local ume = LobbyWorld.people and LobbyWorld.people.ume
+	while ume and ume.model.Parent do
+		task.wait(16 + math.random() * 6)
+		if not ume.busy and not bellBusy then
+			ume.model:SetAttribute("RingAt", workspace:GetServerTimeNow())
+			task.wait(0.55)
+			swingBell()
+		end
+	end
+end)
+
+-- The temari ball comes home if it gets kicked too far
+task.spawn(function()
+	local ball = LobbyWorld.ball
+	while ball and ball.part.Parent do
+		task.wait(8)
+		if (ball.part.Position - ball.home).Magnitude > 70 or ball.part.Position.Y < -20 then
+			ball.part.AssemblyLinearVelocity = Vector3.zero
+			ball.part.AssemblyAngularVelocity = Vector3.zero
+			ball.part.CFrame = CFrame.new(ball.home)
+		end
+	end
+end)
+
+-- Group ----------------------------------------------------------------
+checkGroup = function(player)
+	local profile = profiles[player]
+	if not profile or Config.GROUP_ID == 0 then
+		return false
+	end
+	local ok, inGroup = pcall(function()
+		return player:IsInGroup(Config.GROUP_ID)
+	end)
+	profile.inGroup = ok and inGroup or false
+	return profile.inGroup
+end
+
+-- Daily ----------------------------------------------------------------
+local function today()
+	return math.floor(os.time() / 86400)
+end
+
+local function dailyInfo(profile)
+	local day = today()
+	local ready = profile.daily.day ~= day
+	local streak = profile.daily.streak
+	if ready then
+		streak = (profile.daily.day == day - 1) and streak + 1 or 1
+	end
+	local index = ((math.max(streak, 1) - 1) % #Config.DAILY) + 1
+	return { ready = ready, streak = math.max(streak, 1), index = index, amounts = Config.DAILY }
+end
+
+-- Reward list ------------------------------------------------------------
+local function countEndings(profile)
+	local found = 0
+	for _ in pairs(profile.endings) do
+		found += 1
+	end
+	return found
+end
+
+local function rewardList(profile)
+	local list = {}
+	-- group
+	table.insert(list, {
+		id = "group",
+		title = "Join the group",
+		prize = Config.GROUP_REVIVES .. " revives",
+		progress = (Config.GROUP_ID == 0) and "coming soon" or (profile.inGroup and "joined" or "not joined yet"),
+		ready = Config.GROUP_ID ~= 0 and profile.inGroup == true,
+		claimed = profile.claimed.group == true,
+		revives = Config.GROUP_REVIVES,
+	})
+	local minutes = math.floor(profile.playtime / 60)
+	for _, reward in ipairs(Config.PLAYTIME_REWARDS) do
+		table.insert(list, {
+			id = reward.id,
+			title = reward.label,
+			prize = reward.petals and (reward.petals .. " petals") or (reward.revives .. " revive" .. (reward.revives == 1 and "" or "s")),
+			progress = math.min(minutes, reward.minutes) .. " / " .. reward.minutes .. " min",
+			ready = minutes >= reward.minutes,
+			claimed = profile.claimed[reward.id] == true,
+			petals = reward.petals,
+			revives = reward.revives,
+		})
+	end
+	local found = countEndings(profile)
+	for _, reward in ipairs(Config.ENDING_REWARDS) do
+		local done, progress
+		if reward.ending then
+			done = profile.endings[reward.ending] == true
+			progress = done and "found" or "not found yet"
+		else
+			done = found >= reward.endings
+			progress = math.min(found, reward.endings) .. " / " .. reward.endings
+		end
+		table.insert(list, {
+			id = reward.id,
+			title = reward.label,
+			prize = reward.petals and (reward.petals .. " petals") or (reward.revives .. " revive" .. (reward.revives == 1 and "" or "s")),
+			progress = progress,
+			ready = done,
+			claimed = profile.claimed[reward.id] == true,
+			petals = reward.petals,
+			revives = reward.revives,
+		})
+	end
+	return list
+end
+
+rewardsReady = function(player)
+	local profile = profiles[player]
+	if not profile then
+		return false
+	end
+	if dailyInfo(profile).ready then
+		return true
+	end
+	for _, reward in ipairs(rewardList(profile)) do
+		if reward.ready and not reward.claimed then
+			return true
+		end
+	end
+	return false
+end
+
+local function sendRewards(player)
+	local profile = profiles[player]
+	local list = rewardList(profile)
+	for _, reward in ipairs(list) do
+		reward.petals, reward.revives = nil, nil -- the screen only needs the text
+	end
+	EffectRemote:FireClient(player, "rewards", {
+		petals = profile.petals,
+		revives = profile.revives,
+		daily = dailyInfo(profile),
+		list = list,
+	})
+	EffectRemote:FireClient(player, "rewardsDot", rewardsReady(player))
+end
+
+MenuActions.rewards = function(player)
+	checkGroup(player)
+	sendRewards(player)
+end
+
+MenuActions.claim = function(player, id)
+	local profile = profiles[player]
+	if id == "daily" then
+		local info = dailyInfo(profile)
+		if info.ready then
+			profile.daily = { day = today(), streak = info.streak }
+			addPetals(player, Config.DAILY[info.index], "daily reward, day " .. info.streak)
+			saveProfile(player)
+		end
+	elseif type(id) == "string" then
+		if id == "group" then
+			checkGroup(player)
+		end
+		for _, reward in ipairs(rewardList(profile)) do
+			if reward.id == id and reward.ready and not reward.claimed then
+				profile.claimed[id] = true
+				if reward.petals then
+					addPetals(player, reward.petals, reward.title)
+				end
+				if reward.revives then
+					profile.revives += reward.revives
+					EffectRemote:FireClient(player, "popup", "+" .. reward.revives .. " revive" .. (reward.revives == 1 and "" or "s"))
+				end
+				saveProfile(player)
+			end
+		end
+	end
+	sendRewards(player)
+end
+
+-- Profile + endings ------------------------------------------------------
+local function sendProfileData(player)
+	local profile = profiles[player]
+	local endings = {}
+	for _, id in ipairs(StoryData.EndingOrder) do
+		local ending = StoryData.Endings[id]
+		local found = profile.endings[id] == true
+		table.insert(endings, { found = found, title = found and ending.title or "???", kind = found and ending.kind or "Not found yet" })
+	end
+	EffectRemote:FireClient(player, "profileData", {
+		name = player.DisplayName,
+		playtime = profile.playtime,
+		chapters = profile.chapters,
+		totalChapters = 1,
+		endingsFound = countEndings(profile),
+		totalEndings = #StoryData.EndingOrder,
+		endings = endings,
+		longestRun = profile.longestRun,
+		petals = profile.petals,
+		revives = profile.revives,
+		arcadeBest = profile.arcadeBest,
+	})
+end
+MenuActions.profile = sendProfileData
+
+-- Settings ---------------------------------------------------------------
+local TEXT_SPEEDS = { slow = true, normal = true, fast = true }
+MenuActions.settings = function(player, new)
+	local profile = profiles[player]
+	if type(new) ~= "table" then
+		return
+	end
+	local settings = profile.settings
+	if type(new.music) == "number" then
+		settings.music = math.clamp(new.music, 0, 1)
+	end
+	if type(new.sfx) == "number" then
+		settings.sfx = math.clamp(new.sfx, 0, 1)
+	end
+	if type(new.bob) == "boolean" then
+		settings.bob = new.bob
+	end
+	if TEXT_SPEEDS[new.textSpeed] then
+		settings.textSpeed = new.textSpeed
+	end
+	profile.settingsDirty = true -- saved with the next autosave
+end
+
+-- Donations ----------------------------------------------------------------
+LobbyWorld.donatePrompt.Triggered:Connect(function(player)
+	local options = {}
+	for i, donation in ipairs(Config.DONATIONS) do
+		table.insert(options, { index = i, robux = donation.robux, ready = donation.id ~= 0 })
+	end
+	EffectRemote:FireClient(player, "donate", options)
+end)
+
+MenuActions.donate = function(player, index)
+	local donation = type(index) == "number" and Config.DONATIONS[index]
+	if not donation then
+		return
+	end
+	if donation.id == 0 then
+		whisper(player, "Donations are coming soon. Thank you for wanting to help!")
+		return
+	end
+	MarketplaceService:PromptProductPurchase(player, donation.id)
+end
+
+MarketplaceService.ProcessReceipt = function(receipt)
+	local player = Players:GetPlayerByUserId(receipt.PlayerId)
+	if not player or not profiles[player] then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	for _, donation in ipairs(Config.DONATIONS) do
+		if donation.id ~= 0 and donation.id == receipt.ProductId then
+			profiles[player].spent += receipt.CurrencySpent or donation.robux
+			saveProfile(player)
+			EffectRemote:FireClient(player, "popup", "Thank you! Pip lights a new lantern for you.")
+			return Enum.ProductPurchaseDecision.PurchaseGranted
+		end
+	end
+	return Enum.ProductPurchaseDecision.NotProcessedYet
+end
+
+-- Arcade: Mochi Catch ------------------------------------------------------
+local arcadeRecord = { name = nil, score = 0 }
+for _, cabinet in ipairs(LobbyWorld.arcade or {}) do
+	cabinet.prompt.Triggered:Connect(function(player)
+		local last = arcadeTimes[player]
+		if last and os.clock() - last < 25 then
+			return
+		end
+		arcadeTimes[player] = os.clock()
+		EffectRemote:FireClient(player, "arcade", { best = profiles[player] and profiles[player].arcadeBest or 0 })
+	end)
+end
+
+MenuActions.arcade = function(player, score)
+	local started = arcadeTimes[player]
+	if type(score) ~= "number" or score ~= score or not started then
+		return
+	end
+	local elapsed = os.clock() - started
+	arcadeTimes[player] = os.clock() - 5 -- a short wait before the next game
+	if elapsed < 25 or elapsed > 180 then
+		return -- a game lasts 30 seconds, so anything else isn't a real score
+	end
+	score = math.clamp(math.floor(score), 0, 120)
+	local profile = profiles[player]
+	if score > profile.arcadeBest then
+		profile.arcadeBest = score
+	end
+	if score > arcadeRecord.score then
+		arcadeRecord = { name = player.DisplayName, score = score }
+		for _, cabinet in ipairs(LobbyWorld.arcade) do
+			cabinet.best.Text = "best: " .. arcadeRecord.name .. "  " .. score
+		end
+	end
+	local petals = math.min(math.floor(score * Config.ARCADE_PETALS_PER_POINT), Config.ARCADE_MAX_PETALS)
+	if petals > 0 then
+		addPetals(player, petals, "Mochi Catch")
+	end
+end
+
+-- Leaderboards -------------------------------------------------------------
+local BOARDS = {
+	{ key = "LB_LongestRun", title = "Longest Run", field = "longestRun" },
+	{ key = "LB_Playtime", title = "Most Time Played", field = "playtime" },
+	{ key = "LB_Spent", title = "Most Spent", field = "spent" },
+}
+local SAMPLE_NAMES = { "mochi_fan", "sakuraLatte", "nightbarista", "ramune_kid", "koi_keeper", "lanternlight", "strawberrymilk", "petalpusher" }
+local boardStores = {}
+for _, board in ipairs(BOARDS) do
+	local ok, result = pcall(function()
+		return DataStoreService:GetOrderedDataStore(board.key)
+	end)
+	boardStores[board.key] = ok and result or nil
+end
+local nameCache = {}
+local function nameOf(userId)
+	if nameCache[userId] then
+		return nameCache[userId]
+	end
+	local ok, name = pcall(function()
+		return Players:GetNameFromUserIdAsync(userId)
+	end)
+	nameCache[userId] = ok and name or ("player " .. userId)
+	return nameCache[userId]
+end
+
+local leaderboardData = {}
+local function refreshLeaderboards()
+	local data = {}
+	for b, board in ipairs(BOARDS) do
+		local rows = {}
+		local store = boardStores[board.key]
+		if store then
+			local ok, page = pcall(function()
+				return store:GetSortedAsync(false, 10):GetCurrentPage()
+			end)
+			if ok then
+				for _, entry in ipairs(page) do
+					local userId = tonumber(entry.key)
+					if userId then
+						table.insert(rows, { name = nameOf(userId), value = entry.value })
+					end
+				end
+			end
+		end
+		local sample = false
+		if #rows == 0 and Config.SHOW_SAMPLE_LEADERBOARD then
+			sample = true
+			for i = 1, 8 do
+				local value = (b == 3) and (900 - i * 100) or ((b == 1) and (2400 - i * 230) or (500 - i * 55))
+				table.insert(rows, { name = SAMPLE_NAMES[i], value = value })
+			end
+		end
+		table.insert(data, { title = board.title, kind = board.field, rows = rows, sample = sample })
+	end
+	leaderboardData = data
+	EffectRemote:FireAllClients("leaderboard", leaderboardData)
+end
+
+local function pushToLeaderboards(player)
+	local profile = profiles[player]
+	if not profile then
+		return
+	end
+	for _, board in ipairs(BOARDS) do
+		local store = boardStores[board.key]
+		local value = profile[board.field]
+		if board.field == "playtime" then
+			value = math.floor(value / 60) -- minutes
+		end
+		if store and value and value > 0 then
+			pcall(function()
+				store:SetAsync(tostring(player.UserId), math.floor(value))
+			end)
+		end
+	end
+end
+
+MenuActions.leaderboard = function(player)
+	EffectRemote:FireClient(player, "leaderboard", leaderboardData)
+end
+
+-- Playtime clock, autosave and leaderboard refresh -------------------------
+task.spawn(function()
+	local sinceSave, sinceBoards = 0, 999
+	while true do
+		local now = os.clock()
+		for _, profile in pairs(profiles) do
+			if profile.lastTick then
+				profile.playtime += now - profile.lastTick
+			end
+			profile.lastTick = now
+		end
+		if sinceSave >= 120 then
+			sinceSave = 0
+			for player in pairs(profiles) do
+				saveProfile(player)
+				pushToLeaderboards(player)
+			end
+		end
+		if sinceBoards >= 90 then
+			sinceBoards = 0
+			refreshLeaderboards()
+		end
+		task.wait(15)
+		sinceSave += 15
+		sinceBoards += 15
+	end
+end)
+
+---------------------------------------------------------------------
 -- Players joining / leaving
 ---------------------------------------------------------------------
 
@@ -3311,8 +4832,6 @@ local function onPlayerAdded(player)
 	player.CameraMode = Enum.CameraMode.LockFirstPerson
 	player.CameraMaxZoomDistance = 0.5
 
-	local stats = Build.make("Folder", { Name = "leaderstats" }, player)
-	Build.make("IntValue", { Name = "Petals", Value = profiles[player].petals }, stats)
 	checkPasses(player)
 
 	local function onCharacter(character)
@@ -3332,6 +4851,14 @@ local function onPlayerAdded(player)
 	end
 	sendProfile(player)
 	EffectRemote:FireClient(player, "petals", profiles[player].petals)
+	profiles[player].lastTick = os.clock()
+	EffectRemote:FireClient(player, "leaderboard", leaderboardData)
+	task.delay(4, function()
+		if player.Parent and profiles[player] then
+			checkGroup(player)
+			EffectRemote:FireClient(player, "rewardsDot", rewardsReady(player))
+		end
+	end)
 end
 
 Players.PlayerAdded:Connect(onPlayerAdded)
@@ -3347,18 +4874,22 @@ Players.PlayerRemoving:Connect(function(player)
 			table.remove(session.players, index)
 		end
 		session.holding[player] = nil
+		recordRun(player, session)
 		if session.mode == "solo" and not session.finished and profiles[player] then
 			profiles[player].solo = session.data -- saved just below
 		end
 		sessionOf[player] = nil
 	end
 	saveProfile(player)
+	pushToLeaderboards(player)
 	profiles[player] = nil
 	playerArea[player] = nil
 	hutOf[player] = nil
 	starting[player] = nil
 	petalTimes[player] = nil
 	fortuneCooldown[player] = nil
+	arcadeTimes[player] = nil
+	talkIndex[player] = nil
 end)
 
 game:BindToClose(function()

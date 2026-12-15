@@ -382,18 +382,52 @@ function Build.lanternString(parent, a, b, count, colors)
 end
 
 -- A tall festival banner (nobori)
-function Build.nobori(parent, ground, text, color)
+function Build.nobori(parent, ground, text, color, options)
+	options = options or {}
 	local flag = Build.make("Model", { Name = "Nobori" }, parent)
-	Build.cylinder(flag, "Pole", 11, 0.25, ground, Color3.fromRGB(60, 45, 40), M.Wood)
-	local cloth = Build.part(flag, "Cloth", Vector3.new(1.8, 6.5, 0.08), ground + Vector3.new(1, 7, 0), color, M.Fabric, { CanCollide = false })
+	local height = options.height or 11
+	Build.cylinder(flag, "Pole", height, 0.25, ground, Color3.fromRGB(60, 45, 40), M.Wood)
+	local clothHeight = height - 4.5
+	local cloth = Build.part(flag, "Cloth", Vector3.new(1.8, clothHeight, 0.08), ground + Vector3.new(1, height - 0.6 - clothHeight / 2, 0), color, M.Fabric, { CanCollide = false })
+	if options.trim then
+		-- a coloured strip along the top and down the pole side, different on every banner
+		Build.part(flag, "TrimTop", Vector3.new(1.8, 0.45, 0.1), ground + Vector3.new(1, height - 0.82, 0), options.trim, M.Fabric, { CanCollide = false })
+		Build.part(flag, "TrimSide", Vector3.new(0.25, clothHeight, 0.1), ground + Vector3.new(0.22, height - 0.6 - clothHeight / 2, 0), options.trim, M.Fabric, { CanCollide = false })
+	end
+	if options.dots then
+		for i = 1, 3 do
+			Build.part(flag, "Dot", Vector3.new(0.3, 0.3, 0.1), ground + Vector3.new(1.55, 1.3 + i * 0.5, 0), options.dots, M.Fabric, { CanCollide = false })
+		end
+	end
+	Build.part(flag, "CrossBar", Vector3.new(2, 0.12, 0.12), ground + Vector3.new(1, height - 0.55, 0), Color3.fromRGB(60, 45, 40), M.Wood, { CanCollide = false })
 	local chars = {}
 	for _, code in utf8.codes(text) do
 		table.insert(chars, utf8.char(code))
 	end
 	local vertical = table.concat(chars, "\n")
-	Build.sign(cloth, vertical, Enum.NormalId.Front, { color = Color3.new(1, 1, 1) })
-	Build.sign(cloth, vertical, Enum.NormalId.Back, { color = Color3.new(1, 1, 1) })
+	local textColor = options.textColor or Color3.new(1, 1, 1)
+	Build.sign(cloth, vertical, Enum.NormalId.Front, { color = textColor })
+	Build.sign(cloth, vertical, Enum.NormalId.Back, { color = textColor })
 	return flag
+end
+
+-- A picture on a surface. With an image ID it shows your picture; without one
+-- it shows a grey placeholder box with its name, so you know what goes there.
+function Build.artSurface(part, face, imageId, label)
+	local gui = Build.make("SurfaceGui", {
+		Name = "Art",
+		Face = face,
+		SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud,
+		PixelsPerStud = 50,
+		LightInfluence = 1,
+	}, part)
+	if imageId and imageId ~= "" then
+		Build.make("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = "rbxassetid://" .. imageId, ScaleType = Enum.ScaleType.Crop }, gui)
+	else
+		local frame = Build.make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(150, 150, 150), BorderSizePixel = 0 }, gui)
+		Build.make("TextLabel", { Size = UDim2.fromScale(0.9, 0.5), Position = UDim2.fromScale(0.05, 0.25), BackgroundTransparency = 1, Text = label .. "\n(placeholder)", TextScaled = true, FontFace = Build.SOFT, TextColor3 = Color3.fromRGB(60, 60, 60) }, frame)
+	end
+	return gui
 end
 
 -- Glowing fireflies floating inside an invisible box

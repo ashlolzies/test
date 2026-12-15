@@ -23,7 +23,9 @@ local MarketplaceService = game:GetService("MarketplaceService")
 local StoryData = require(script.Parent:WaitForChild("StoryData")) --@inline server/StoryData.lua
 local Build = require(script.Parent:WaitForChild("Build")) --@inline server/Build.lua
 local CafeWorld = require(script.Parent:WaitForChild("CafeWorld")) --@inline server/CafeWorld.lua
+local People = require(script.Parent:WaitForChild("People")) --@inline server/People.lua
 local Lobby = require(script.Parent:WaitForChild("Lobby")) --@inline server/Lobby.lua
+local Config = require(script.Parent:WaitForChild("Config")) --@inline server/Config.lua
 
 ---------------------------------------------------------------------
 -- Setup
@@ -45,7 +47,7 @@ if not Lighting:FindFirstChildOfClass("Atmosphere") then
 	Build.make("Atmosphere", { Density = 0.3, Offset = 0.2, Color = Color3.fromRGB(255, 215, 225), Decay = Color3.fromRGB(255, 180, 200), Glare = 0.3, Haze = 1.5 }, Lighting)
 end
 
-local LobbyWorld = Lobby.build(StoryData)
+local LobbyWorld = Lobby.build(StoryData, Config)
 Lobby.animateKoi(LobbyWorld)
 print("[MochiMoon] Lobby built!")
 
@@ -67,6 +69,16 @@ local ProfileRemote = newRemote("Profile") -- S->C: save info for the title scre
 local ShopRemote = newRemote("Shop") -- C->S: buy things at Sakura Goods
 remotes.Parent = ReplicatedStorage
 
+-- Your pictures (Config.ART) are shared with every player's screen from here
+do
+	local art = Instance.new("Folder")
+	art.Name = "MochiArt"
+	for key, id in pairs(Config.ART) do
+		art:SetAttribute(key, id)
+	end
+	art.Parent = ReplicatedStorage
+end
+
 ---------------------------------------------------------------------
 -- Saving
 ---------------------------------------------------------------------
@@ -85,19 +97,49 @@ local function newGameData()
 	return { coins = 0, day = 1, theo = 0, milo = 0, upgrades = {}, flags = {} }
 end
 
-local profiles = {} -- player -> { solo, endings, petals, items, passes }
+local profiles = {} -- player -> everything we remember about them
+local checkGroup, rewardsReady -- (written further down)
+local arcadeTimes, talkIndex = {}, {}
+
+local SAVED_FIELDS = { "solo", "endings", "petals", "items", "playtime", "longestRun", "spent", "revives", "daily", "claimed", "chapters", "settings", "arcadeBest" }
+
+local function newProfile()
+	return {
+		solo = nil,
+		endings = {},
+		petals = 0,
+		items = {},
+		passes = {},
+		playtime = 0, -- seconds
+		longestRun = 0, -- seconds, the longest single game
+		spent = 0, -- Robux spent on passes + donations
+		revives = 0,
+		daily = { day = 0, streak = 0 },
+		claimed = {}, -- reward id -> true
+		chapters = 0, -- chapters finished
+		settings = { music = 0.6, sfx = 0.8, bob = true, textSpeed = "normal" },
+		arcadeBest = 0,
+	}
+end
 
 local function loadProfile(player)
-	local profile = { solo = nil, endings = {}, petals = 0, items = {}, passes = {} }
+	local profile = newProfile()
 	if store then
 		local ok, saved = pcall(function()
 			return store:GetAsync("player_" .. player.UserId)
 		end)
 		if ok and type(saved) == "table" then
-			profile.solo = saved.solo
-			profile.endings = saved.endings or {}
-			profile.petals = saved.petals or 0
-			profile.items = saved.items or {}
+			for _, key in ipairs(SAVED_FIELDS) do
+				if saved[key] ~= nil then
+					if type(profile[key]) == "table" and type(saved[key]) == "table" and key == "settings" then
+						for k, v in pairs(saved[key]) do
+							profile.settings[k] = v
+						end
+					else
+						profile[key] = saved[key]
+					end
+				end
+			end
 		elseif not ok then
 			warn("[MochiMoon] Couldn't load save (that's normal in Studio unless API access is on):", saved)
 		end
@@ -110,8 +152,12 @@ local function saveProfile(player)
 	if not store or not profile then
 		return
 	end
+	local data = {}
+	for _, key in ipairs(SAVED_FIELDS) do
+		data[key] = profile[key]
+	end
 	local ok, err = pcall(function()
-		store:SetAsync("player_" .. player.UserId, { solo = profile.solo, endings = profile.endings, petals = profile.petals, items = profile.items })
+		store:SetAsync("player_" .. player.UserId, data)
 	end)
 	if not ok then
 		warn("[MochiMoon] Couldn't save:", err)
@@ -131,6 +177,7 @@ local function sendProfile(player)
 		soloDay = profile.solo and profile.solo.day or nil,
 		endings = found,
 		totalEndings = #StoryData.EndingOrder,
+		settings = profile.settings,
 	})
 end
 
@@ -149,13 +196,8 @@ local function lobbyTalk(player, lines)
 	EffectRemote:FireClient(player, "lobbyDialogue", lines)
 end
 
-local function updateLeaderstats(player)
-	local stats = player:FindFirstChild("leaderstats")
-	local profile = profiles[player]
-	if stats and profile then
-		stats.Petals.Value = profile.petals
-	end
-end
+-- (There's no leaderboard list in the corner any more: petals show in the menus.)
+local function updateLeaderstats(_player) end
 
 local function addPetals(player, amount, reason)
 	local profile = profiles[player]
@@ -339,6 +381,13 @@ MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passI
 		if pass.id == passId then
 			profiles[player].passes[pass.grants] = true
 			giveItems(player)
+			local ok, info = pcall(function()
+				return MarketplaceService:GetProductInfo(passId, Enum.InfoType.GamePass)
+			end)
+			if ok and info and info.PriceInRobux then
+				profiles[player].spent += info.PriceInRobux
+				saveProfile(player)
+			end
 			EffectRemote:FireClient(player, "popup", "Thank you for supporting the café!")
 		end
 	end
@@ -383,9 +432,9 @@ LobbyWorld.fortunePrompt.Triggered:Connect(function(player)
 end)
 
 local bellBusy = false
-LobbyWorld.bellPrompt.Triggered:Connect(function(player)
+local function swingBell()
 	if bellBusy then
-		return
+		return false
 	end
 	bellBusy = true
 	local bell = LobbyWorld.bell
@@ -395,8 +444,14 @@ LobbyWorld.bellPrompt.Triggered:Connect(function(player)
 		task.wait(0.12)
 	end
 	bell.CFrame = start
-	whisper(player, "The bell rings softly. You make a wish.")
 	bellBusy = false
+	return true
+end
+LobbyWorld.bellPrompt.Triggered:Connect(function(player)
+	if not bellBusy then
+		task.spawn(swingBell)
+		whisper(player, "The bell rings softly. You make a wish.")
+	end
 end)
 
 LobbyWorld.koiPrompt.Triggered:Connect(function(player)
@@ -1011,6 +1066,7 @@ local function playEnding(session, endingId)
 		local profile = profiles[player]
 		if profile then
 			profile.endings[endingId] = true
+			profile.chapters = math.max(profile.chapters, 1)
 			if session.mode == "solo" then
 				profile.solo = nil -- story finished, next solo game starts fresh
 			end
@@ -1036,10 +1092,13 @@ local function playEnding(session, endingId)
 		end
 		task.spawn(function()
 			runDialogue(session, {
-				{ text = "Thank you for playing Mochi Moon Café." },
-				{ text = "Endings found: " .. found .. "/" .. #StoryData.EndingOrder .. ". Your choices change the ending... try again?" },
+				{ speaker = "Mochi Moon Café", text = "Thank you for playing Mochi Moon Café." },
+				{ speaker = "Mochi Moon Café", text = "Endings found: " .. found .. "/" .. #StoryData.EndingOrder .. "\nYour choices change the ending. Try again?" },
 			}, { player })
 			stillReading -= 1
+			if player.Parent then
+				EffectRemote:FireClient(player, "rewardsDot", true)
+			end
 		end)
 	end
 	while alive(session) and stillReading > 0 do
@@ -1148,7 +1207,15 @@ end
 -- Starting and ending sessions
 ---------------------------------------------------------------------
 
+local function recordRun(player, session)
+	local profile = profiles[player]
+	if profile and session and session.startedAt then
+		profile.longestRun = math.max(profile.longestRun, math.floor(os.clock() - session.startedAt))
+	end
+end
+
 local function returnToLobby(player)
+	recordRun(player, sessionOf[player])
 	sessionOf[player] = nil
 	teleportPlayer(player, LobbyWorld.spawn)
 	HUDRemote:FireClient(player, { hidden = true })
@@ -1229,6 +1296,7 @@ local function startSession(members, mode)
 		holding = {},
 		inDialogue = false,
 	}
+	session.startedAt = os.clock()
 	session.world = CafeWorld.create(StoryData, slot)
 	connectCafe(session)
 	connectBedroom(session)
@@ -1261,6 +1329,15 @@ MenuRemote.OnServerEvent:Connect(function(player, action, newGame)
 		startSession({ player }, "solo")
 	end
 end)
+
+local MenuActions = {} -- filled in below (rewards, profile, settings...)
+MenuRemote.OnServerEvent:Connect(function(player, action, arg)
+	local handler = MenuActions[action]
+	if handler and profiles[player] then
+		handler(player, arg)
+	end
+end)
+
 
 ---------------------------------------------------------------------
 -- Lobby: party cafés with countdowns
@@ -1354,6 +1431,450 @@ task.spawn(function()
 end)
 
 ---------------------------------------------------------------------
+-- Lobby people, rewards, profile, settings, leaderboards, donations, arcade
+---------------------------------------------------------------------
+
+-- Talking to lobby people: each talk gives the next set of lines
+for id, person in pairs(LobbyWorld.people or {}) do
+	local info = StoryData.LobbyPeople[id]
+	local homeFacing = person.spec.facing
+	person.prompt.Triggered:Connect(function(player)
+		if not info or not profiles[player] then
+			return
+		end
+		talkIndex[player] = talkIndex[player] or {}
+		local index = talkIndex[player][id] or 1
+		talkIndex[player][id] = (index % #info.talk) + 1
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		person.busy = true
+		if root then
+			People.faceTowards(person, root.Position)
+		end
+		lobbyTalk(player, info.talk[index])
+		task.delay(7, function()
+			person.busy = false
+			if person.root.Anchored then
+				People.faceTowards(person, homeFacing)
+			end
+		end)
+	end)
+end
+
+-- Grandma Ume rings the shrine bell every so often (the client animates her arm)
+task.spawn(function()
+	local ume = LobbyWorld.people and LobbyWorld.people.ume
+	while ume and ume.model.Parent do
+		task.wait(16 + math.random() * 6)
+		if not ume.busy and not bellBusy then
+			ume.model:SetAttribute("RingAt", workspace:GetServerTimeNow())
+			task.wait(0.55)
+			swingBell()
+		end
+	end
+end)
+
+-- The temari ball comes home if it gets kicked too far
+task.spawn(function()
+	local ball = LobbyWorld.ball
+	while ball and ball.part.Parent do
+		task.wait(8)
+		if (ball.part.Position - ball.home).Magnitude > 70 or ball.part.Position.Y < -20 then
+			ball.part.AssemblyLinearVelocity = Vector3.zero
+			ball.part.AssemblyAngularVelocity = Vector3.zero
+			ball.part.CFrame = CFrame.new(ball.home)
+		end
+	end
+end)
+
+-- Group ----------------------------------------------------------------
+checkGroup = function(player)
+	local profile = profiles[player]
+	if not profile or Config.GROUP_ID == 0 then
+		return false
+	end
+	local ok, inGroup = pcall(function()
+		return player:IsInGroup(Config.GROUP_ID)
+	end)
+	profile.inGroup = ok and inGroup or false
+	return profile.inGroup
+end
+
+-- Daily ----------------------------------------------------------------
+local function today()
+	return math.floor(os.time() / 86400)
+end
+
+local function dailyInfo(profile)
+	local day = today()
+	local ready = profile.daily.day ~= day
+	local streak = profile.daily.streak
+	if ready then
+		streak = (profile.daily.day == day - 1) and streak + 1 or 1
+	end
+	local index = ((math.max(streak, 1) - 1) % #Config.DAILY) + 1
+	return { ready = ready, streak = math.max(streak, 1), index = index, amounts = Config.DAILY }
+end
+
+-- Reward list ------------------------------------------------------------
+local function countEndings(profile)
+	local found = 0
+	for _ in pairs(profile.endings) do
+		found += 1
+	end
+	return found
+end
+
+local function rewardList(profile)
+	local list = {}
+	-- group
+	table.insert(list, {
+		id = "group",
+		title = "Join the group",
+		prize = Config.GROUP_REVIVES .. " revives",
+		progress = (Config.GROUP_ID == 0) and "coming soon" or (profile.inGroup and "joined" or "not joined yet"),
+		ready = Config.GROUP_ID ~= 0 and profile.inGroup == true,
+		claimed = profile.claimed.group == true,
+		revives = Config.GROUP_REVIVES,
+	})
+	local minutes = math.floor(profile.playtime / 60)
+	for _, reward in ipairs(Config.PLAYTIME_REWARDS) do
+		table.insert(list, {
+			id = reward.id,
+			title = reward.label,
+			prize = reward.petals and (reward.petals .. " petals") or (reward.revives .. " revive" .. (reward.revives == 1 and "" or "s")),
+			progress = math.min(minutes, reward.minutes) .. " / " .. reward.minutes .. " min",
+			ready = minutes >= reward.minutes,
+			claimed = profile.claimed[reward.id] == true,
+			petals = reward.petals,
+			revives = reward.revives,
+		})
+	end
+	local found = countEndings(profile)
+	for _, reward in ipairs(Config.ENDING_REWARDS) do
+		local done, progress
+		if reward.ending then
+			done = profile.endings[reward.ending] == true
+			progress = done and "found" or "not found yet"
+		else
+			done = found >= reward.endings
+			progress = math.min(found, reward.endings) .. " / " .. reward.endings
+		end
+		table.insert(list, {
+			id = reward.id,
+			title = reward.label,
+			prize = reward.petals and (reward.petals .. " petals") or (reward.revives .. " revive" .. (reward.revives == 1 and "" or "s")),
+			progress = progress,
+			ready = done,
+			claimed = profile.claimed[reward.id] == true,
+			petals = reward.petals,
+			revives = reward.revives,
+		})
+	end
+	return list
+end
+
+rewardsReady = function(player)
+	local profile = profiles[player]
+	if not profile then
+		return false
+	end
+	if dailyInfo(profile).ready then
+		return true
+	end
+	for _, reward in ipairs(rewardList(profile)) do
+		if reward.ready and not reward.claimed then
+			return true
+		end
+	end
+	return false
+end
+
+local function sendRewards(player)
+	local profile = profiles[player]
+	local list = rewardList(profile)
+	for _, reward in ipairs(list) do
+		reward.petals, reward.revives = nil, nil -- the screen only needs the text
+	end
+	EffectRemote:FireClient(player, "rewards", {
+		petals = profile.petals,
+		revives = profile.revives,
+		daily = dailyInfo(profile),
+		list = list,
+	})
+	EffectRemote:FireClient(player, "rewardsDot", rewardsReady(player))
+end
+
+MenuActions.rewards = function(player)
+	checkGroup(player)
+	sendRewards(player)
+end
+
+MenuActions.claim = function(player, id)
+	local profile = profiles[player]
+	if id == "daily" then
+		local info = dailyInfo(profile)
+		if info.ready then
+			profile.daily = { day = today(), streak = info.streak }
+			addPetals(player, Config.DAILY[info.index], "daily reward, day " .. info.streak)
+			saveProfile(player)
+		end
+	elseif type(id) == "string" then
+		if id == "group" then
+			checkGroup(player)
+		end
+		for _, reward in ipairs(rewardList(profile)) do
+			if reward.id == id and reward.ready and not reward.claimed then
+				profile.claimed[id] = true
+				if reward.petals then
+					addPetals(player, reward.petals, reward.title)
+				end
+				if reward.revives then
+					profile.revives += reward.revives
+					EffectRemote:FireClient(player, "popup", "+" .. reward.revives .. " revive" .. (reward.revives == 1 and "" or "s"))
+				end
+				saveProfile(player)
+			end
+		end
+	end
+	sendRewards(player)
+end
+
+-- Profile + endings ------------------------------------------------------
+local function sendProfileData(player)
+	local profile = profiles[player]
+	local endings = {}
+	for _, id in ipairs(StoryData.EndingOrder) do
+		local ending = StoryData.Endings[id]
+		local found = profile.endings[id] == true
+		table.insert(endings, { found = found, title = found and ending.title or "???", kind = found and ending.kind or "Not found yet" })
+	end
+	EffectRemote:FireClient(player, "profileData", {
+		name = player.DisplayName,
+		playtime = profile.playtime,
+		chapters = profile.chapters,
+		totalChapters = 1,
+		endingsFound = countEndings(profile),
+		totalEndings = #StoryData.EndingOrder,
+		endings = endings,
+		longestRun = profile.longestRun,
+		petals = profile.petals,
+		revives = profile.revives,
+		arcadeBest = profile.arcadeBest,
+	})
+end
+MenuActions.profile = sendProfileData
+
+-- Settings ---------------------------------------------------------------
+local TEXT_SPEEDS = { slow = true, normal = true, fast = true }
+MenuActions.settings = function(player, new)
+	local profile = profiles[player]
+	if type(new) ~= "table" then
+		return
+	end
+	local settings = profile.settings
+	if type(new.music) == "number" then
+		settings.music = math.clamp(new.music, 0, 1)
+	end
+	if type(new.sfx) == "number" then
+		settings.sfx = math.clamp(new.sfx, 0, 1)
+	end
+	if type(new.bob) == "boolean" then
+		settings.bob = new.bob
+	end
+	if TEXT_SPEEDS[new.textSpeed] then
+		settings.textSpeed = new.textSpeed
+	end
+	profile.settingsDirty = true -- saved with the next autosave
+end
+
+-- Donations ----------------------------------------------------------------
+LobbyWorld.donatePrompt.Triggered:Connect(function(player)
+	local options = {}
+	for i, donation in ipairs(Config.DONATIONS) do
+		table.insert(options, { index = i, robux = donation.robux, ready = donation.id ~= 0 })
+	end
+	EffectRemote:FireClient(player, "donate", options)
+end)
+
+MenuActions.donate = function(player, index)
+	local donation = type(index) == "number" and Config.DONATIONS[index]
+	if not donation then
+		return
+	end
+	if donation.id == 0 then
+		whisper(player, "Donations are coming soon. Thank you for wanting to help!")
+		return
+	end
+	MarketplaceService:PromptProductPurchase(player, donation.id)
+end
+
+MarketplaceService.ProcessReceipt = function(receipt)
+	local player = Players:GetPlayerByUserId(receipt.PlayerId)
+	if not player or not profiles[player] then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	for _, donation in ipairs(Config.DONATIONS) do
+		if donation.id ~= 0 and donation.id == receipt.ProductId then
+			profiles[player].spent += receipt.CurrencySpent or donation.robux
+			saveProfile(player)
+			EffectRemote:FireClient(player, "popup", "Thank you! Pip lights a new lantern for you.")
+			return Enum.ProductPurchaseDecision.PurchaseGranted
+		end
+	end
+	return Enum.ProductPurchaseDecision.NotProcessedYet
+end
+
+-- Arcade: Mochi Catch ------------------------------------------------------
+local arcadeRecord = { name = nil, score = 0 }
+for _, cabinet in ipairs(LobbyWorld.arcade or {}) do
+	cabinet.prompt.Triggered:Connect(function(player)
+		local last = arcadeTimes[player]
+		if last and os.clock() - last < 25 then
+			return
+		end
+		arcadeTimes[player] = os.clock()
+		EffectRemote:FireClient(player, "arcade", { best = profiles[player] and profiles[player].arcadeBest or 0 })
+	end)
+end
+
+MenuActions.arcade = function(player, score)
+	local started = arcadeTimes[player]
+	if type(score) ~= "number" or score ~= score or not started then
+		return
+	end
+	local elapsed = os.clock() - started
+	arcadeTimes[player] = os.clock() - 5 -- a short wait before the next game
+	if elapsed < 25 or elapsed > 180 then
+		return -- a game lasts 30 seconds, so anything else isn't a real score
+	end
+	score = math.clamp(math.floor(score), 0, 120)
+	local profile = profiles[player]
+	if score > profile.arcadeBest then
+		profile.arcadeBest = score
+	end
+	if score > arcadeRecord.score then
+		arcadeRecord = { name = player.DisplayName, score = score }
+		for _, cabinet in ipairs(LobbyWorld.arcade) do
+			cabinet.best.Text = "best: " .. arcadeRecord.name .. "  " .. score
+		end
+	end
+	local petals = math.min(math.floor(score * Config.ARCADE_PETALS_PER_POINT), Config.ARCADE_MAX_PETALS)
+	if petals > 0 then
+		addPetals(player, petals, "Mochi Catch")
+	end
+end
+
+-- Leaderboards -------------------------------------------------------------
+local BOARDS = {
+	{ key = "LB_LongestRun", title = "Longest Run", field = "longestRun" },
+	{ key = "LB_Playtime", title = "Most Time Played", field = "playtime" },
+	{ key = "LB_Spent", title = "Most Spent", field = "spent" },
+}
+local SAMPLE_NAMES = { "mochi_fan", "sakuraLatte", "nightbarista", "ramune_kid", "koi_keeper", "lanternlight", "strawberrymilk", "petalpusher" }
+local boardStores = {}
+for _, board in ipairs(BOARDS) do
+	local ok, result = pcall(function()
+		return DataStoreService:GetOrderedDataStore(board.key)
+	end)
+	boardStores[board.key] = ok and result or nil
+end
+local nameCache = {}
+local function nameOf(userId)
+	if nameCache[userId] then
+		return nameCache[userId]
+	end
+	local ok, name = pcall(function()
+		return Players:GetNameFromUserIdAsync(userId)
+	end)
+	nameCache[userId] = ok and name or ("player " .. userId)
+	return nameCache[userId]
+end
+
+local leaderboardData = {}
+local function refreshLeaderboards()
+	local data = {}
+	for b, board in ipairs(BOARDS) do
+		local rows = {}
+		local store = boardStores[board.key]
+		if store then
+			local ok, page = pcall(function()
+				return store:GetSortedAsync(false, 10):GetCurrentPage()
+			end)
+			if ok then
+				for _, entry in ipairs(page) do
+					local userId = tonumber(entry.key)
+					if userId then
+						table.insert(rows, { name = nameOf(userId), value = entry.value })
+					end
+				end
+			end
+		end
+		local sample = false
+		if #rows == 0 and Config.SHOW_SAMPLE_LEADERBOARD then
+			sample = true
+			for i = 1, 8 do
+				local value = (b == 3) and (900 - i * 100) or ((b == 1) and (2400 - i * 230) or (500 - i * 55))
+				table.insert(rows, { name = SAMPLE_NAMES[i], value = value })
+			end
+		end
+		table.insert(data, { title = board.title, kind = board.field, rows = rows, sample = sample })
+	end
+	leaderboardData = data
+	EffectRemote:FireAllClients("leaderboard", leaderboardData)
+end
+
+local function pushToLeaderboards(player)
+	local profile = profiles[player]
+	if not profile then
+		return
+	end
+	for _, board in ipairs(BOARDS) do
+		local store = boardStores[board.key]
+		local value = profile[board.field]
+		if board.field == "playtime" then
+			value = math.floor(value / 60) -- minutes
+		end
+		if store and value and value > 0 then
+			pcall(function()
+				store:SetAsync(tostring(player.UserId), math.floor(value))
+			end)
+		end
+	end
+end
+
+MenuActions.leaderboard = function(player)
+	EffectRemote:FireClient(player, "leaderboard", leaderboardData)
+end
+
+-- Playtime clock, autosave and leaderboard refresh -------------------------
+task.spawn(function()
+	local sinceSave, sinceBoards = 0, 999
+	while true do
+		local now = os.clock()
+		for _, profile in pairs(profiles) do
+			if profile.lastTick then
+				profile.playtime += now - profile.lastTick
+			end
+			profile.lastTick = now
+		end
+		if sinceSave >= 120 then
+			sinceSave = 0
+			for player in pairs(profiles) do
+				saveProfile(player)
+				pushToLeaderboards(player)
+			end
+		end
+		if sinceBoards >= 90 then
+			sinceBoards = 0
+			refreshLeaderboards()
+		end
+		task.wait(15)
+		sinceSave += 15
+		sinceBoards += 15
+	end
+end)
+
+---------------------------------------------------------------------
 -- Players joining / leaving
 ---------------------------------------------------------------------
 
@@ -1365,8 +1886,6 @@ local function onPlayerAdded(player)
 	player.CameraMode = Enum.CameraMode.LockFirstPerson
 	player.CameraMaxZoomDistance = 0.5
 
-	local stats = Build.make("Folder", { Name = "leaderstats" }, player)
-	Build.make("IntValue", { Name = "Petals", Value = profiles[player].petals }, stats)
 	checkPasses(player)
 
 	local function onCharacter(character)
@@ -1386,6 +1905,14 @@ local function onPlayerAdded(player)
 	end
 	sendProfile(player)
 	EffectRemote:FireClient(player, "petals", profiles[player].petals)
+	profiles[player].lastTick = os.clock()
+	EffectRemote:FireClient(player, "leaderboard", leaderboardData)
+	task.delay(4, function()
+		if player.Parent and profiles[player] then
+			checkGroup(player)
+			EffectRemote:FireClient(player, "rewardsDot", rewardsReady(player))
+		end
+	end)
 end
 
 Players.PlayerAdded:Connect(onPlayerAdded)
@@ -1401,18 +1928,22 @@ Players.PlayerRemoving:Connect(function(player)
 			table.remove(session.players, index)
 		end
 		session.holding[player] = nil
+		recordRun(player, session)
 		if session.mode == "solo" and not session.finished and profiles[player] then
 			profiles[player].solo = session.data -- saved just below
 		end
 		sessionOf[player] = nil
 	end
 	saveProfile(player)
+	pushToLeaderboards(player)
 	profiles[player] = nil
 	playerArea[player] = nil
 	hutOf[player] = nil
 	starting[player] = nil
 	petalTimes[player] = nil
 	fortuneCooldown[player] = nil
+	arcadeTimes[player] = nil
+	talkIndex[player] = nil
 end)
 
 game:BindToClose(function()

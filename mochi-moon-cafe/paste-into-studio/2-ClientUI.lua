@@ -8,10 +8,12 @@
 	Mochi Moon Café - ClientUI  (LocalScript in StarterPlayer > StarterPlayerScripts)
 
 	Everything you see on your own screen:
-		- Title screen: the bunny and the moon, a slow "film" of the lobby behind it
+		- Title screen: your logo, the bunny and the moon, a slow "film" of the lobby
 		- Play Alone / With Friends cards
-		- First-person hands that only appear while you're doing something
-		- HUD, dialogue, day cards, endings, shop
+		- First-person hands (your own avatar's) that only appear during tasks
+		- HUD, the dialogue box, day cards, endings, shop
+		- Lobby menu: Rewards, Endings, Profile, Settings, Invite Friends
+		- The plaza leaderboard, the lobby people's little movements, Mochi Catch
 		- Lighting moods for every day
 
 	The screen is built FIRST, then it connects to the server, so the title
@@ -20,7 +22,7 @@
 	EASY-TO-EDIT LISTS at the top of this file:
 		MUSIC   - background music IDs
 		SOUNDS  - sound effect IDs
-		ART     - your own pictures for the title screen buttons and cards
+	Your pictures (logo, buttons, posters...) are listed in Config.lua > ART.
 ]]
 
 ---------------------------------------------------------------------
@@ -57,14 +59,17 @@ local SOUNDS = {
 }
 local SFX_VOLUME = 0.6
 
----------------------------------------------------------------------
--- ART: your own pictures. Upload an image to Roblox, copy its ID, paste it here.
--- While a slot is empty you'll see a grey box with its name on it.
----------------------------------------------------------------------
-local ART = {
-	startButton = "", -- "Start button"        draw at 600 x 220 px, transparent background
-	soloCard = "", -- "Play Alone card"        draw at 480 x 628 px
-	friendsCard = "", -- "With Friends card"   draw at 480 x 628 px
+-- ART: your pictures now live in ONE list, Config.lua > ART (next to GameServer),
+-- so every screen uses the same pictures. These are the sizes to draw them at:
+local ART = {}
+local ART_SIZES = {
+	logo = "1200 x 600",
+	startButton = "600 x 200",
+	soloCard = "480 x 600",
+	friendsCard = "480 x 600",
+	mochiPiece = "128 x 128",
+	basketPiece = "256 x 128",
+	arcadeBackdrop = "1024 x 768",
 }
 
 local Players = game:GetService("Players")
@@ -151,6 +156,68 @@ end
 local function screen(name, order, enabled)
 	return make("ScreenGui", { Name = name, ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = order, Enabled = enabled ~= false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, playerGui)
 end
+
+-- The little name tab that sits on the top-left corner of boxes and panels.
+-- Slightly crooked, with a thin wine-red thread under the name: the one small
+-- "off" detail that shows up everywhere in the game.
+local THREAD = Color3.fromRGB(150, 40, 70)
+local function makeTab(parent, label)
+	local tab = box(parent, { Name = "NameTab", Size = UDim2.fromOffset(0, 38), AutomaticSize = Enum.AutomaticSize.X, Position = UDim2.fromOffset(26, -24), Rotation = -2, BackgroundColor3 = Color3.fromRGB(58, 38, 62), ZIndex = 4 })
+	corner(tab, 14)
+	stroke(tab, BLUSH, 1.5, 0.6)
+	make("UIPadding", { PaddingLeft = UDim.new(0, 20), PaddingRight = UDim.new(0, 20) }, tab)
+	local label_ = text(tab, { Size = UDim2.fromOffset(0, 38), AutomaticSize = Enum.AutomaticSize.X, TextScaled = false, TextSize = 20, FontFace = F_HEAVY, TextColor3 = BLUSH, Text = label, ZIndex = 5 })
+	box(tab, { Size = UDim2.new(1, 6, 0, 2), Position = UDim2.new(0, -3, 1, -8), Rotation = 1.5, BackgroundColor3 = THREAD, BackgroundTransparency = 0.15, ZIndex = 5 })
+	return tab, label_
+end
+
+-- Picture slots. With an image ID (in Config.lua > ART) they show your picture;
+-- without one they show a grey box with the slot's name and size on it.
+local artSlots = {}
+local function refreshArtSlot(slot)
+	local id = ART[slot.key] or ""
+	slot.gui.Image = (id ~= "") and ("rbxassetid://" .. id) or ""
+	slot.gui.BackgroundTransparency = (id ~= "") and 1 or 0
+	slot.placeholder.Visible = id == ""
+	slot.outline.Enabled = id == ""
+end
+local function artSlot(parent, key, label, props, className)
+	local gui = make(className or "ImageLabel", { Name = label, BackgroundColor3 = Color3.fromRGB(150, 150, 150), BorderSizePixel = 0, ScaleType = Enum.ScaleType.Fit }, parent)
+	if gui:IsA("ImageButton") then
+		gui.AutoButtonColor = false
+	end
+	for k, v in pairs(props) do
+		gui[k] = v
+	end
+	local z = gui.ZIndex
+	local placeholder = box(gui, { Name = "Placeholder", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = z })
+	local outline = stroke(gui, Color3.fromRGB(105, 105, 105), 2, 0.2)
+	text(placeholder, { Size = UDim2.new(0.86, 0, 0.3, 0), Position = UDim2.fromScale(0.5, 0.42), AnchorPoint = Vector2.new(0.5, 0.5), FontFace = F_HEAVY, TextColor3 = Color3.fromRGB(55, 55, 55), Text = label, ZIndex = z + 1 })
+	text(placeholder, { Size = UDim2.new(0.86, 0, 0.12, 0), Position = UDim2.fromScale(0.5, 0.66), AnchorPoint = Vector2.new(0.5, 0.5), FontFace = F_SEMI, TextColor3 = Color3.fromRGB(80, 80, 80), Text = "ART." .. key .. "  ·  " .. (ART_SIZES[key] or ""), ZIndex = z + 1 })
+	local slot = { key = key, gui = gui, placeholder = placeholder, outline = outline }
+	artSlots[key] = artSlots[key] or {}
+	table.insert(artSlots[key], slot)
+	refreshArtSlot(slot)
+	return gui
+end
+
+-- Your pictures come from Config.lua (the server shares them in ReplicatedStorage > MochiArt)
+task.spawn(function()
+	local folder = ReplicatedStorage:WaitForChild("MochiArt", 30)
+	if not folder then
+		return
+	end
+	local function update(key)
+		ART[key] = folder:GetAttribute(key) or ""
+		for _, slot in ipairs(artSlots[key] or {}) do
+			refreshArtSlot(slot)
+		end
+	end
+	for key in pairs(folder:GetAttributes()) do
+		update(key)
+	end
+	folder.AttributeChanged:Connect(update)
+end)
 
 local function fillName(str)
 	return (string.gsub(str or "", "{name}", player.DisplayName))
@@ -351,286 +418,373 @@ end
 
 ---------------------------------------------------------------------
 -- First-person hands
--- Built from soft rounded shapes and moved with smooth eased keyframes.
--- These are the TEMPORARY versions until real Animation Editor animations
--- exist (the README says what each one should look like).
+-- Copies of your own avatar's hands and lower arms, moved with smooth eased
+-- keyframes. They only show up while you're doing something.
+-- (Real Animation Editor animations can replace these later; see the README.)
 ---------------------------------------------------------------------
 
 local Hands = {}
 do
-	local SKIN = Color3.fromRGB(242, 205, 180)
-	local SLEEVE = Color3.fromRGB(250, 238, 226) -- cream knit sleeves
-	local CUFF = Color3.fromRGB(236, 158, 178) -- pink café cuffs
-
+	-- The hands are copies of YOUR avatar's lower arms and hands (same skin tone,
+	-- same shirt). If your avatar is R6 or has no arm parts, simple blocky hands
+	-- in your skin colour are used instead.
 	local model = make("Model", { Name = "MochiHands" })
-	local function newPart(name, color, shape)
-		local p = make("Part", {
-			Name = name,
-			Size = Vector3.one,
-			Anchored = true,
-			CanCollide = false,
-			CanQuery = false,
-			CanTouch = false,
-			CastShadow = false,
-			Material = Enum.Material.SmoothPlastic,
-			Color = color,
-			TopSurface = Enum.SurfaceType.Smooth,
-			BottomSurface = Enum.SurfaceType.Smooth,
-		}, model)
-		if shape then
-			p.Shape = shape
-		end
-		return p
-	end
-	local function ellipsoid(name, size, color)
-		local p = newPart(name, color)
-		make("SpecialMesh", { MeshType = Enum.MeshType.Sphere, Scale = size }, p)
-		return p
-	end
-	local function cylinder(name, length, diameter, color)
-		local p = newPart(name, color, Enum.PartType.Cylinder)
-		p.Size = Vector3.new(length, diameter, diameter)
-		return p
-	end
-
-	-- A hand: origin at the wrist, fingers point forward (-Z), palm faces down (-Y)
-	local function buildHand(side)
-		local pieces = {}
-		local function add(part, offset)
-			table.insert(pieces, { part = part, offset = offset })
-		end
-		add(cylinder("Sleeve", 1.7, 0.36, SLEEVE), function()
-			return CFrame.new(0, 0.01, 0.92) * CFrame.Angles(0, math.rad(90), 0)
-		end)
-		add(cylinder("Cuff", 0.14, 0.39, CUFF), function()
-			return CFrame.new(0, 0.01, 0.1) * CFrame.Angles(0, math.rad(90), 0)
-		end)
-		add(ellipsoid("Wrist", Vector3.new(0.26, 0.17, 0.3), SKIN), function()
-			return CFrame.new(0, 0, -0.04)
-		end)
-		add(ellipsoid("Palm", Vector3.new(0.34, 0.15, 0.36), SKIN), function()
-			return CFrame.new(0, 0, -0.22)
-		end)
-		local lengths = { 0.22, 0.25, 0.23, 0.18 }
-		for i = 1, 4 do
-			local x = side * (-0.115 + (i - 1) * 0.078)
-			local length = lengths[i]
-			add(ellipsoid("Finger" .. i, Vector3.new(0.075, 0.075, length), SKIN), function(grip)
-				local curl = grip * (1.3 + i * 0.06)
-				return CFrame.new(x, -0.005, -0.37) * CFrame.Angles(-curl, 0, 0) * CFrame.new(0, 0, -length / 2 + 0.02)
-			end)
-		end
-		add(ellipsoid("Thumb", Vector3.new(0.09, 0.085, 0.22), SKIN), function(grip)
-			return CFrame.new(side * -0.165, -0.025, -0.13) * CFrame.Angles(0, side * (0.75 - grip * 0.35), 0) * CFrame.Angles(-grip * 0.7, 0, 0) * CFrame.new(0, 0, -0.1)
-		end)
-		return pieces
-	end
-	local right = buildHand(1)
-	local left = buildHand(-1)
-
-	-- Props (things your hands hold). Offsets are relative to the holding hand.
-	local props = {}
-	local function prop(name, pieces)
-		props[name] = { pieces = pieces, visible = false }
-		for _, piece in ipairs(pieces) do
-			piece.part.Transparency = 1
-		end
-	end
-	local function at(x, y, z, rx, ry, rz)
-		local c = CFrame.new(x, y, z) * CFrame.Angles(rx or 0, ry or 0, rz or 0)
-		return function()
-			return c
-		end
-	end
-
-	-- Cup (held with the palm facing inward, so "up" for the cup is the hand's -X)
-	local cupLiquid = cylinder("CupLiquid", 0.02, 0.27, Color3.fromRGB(214, 170, 120))
-	local cupFoam = cylinder("CupFoam", 0.03, 0.22, Color3.fromRGB(255, 240, 225))
-	local cupFill = 1
-	prop("cup", {
-		{ part = cylinder("CupBody", 0.36, 0.3, CREAM), offset = at(0, -0.23, -0.27) },
-		{ part = cylinder("CupSleeve", 0.14, 0.31, Color3.fromRGB(200, 150, 110)), offset = at(0.02, -0.23, -0.27) },
-		{ part = cupLiquid, offset = function()
-			return CFrame.new(0.16 - 0.32 * cupFill, -0.23, -0.27)
-		end },
-		{ part = cupFoam, offset = function()
-			return CFrame.new(0.15 - 0.32 * cupFill, -0.23, -0.27)
-		end },
-	})
-
-	-- Plate with mochi, carried palm-up
-	prop("plate", {
-		{ part = cylinder("Plate", 0.04, 0.55, Color3.fromRGB(255, 252, 246)), offset = at(0, -0.11, -0.32, 0, 0, math.rad(90)) },
-		{ part = ellipsoid("MochiA", Vector3.new(0.17, 0.14, 0.17), Color3.fromRGB(255, 205, 220)), offset = at(0.07, -0.19, -0.3) },
-		{ part = ellipsoid("MochiB", Vector3.new(0.16, 0.13, 0.16), Color3.fromRGB(250, 245, 238)), offset = at(-0.08, -0.18, -0.36) },
-		{ part = ellipsoid("Leaf", Vector3.new(0.12, 0.02, 0.2), Color3.fromRGB(140, 180, 110)), offset = at(0.02, -0.14, -0.46, 0, 0.4, 0) },
-	})
-
-	-- Milk bottle (left hand, palm facing inward, so "up" is the hand's +X)
-	prop("bottle", {
-		{ part = cylinder("Bottle", 0.5, 0.2, Color3.fromRGB(255, 232, 238)), offset = at(0.05, -0.2, -0.26) },
-		{ part = cylinder("BottleLabel", 0.18, 0.21, Color3.fromRGB(240, 150, 175)), offset = at(0.02, -0.2, -0.26) },
-		{ part = cylinder("BottleCap", 0.06, 0.12, Color3.fromRGB(255, 255, 255)), offset = at(0.33, -0.2, -0.26) },
-	})
-
-	-- Whisk (right) and mixing bowl (left)
-	prop("whisk", {
-		{ part = cylinder("WhiskHandle", 0.4, 0.06, Color3.fromRGB(190, 140, 95)), offset = at(0.05, -0.12, -0.24) },
-		{ part = ellipsoid("WhiskHead", Vector3.new(0.26, 0.12, 0.12), Color3.fromRGB(215, 215, 222)), offset = at(0.32, -0.12, -0.24) },
-	})
-	prop("bowl", {
-		{ part = ellipsoid("Bowl", Vector3.new(0.7, 0.3, 0.7), Color3.fromRGB(235, 225, 215)), offset = at(0, -0.2, -0.3) },
-		{ part = ellipsoid("Dough", Vector3.new(0.42, 0.14, 0.42), Color3.fromRGB(255, 244, 236)), offset = at(0, -0.3, -0.3) },
-	})
-
-	-- Cleaning cloth
-	local cloth = newPart("Cloth", Color3.fromRGB(170, 205, 230))
-	cloth.Size = Vector3.new(0.48, 0.05, 0.46)
-	prop("cloth", { { part = cloth, offset = at(0, -0.1, -0.24, 0, 0.2, 0) } })
-
-	-- Baking tray (rests on both palms; follows the right hand)
-	local tray = newPart("Tray", Color3.fromRGB(150, 150, 158))
-	tray.Size = Vector3.new(1.15, 0.05, 0.62)
-	tray.Material = Enum.Material.Metal
-	local trayPieces = { { part = tray, offset = at(0.46, -0.1, -0.28) } }
-	for i, spot in ipairs({ { 0.2, -0.16 }, { 0.48, -0.4 }, { 0.74, -0.2 }, { 0.36, -0.36 }, { 0.62, -0.12 } }) do
-		table.insert(trayPieces, { part = ellipsoid("Bun" .. i, Vector3.new(0.17, 0.1, 0.17), Color3.fromRGB(255, 236, 222)), offset = at(spot[1], -0.15, spot[2]) })
-	end
-	prop("tray", trayPieces)
-
-	local PROP_HAND = { cup = "R", plate = "R", bottle = "L", whisk = "R", bowl = "L", cloth = "R", tray = "R" }
-
-	-------------------------------------------------------------------
-	-- Poses (camera space: x = right, y = up, -z = forward). Angles in degrees.
-	-------------------------------------------------------------------
+	local right, left -- { hand = part, arm = part, handLen, armLen }
 	local rad = math.rad
 	local function cf(x, y, z, rx, ry, rz)
 		return CFrame.new(x, y, z) * CFrame.Angles(rad(rx or 0), rad(ry or 0), rad(rz or 0))
 	end
-	local REST_R = cf(0.75, -2.3, -1.1, 40, 0, -20)
-	local REST_L = cf(-0.75, -2.3, -1.1, 40, 0, 20)
-	local HOLD = {
-		cup = cf(0.52, -0.78, -1.35, 6, -12, -90),
-		plate = cf(0.48, -0.85, -1.45, -4, -10, 180),
-	}
-	local HOLD_GRIP = { cup = 0.9, plate = 0.4 }
+	-- maps a Roblox arm part (fingers along -Y) into hand space (fingers along -Z, palm down)
+	local ORIENT_R = CFrame.fromMatrix(Vector3.zero, Vector3.new(0, 1, 0), Vector3.new(0, 0, 1), Vector3.new(1, 0, 0))
+	local ORIENT_L = CFrame.fromMatrix(Vector3.zero, Vector3.new(0, -1, 0), Vector3.new(0, 0, 1), Vector3.new(-1, 0, 0))
+	local HAND_WIDTH = 0.62 -- how wide a hand looks, in studs
 
-	local function circleKeys(list, from, to, step, center, radius, hand, grip)
+	local function quiet(p)
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.Massless = true
+		p.LocalTransparencyModifier = 0
+		p.Transparency = 0
+	end
+
+	local function clearModel()
+		for _, child in ipairs(model:GetChildren()) do
+			if not child:GetAttribute("Prop") then
+				child:Destroy()
+			end
+		end
+	end
+
+	local function blockySide(skin, sleeve)
+		local hand = make("Part", { Name = "Hand", Size = Vector3.new(HAND_WIDTH, HAND_WIDTH, 0.42), Color = skin, Material = Enum.Material.SmoothPlastic, TopSurface = Enum.SurfaceType.Smooth, BottomSurface = Enum.SurfaceType.Smooth }, model)
+		local arm = make("Part", { Name = "Arm", Size = Vector3.new(HAND_WIDTH + 0.04, HAND_WIDTH + 0.04, 0.9), Color = sleeve, Material = Enum.Material.SmoothPlastic, TopSurface = Enum.SurfaceType.Smooth, BottomSurface = Enum.SurfaceType.Smooth }, model)
+		quiet(hand)
+		quiet(arm)
+		return { hand = hand, arm = arm, handLen = 0.42, armLen = 0.9, orient = CFrame.new() }
+	end
+
+	local function cloneSide(character, side)
+		local handSrc = character:FindFirstChild(side .. "Hand")
+		local armSrc = character:FindFirstChild(side .. "LowerArm")
+		if not (handSrc and armSrc and handSrc:IsA("BasePart") and armSrc:IsA("BasePart")) then
+			return nil
+		end
+		local scale = HAND_WIDTH / math.max(handSrc.Size.X, handSrc.Size.Z, 0.1)
+		local parts = {}
+		for _, src in ipairs({ handSrc, armSrc }) do
+			local ok, copy = pcall(function()
+				return src:Clone()
+			end)
+			if not ok or not copy then
+				return nil
+			end
+			for _, child in ipairs(copy:GetChildren()) do
+				if not (child:IsA("DataModelMesh") or child:IsA("SurfaceAppearance") or child:IsA("Decal")) then
+					child:Destroy()
+				end
+			end
+			copy.Size = copy.Size * scale
+			quiet(copy)
+			copy.Parent = model
+			table.insert(parts, copy)
+		end
+		return { hand = parts[1], arm = parts[2], handLen = parts[1].Size.Y, armLen = parts[2].Size.Y, orient = (side == "Right") and ORIENT_R or ORIENT_L }
+	end
+
+	local function rebuild()
+		clearModel()
+		local character = player.Character
+		local skin = Color3.fromRGB(234, 196, 170)
+		local sleeve = skin
+		if character then
+			local colors = character:FindFirstChildOfClass("BodyColors")
+			if colors then
+				skin = colors.RightArmColor3
+				sleeve = colors.TorsoColor3
+			end
+			local shirt = character:FindFirstChildOfClass("Shirt")
+			if shirt then
+				shirt:Clone().Parent = model
+			end
+		end
+		-- a Humanoid inside the model is what makes the shirt texture show on the copied arms
+		make("Humanoid", { RigType = Enum.HumanoidRigType.R15, DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None, HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff, RequiresNeck = false, BreakJointsOnDeath = false, EvaluateStateMachine = false }, model)
+		right = character and cloneSide(character, "Right")
+		left = character and cloneSide(character, "Left")
+		if not right or not left then
+			if right then
+				right.hand:Destroy()
+				right.arm:Destroy()
+			end
+			if left then
+				left.hand:Destroy()
+				left.arm:Destroy()
+			end
+			right = blockySide(skin, sleeve)
+			left = blockySide(skin, sleeve)
+		end
+	end
+	local needRebuild = true
+	local function queueRebuild()
+		needRebuild = true
+	end
+	player.CharacterAdded:Connect(queueRebuild)
+	player.CharacterAppearanceLoaded:Connect(queueRebuild)
+
+	-------------------------------------------------------------------
+	-- Things you hold. Built "upright" (y = up); each has a grip that
+	-- puts it in the right spot next to the holding hand.
+	-------------------------------------------------------------------
+	local CYL = CFrame.Angles(0, 0, rad(90)) -- Roblox cylinders lie along X; this stands them up
+	local props = {}
+	local function propPart(name, size, color, shape, material)
+		local p = make("Part", { Name = name, Size = size, Color = color, Material = material or Enum.Material.SmoothPlastic, TopSurface = Enum.SurfaceType.Smooth, BottomSurface = Enum.SurfaceType.Smooth }, model)
+		if shape then
+			p.Shape = shape
+		end
+		quiet(p)
+		p.Transparency = 1
+		p:SetAttribute("Prop", true)
+		return p
+	end
+	local function cyl(name, height, diameter, color, material)
+		return propPart(name, Vector3.new(height, diameter, diameter), color, Enum.PartType.Cylinder, material), CYL
+	end
+	local function ball(name, diameter, color)
+		return propPart(name, Vector3.one * diameter, color, Enum.PartType.Ball)
+	end
+	local function addProp(name, hand, grip, pieces)
+		props[name] = { hand = hand, grip = grip, pieces = pieces, visible = false }
+	end
+	local function piece(part, offset, extra)
+		return { part = part, offset = function()
+			return offset * (extra or CFrame.new())
+		end }
+	end
+
+	-- Cup (right hand, palm facing in, the cup beside the palm)
+	local cupFill = 1
+	local cupLiquid = propPart("CupLiquid", Vector3.new(0.02, 0.4, 0.4), Color3.fromRGB(214, 170, 120), Enum.PartType.Cylinder)
+	do
+		local body, r1 = cyl("CupBody", 0.6, 0.48, CREAM)
+		local sleeveBand, r2 = cyl("CupSleeve", 0.24, 0.5, Color3.fromRGB(200, 150, 110), Enum.Material.Cardboard)
+		local lid, r3 = cyl("CupRim", 0.04, 0.52, Color3.fromRGB(240, 230, 222))
+		addProp("cup", "R", CFrame.new(0, -0.58, -0.04) * CFrame.Angles(0, 0, rad(90)), {
+			piece(body, CFrame.new(0, 0, 0), r1),
+			piece(sleeveBand, CFrame.new(0, -0.02, 0), r2),
+			piece(lid, CFrame.new(0, 0.3, 0), r3),
+			{ part = cupLiquid, offset = function()
+				return CFrame.new(0, -0.26 + 0.52 * cupFill, 0) * CYL
+			end },
+		})
+	end
+
+	-- Plate of mochi (right hand, palm up, the plate resting on it)
+	do
+		local plate, r1 = cyl("Plate", 0.05, 1.05, Color3.fromRGB(255, 252, 246))
+		addProp("plate", "R", CFrame.new(0.05, -0.34, -0.25) * CFrame.Angles(0, 0, rad(180)), {
+			piece(plate, CFrame.new(0, 0, 0), r1),
+			piece(ball("MochiA", 0.34, Color3.fromRGB(255, 205, 220)), CFrame.new(0.15, 0.15, 0.05)),
+			piece(ball("MochiB", 0.32, Color3.fromRGB(250, 245, 238)), CFrame.new(-0.17, 0.14, -0.08)),
+			piece(ball("MochiC", 0.3, Color3.fromRGB(190, 225, 170)), CFrame.new(0.02, 0.13, -0.3)),
+		})
+	end
+
+	-- Milk bottle (left hand, palm facing in)
+	do
+		local bottle, r1 = cyl("Bottle", 0.78, 0.36, Color3.fromRGB(255, 236, 240), Enum.Material.Glass)
+		local label, r2 = cyl("BottleLabel", 0.26, 0.37, Color3.fromRGB(240, 150, 175))
+		local neck, r3 = cyl("BottleNeck", 0.16, 0.22, Color3.fromRGB(255, 236, 240), Enum.Material.Glass)
+		local cap, r4 = cyl("BottleCap", 0.07, 0.25, Color3.new(1, 1, 1))
+		addProp("bottle", "L", CFrame.new(0, -0.5, -0.04) * CFrame.Angles(0, 0, rad(-90)), {
+			piece(bottle, CFrame.new(0, 0, 0), r1),
+			piece(label, CFrame.new(0, -0.05, 0), r2),
+			piece(neck, CFrame.new(0, 0.47, 0), r3),
+			piece(cap, CFrame.new(0, 0.58, 0), r4),
+		})
+	end
+
+	-- Whisk (right) and mixing bowl (left, palm up)
+	do
+		local handle, r1 = cyl("WhiskHandle", 0.6, 0.1, Color3.fromRGB(190, 140, 95), Enum.Material.Wood)
+		addProp("whisk", "R", CFrame.new(0, -0.38, -0.04) * CFrame.Angles(0, 0, rad(90)), {
+			piece(handle, CFrame.new(0, 0, 0), r1),
+			piece(propPart("WhiskHead", Vector3.new(0.22, 0.42, 0.22), Color3.fromRGB(215, 215, 222), Enum.PartType.Ball, Enum.Material.Metal), CFrame.new(0, -0.45, 0)),
+		})
+		local bowl, r2 = cyl("Bowl", 0.36, 1.1, Color3.fromRGB(235, 225, 215))
+		local dough, r3 = cyl("Dough", 0.05, 0.9, Color3.fromRGB(255, 244, 236))
+		addProp("bowl", "L", CFrame.new(0, -0.5, -0.2) * CFrame.Angles(0, 0, rad(180)), {
+			piece(bowl, CFrame.new(0, 0, 0), r2),
+			piece(dough, CFrame.new(0, 0.16, 0), r3),
+		})
+	end
+
+	-- Cleaning cloth (right hand, palm down, cloth under it)
+	addProp("cloth", "R", CFrame.new(0, -0.34, -0.05), {
+		piece(propPart("Cloth", Vector3.new(0.75, 0.05, 0.7), Color3.fromRGB(170, 205, 230), nil, Enum.Material.Fabric), CFrame.Angles(0, rad(12), 0)),
+	})
+
+	-- Baking tray (both palms up; it follows the right hand)
+	do
+		local trayPieces = { piece(propPart("Tray", Vector3.new(2.2, 0.06, 1.1), Color3.fromRGB(150, 150, 158), nil, Enum.Material.Metal), CFrame.new()) }
+		for i, spot in ipairs({ { -0.7, -0.25 }, { -0.2, 0.2 }, { 0.3, -0.2 }, { 0.75, 0.22 }, { -0.55, 0.25 } }) do
+			table.insert(trayPieces, piece(ball("Bun" .. i, 0.3, Color3.fromRGB(255, 236, 222)), CFrame.new(spot[1], 0.12, spot[2])))
+		end
+		addProp("tray", "R", CFrame.new(0.9, -0.34, -0.2) * CFrame.Angles(0, 0, rad(180)), trayPieces)
+	end
+
+	-- Key (for Stage 3: pinched beside the palm, pointing forward)
+	do
+		local bow, r1 = cyl("KeyBow", 0.06, 0.26, Color3.fromRGB(215, 180, 90), Enum.Material.Metal)
+		addProp("key", "R", CFrame.new(0, -0.38, -0.2) * CFrame.Angles(0, 0, rad(90)), {
+			piece(bow, CFrame.new(0, 0, 0.05) * CFrame.Angles(rad(90), 0, 0), r1),
+			piece(propPart("KeyShaft", Vector3.new(0.05, 0.05, 0.4), Color3.fromRGB(215, 180, 90), nil, Enum.Material.Metal), CFrame.new(0, 0, -0.25)),
+			piece(propPart("KeyTooth", Vector3.new(0.05, 0.1, 0.08), Color3.fromRGB(215, 180, 90), nil, Enum.Material.Metal), CFrame.new(0, -0.06, -0.38)),
+		})
+	end
+
+	-- Note (for Stage 3: a folded-open paper held up to read)
+	addProp("note", "R", CFrame.new(0, -0.62, -0.05) * CFrame.Angles(0, 0, rad(90)), {
+		piece(propPart("Note", Vector3.new(0.85, 1.05, 0.02), Color3.fromRGB(252, 247, 236), nil, Enum.Material.Paper), CFrame.new(0, 0.12, 0) * CFrame.Angles(0, rad(-8), rad(-3))),
+	})
+
+	-------------------------------------------------------------------
+	-- Poses: where your wrists are, in camera space (x right, y up, -z forward).
+	-- Kept low and well away from the camera so nothing covers the screen.
+	-------------------------------------------------------------------
+	local REST_R = cf(1.35, -2.7, -1.9, 40, 0, -20) -- tucked away below the screen
+	local REST_L = cf(-1.35, -2.7, -1.9, 40, 0, 20)
+	local HOLD = {
+		cup = cf(0.95, -1.38, -2.45, 8, -10, -90),
+		plate = cf(0.85, -1.5, -2.55, -4, -10, 180),
+		key = cf(0.8, -1.25, -2.35, 10, -12, -90),
+		note = cf(0.55, -1.05, -2.3, 0, -8, -90),
+	}
+	local HOLD_FOR = { cup = "cup", plate = "plate", key = "key", note = "note" }
+
+	local function circleKeys(list, from, to, step, center, radius, hand)
 		local t, i = from, 0
 		while t < to do
 			local a = i * 1.2
 			local key = { t = t }
 			key[hand] = center * CFrame.new(math.cos(a) * radius, 0, math.sin(a) * radius * 0.6)
-			key[hand == "R" and "gr" or "gl"] = grip
 			table.insert(list, key)
 			t += step
 			i += 1
 		end
 	end
 
-	-- Each action: how long it lasts, which props show (from, until), and keyframes.
-	-- In a keyframe, R/L/gr/gl left out = keep the previous value.
+	-- Each action: duration, which props show (from, until), keyframes.
+	-- A keyframe without R or L keeps that hand where it was.
 	local ACTIONS = {}
 
-	-- Brew: cup under the machine, press the button, it fills, bring it back
-	ACTIONS.brew = {
-		duration = 2.3,
-		holds = "cup",
-		props = { cup = { 0 } },
-		fill = { 0.8, 1.75 },
-		sound = "brew",
+	ACTIONS.brew = { -- cup under the machine, press the button, it fills, bring it back
+		duration = 2.3, holds = "cup", props = { cup = { 0 } }, fill = { 0.8, 1.75 }, sound = "brew",
 		keys = {
-			{ t = 0.4, R = cf(0.12, -0.72, -1.6, -4, 0, -90), gr = 0.9, L = cf(-0.6, -0.25, -1.7, 15, 10, 0), gl = 0.7 },
-			{ t = 0.62, L = cf(-0.52, -0.16, -1.98, 22, 8, 0), gl = 0.75 },
-			{ t = 0.8, L = cf(-0.58, -0.24, -1.72, 15, 10, 0) },
-			{ t = 1.15, L = REST_L, gl = 0.2 },
-			{ t = 1.45, R = cf(0.13, -0.7, -1.6, -4, 0, -92) },
-			{ t = 1.75, R = cf(0.12, -0.72, -1.6, -4, 0, -89) },
+			{ t = 0.4, R = cf(0.25, -1.25, -2.75, -4, 0, -90), L = cf(-0.95, -0.55, -2.9, 15, 10, 0) },
+			{ t = 0.62, L = cf(-0.85, -0.4, -3.3, 22, 8, 0) },
+			{ t = 0.8, L = cf(-0.95, -0.55, -2.9, 15, 10, 0) },
+			{ t = 1.15, L = REST_L },
+			{ t = 1.45, R = cf(0.26, -1.22, -2.75, -4, 0, -92) },
+			{ t = 1.75, R = cf(0.25, -1.25, -2.75, -4, 0, -89) },
 			{ t = 2.3, R = HOLD.cup },
 		},
 	}
 
-	-- Pour: cup in the right hand, the milk bottle tips over it
-	ACTIONS.pour = {
-		duration = 1.9,
-		holds = "cup",
-		props = { cup = { 0 }, bottle = { 0, 1.85 } },
-		fill = { 0.75, 1.35 },
-		sound = "pour",
+	ACTIONS.pour = { -- cup in the right hand, the milk bottle tips over it
+		duration = 1.9, holds = "cup", props = { cup = { 0 }, bottle = { 0, 1.85 } }, fill = { 0.75, 1.35 }, sound = "pour",
 		keys = {
-			{ t = 0.35, R = cf(0.25, -0.85, -1.5, 0, -6, -90), gr = 0.9, L = cf(-0.35, -0.32, -1.5, 0, 0, 90), gl = 0.85 },
-			{ t = 0.75, L = cf(-0.08, -0.22, -1.5, 0, 0, 28) },
-			{ t = 1.35, L = cf(-0.06, -0.26, -1.48, 0, 0, 22) },
-			{ t = 1.6, L = cf(-0.4, -0.4, -1.45, 0, 0, 90) },
-			{ t = 1.9, R = HOLD.cup, L = REST_L, gl = 0.3 },
+			{ t = 0.35, R = cf(0.45, -1.45, -2.6, 0, -6, -90), L = cf(-0.55, -0.7, -2.6, 0, 0, 90) },
+			{ t = 0.75, L = cf(-0.12, -0.5, -2.6, 0, 0, 30) },
+			{ t = 1.35, L = cf(-0.1, -0.55, -2.58, 0, 0, 24) },
+			{ t = 1.6, L = cf(-0.6, -0.8, -2.55, 0, 0, 90) },
+			{ t = 1.9, R = HOLD.cup, L = REST_L },
 		},
 	}
 
-	-- Grab: reach forward, close the hand, bring the plate back
-	ACTIONS.grab = {
-		duration = 1,
-		holds = "plate",
-		props = { plate = { 0.42 } },
-		sound = "grab",
+	ACTIONS.grab = { -- reach out over the counter, pick up the plate, bring it back
+		duration = 1, holds = "plate", props = { plate = { 0.45 } }, sound = "grab",
 		keys = {
-			{ t = 0.38, R = cf(0.28, -0.95, -2.05, -18, 0, 180), gr = 0.05 },
-			{ t = 0.5, R = cf(0.28, -0.92, -2.0, -14, 0, 180), gr = 0.55 },
+			{ t = 0.4, R = cf(0.45, -1.55, -3.3, -18, 0, 180) },
+			{ t = 0.52, R = cf(0.45, -1.5, -3.2, -12, 0, 180) },
 			{ t = 1, R = HOLD.plate },
 		},
 	}
 
-	-- Serve: set it down on the counter and let go (the reach is filled in from what you hold)
-	ACTIONS.serve = {
-		duration = 0.8,
-		props = {},
-		releases = 0.45,
-		sound = "serve",
+	ACTIONS.serve = { -- set it down and let go (the reach starts from what you're holding)
+		duration = 0.8, props = {}, releases = 0.45, sound = "serve",
 		keys = {
 			{ t = 0.38 },
-			{ t = 0.5, gr = 0.1 },
-			{ t = 0.8, R = REST_R, gr = 0.2 },
+			{ t = 0.5 },
+			{ t = 0.8, R = REST_R },
 		},
 	}
 
-	-- Mix: bowl in the left hand, whisk circling in the right
-	local mixKeys = {
-		{ t = 0.35, L = cf(-0.12, -0.92, -1.5, 0, 0, 180), gl = 0.5, R = cf(0.05, -0.45, -1.55, 0, 0, -90), gr = 0.9 },
-	}
-	circleKeys(mixKeys, 0.5, 1.75, 0.14, cf(0.02, -0.5, -1.55, 0, 0, -90), 0.07, "R", 0.9)
-	table.insert(mixKeys, { t = 2.1, R = REST_R, L = REST_L, gr = 0.2, gl = 0.2 })
-	ACTIONS.mix = { duration = 2.1, props = { whisk = { 0, 2.05 }, bowl = { 0, 2.05 } }, sound = "mix", keys = mixKeys }
+	do -- mix: bowl in the left hand, whisk circling in the right
+		local keys = { { t = 0.35, L = cf(-0.2, -1.6, -2.6, 0, 0, 180), R = cf(0.12, -0.85, -2.65, 0, 0, -90) } }
+		circleKeys(keys, 0.5, 1.75, 0.14, cf(0.08, -0.9, -2.65, 0, 0, -90), 0.12, "R")
+		table.insert(keys, { t = 2.1, R = REST_R, L = REST_L })
+		ACTIONS.mix = { duration = 2.1, props = { whisk = { 0, 2.05 }, bowl = { 0, 2.05 } }, sound = "mix", keys = keys }
+	end
 
-	-- Bake: carry the tray forward into the oven, then pull the hands back
-	ACTIONS.bake = {
-		duration = 2.6,
-		props = { tray = { 0, 1.55 } },
-		sound = "bake",
+	ACTIONS.bake = { -- carry the tray into the oven, pull the hands back
+		duration = 2.6, props = { tray = { 0, 1.55 } }, sound = "bake",
 		keys = {
-			{ t = 0.45, R = cf(0.46, -0.88, -1.5, -5, 0, 180), L = cf(-0.46, -0.88, -1.5, -5, 0, 180), gr = 0.25, gl = 0.25 },
-			{ t = 1.3, R = cf(0.46, -0.72, -2.7, -10, 0, 180), L = cf(-0.46, -0.72, -2.7, -10, 0, 180) },
-			{ t = 1.55, gr = 0, gl = 0 },
-			{ t = 2.05, R = cf(0.5, -0.95, -1.6, 5, 0, 180), L = cf(-0.5, -0.95, -1.6, 5, 0, 180) },
-			{ t = 2.6, R = REST_R, L = REST_L, gr = 0.2, gl = 0.2 },
+			{ t = 0.45, R = cf(0.9, -1.55, -2.6, -5, 0, 180), L = cf(-0.9, -1.55, -2.6, -5, 0, 180) },
+			{ t = 1.3, R = cf(0.9, -1.3, -4.4, -10, 0, 180), L = cf(-0.9, -1.3, -4.4, -10, 0, 180) },
+			{ t = 2.05, R = cf(0.95, -1.65, -2.7, 5, 0, 180), L = cf(-0.95, -1.65, -2.7, 5, 0, 180) },
+			{ t = 2.6, R = REST_R, L = REST_L },
 		},
 	}
 
-	-- Clean: wipe the counter in circles, other hand flat on the table
-	local cleanKeys = {
-		{ t = 0.4, R = cf(0.2, -0.95, -1.85, -38, 0, 0), gr = 0.15, L = cf(-0.5, -1.02, -1.7, -30, 15, 0), gl = 0.05 },
+	do -- clean: wipe in circles, other hand flat on the counter
+		local keys = { { t = 0.4, R = cf(0.35, -1.6, -3.1, -38, 0, 0), L = cf(-0.9, -1.72, -2.9, -30, 15, 0) } }
+		circleKeys(keys, 0.55, 2.0, 0.16, cf(0.32, -1.62, -3.1, -38, 0, 0), 0.26, "R")
+		table.insert(keys, { t = 2.4, R = REST_R, L = REST_L })
+		ACTIONS.clean = { duration = 2.4, props = { cloth = { 0, 2.3 } }, sound = "clean", keys = keys }
+	end
+
+	ACTIONS.drawer = { -- (Stage 3) reach for a drawer handle and slide it open
+		duration = 1.5, props = {}, sound = "grab",
+		keys = {
+			{ t = 0.4, R = cf(0.35, -1.5, -3.2, -10, 0, -90) },
+			{ t = 0.55, R = cf(0.35, -1.5, -3.15, -10, 0, -90) },
+			{ t = 1.05, R = cf(0.4, -1.55, -2.5, -6, 0, -90) },
+			{ t = 1.5, R = REST_R },
+		},
 	}
-	circleKeys(cleanKeys, 0.55, 2.0, 0.16, cf(0.18, -0.96, -1.85, -38, 0, 0), 0.16, "R", 0.15)
-	table.insert(cleanKeys, { t = 2.4, R = REST_R, L = REST_L, gr = 0.2, gl = 0.2 })
-	ACTIONS.clean = { duration = 2.4, props = { cloth = { 0, 2.3 } }, sound = "clean", keys = cleanKeys }
+
+	ACTIONS.pickup = { -- (Stage 3) reach down, pick up a key, look at it
+		duration = 1.3, holds = "key", props = { key = { 0.55 } }, sound = "grab",
+		keys = {
+			{ t = 0.45, R = cf(0.4, -1.85, -2.9, -40, 0, -90) },
+			{ t = 0.6, R = cf(0.4, -1.8, -2.85, -35, 0, -90) },
+			{ t = 1.3, R = HOLD.key },
+		},
+	}
+
+	ACTIONS.readNote = { -- (Stage 3) pick up a note and hold it up to read
+		duration = 1.2, holds = "note", props = { note = { 0.45 } }, sound = "grab",
+		keys = {
+			{ t = 0.4, R = cf(0.45, -1.8, -2.9, -40, 0, -90) },
+			{ t = 0.55, R = cf(0.45, -1.75, -2.85, -30, 0, -90) },
+			{ t = 1.2, R = HOLD.note },
+		},
+	}
 
 	-------------------------------------------------------------------
 	-- Playback
 	-------------------------------------------------------------------
-	local pose = { R = REST_R, L = REST_L, gr = 0.2, gl = 0.2 }
-	local holding = nil -- "cup" / "plate" / nil
+	local pose = { R = REST_R, L = REST_L }
+	local holding = nil
 	local current = nil
 	local wantHold = false
-	local holdGrace = 0 -- keep a fresh item in hand while the server catches up
+	local holdGrace = 0 -- keep a fresh item while the server catches up
 	local visible = false
+	Hands.bobEnabled = true
 
 	local function setProp(name, on)
 		local p = props[name]
@@ -638,8 +792,8 @@ do
 			return
 		end
 		p.visible = on
-		for _, piece in ipairs(p.pieces) do
-			piece.part.Transparency = on and 0 or 1
+		for _, item in ipairs(p.pieces) do
+			item.part.Transparency = on and 0 or 1
 		end
 	end
 
@@ -656,16 +810,20 @@ do
 		if not action then
 			return
 		end
+		if needRebuild then
+			needRebuild = false
+			rebuild()
+		end
 		local serving = actionName == "serve"
-		-- start from wherever the hands are right now, so nothing ever snaps
-		local keys = { { t = 0, R = pose.R, L = pose.L, gr = pose.gr, gl = pose.gl } }
+		-- start from wherever the hands are right now, so nothing snaps
+		local keys = { { t = 0, R = pose.R, L = pose.L } }
 		local last = keys[1]
 		for index, k in ipairs(action.keys) do
-			local key = { t = k.t, R = k.R or last.R, L = k.L or last.L, gr = k.gr or last.gr, gl = k.gl or last.gl }
+			local key = { t = k.t, R = k.R or last.R, L = k.L or last.L }
 			if serving and index == 1 then
-				local from = HOLD[holding or "cup"]
-				key.R = from * CFrame.new(-0.1, -0.22, -0.75)
-				key.gr = HOLD_GRIP[holding or "cup"]
+				key.R = HOLD[holding or "cup"] * CFrame.new(-0.15, -0.3, -1.1)
+			elseif serving and index == 2 then
+				key.R = HOLD[holding or "cup"] * CFrame.new(-0.15, -0.35, -1.15)
 			end
 			table.insert(keys, key)
 			last = key
@@ -681,6 +839,8 @@ do
 		end
 		if action.fill then
 			cupFill = 0
+		else
+			cupFill = 1
 		end
 		current = { action = action, serving = serving, keys = keys, start = os.clock() }
 		sfx(action.sound)
@@ -690,27 +850,49 @@ do
 		wantHold = on
 	end
 
+	-- For testing: show a held item straight away (or nil to put everything away)
+	function Hands.hold(name)
+		if needRebuild then
+			needRebuild = false
+			rebuild()
+		end
+		current = nil
+		hideAllProps(name)
+		holding = name and HOLD_FOR[name] or nil
+		if holding then
+			cupFill = 1
+			setProp(holding, true)
+			wantHold = true
+		else
+			wantHold = false
+		end
+	end
+
+	Hands.actions = { "brew", "pour", "grab", "serve", "mix", "bake", "clean", "drawer", "pickup", "readNote" }
+
 	local function sample(keys, t)
 		for i = 2, #keys do
 			local a, b = keys[i - 1], keys[i]
 			if t <= b.t then
 				local alpha = ease((t - a.t) / math.max(b.t - a.t, 0.001))
-				return { R = a.R:Lerp(b.R, alpha), L = a.L:Lerp(b.L, alpha), gr = a.gr + (b.gr - a.gr) * alpha, gl = a.gl + (b.gl - a.gl) * alpha }
+				return { R = a.R:Lerp(b.R, alpha), L = a.L:Lerp(b.L, alpha) }
 			end
 		end
 		local k = keys[#keys]
-		return { R = k.R, L = k.L, gr = k.gr, gl = k.gl }
+		return { R = k.R, L = k.L }
 	end
 
-	-- the little "alive" movements: look sway, walking bob, breathing
+	-- little "alive" movements: look sway, walking bob, breathing
 	local sway = CFrame.new()
 	local lastLook = camera.CFrame.LookVector
 	local bobTime, clock = 0, 0
 
-	local function placePieces(pieces, root, grip)
-		for _, piece in ipairs(pieces) do
-			piece.part.CFrame = root * piece.offset(grip)
+	local function placeSide(side, wrist)
+		if not side then
+			return
 		end
+		side.hand.CFrame = wrist * CFrame.new(0, 0, -side.handLen / 2) * side.orient
+		side.arm.CFrame = wrist * CFrame.new(0, 0, side.armLen / 2) * side.orient
 	end
 
 	RunService:BindToRenderStep("MochiHands", Enum.RenderPriority.Camera.Value + 2, function(dt)
@@ -743,17 +925,12 @@ do
 				setProp(holding, false)
 				holding = nil
 			end
-			local target
-			if holding then
-				target = { R = HOLD[holding], L = REST_L, gr = HOLD_GRIP[holding], gl = 0.2 }
-			else
-				target = { R = REST_R, L = REST_L, gr = 0.2, gl = 0.2 }
-			end
+			local target = holding and { R = HOLD[holding], L = REST_L } or { R = REST_R, L = REST_L }
 			local k = 1 - math.exp(-dt * 7)
-			pose = { R = pose.R:Lerp(target.R, k), L = pose.L:Lerp(target.L, k), gr = pose.gr + (target.gr - pose.gr) * k, gl = pose.gl + (target.gl - pose.gl) * k }
+			pose = { R = pose.R:Lerp(target.R, k), L = pose.L:Lerp(target.L, k) }
 		end
 
-		-- completely hidden when the hands are tucked away (you don't see your arms)
+		-- hidden completely while tucked away (you only see your hands during tasks)
 		local tucked = (pose.R.Position - REST_R.Position).Magnitude < 0.05 and (pose.L.Position - REST_L.Position).Magnitude < 0.05
 		local shouldShow = current ~= nil or not tucked
 		if shouldShow ~= visible then
@@ -765,10 +942,10 @@ do
 			return
 		end
 
-		-- sway: the hands lag a little behind when you look around
+		-- the hands lag a tiny bit behind when you look around
 		local delta = camCF:VectorToObjectSpace(lastLook)
 		lastLook = camCF.LookVector
-		local targetSway = CFrame.new(math.clamp(delta.X * 0.9, -0.08, 0.08), math.clamp(delta.Y * 0.9, -0.08, 0.08), 0) * CFrame.Angles(0, math.clamp(delta.X * 0.6, -0.1, 0.1), 0)
+		local targetSway = CFrame.new(math.clamp(delta.X * 1.2, -0.12, 0.12), math.clamp(delta.Y * 1.2, -0.12, 0.12), 0) * CFrame.Angles(0, math.clamp(delta.X * 0.5, -0.08, 0.08), 0)
 		sway = sway:Lerp(targetSway, 1 - math.exp(-dt * 10))
 
 		local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
@@ -776,33 +953,24 @@ do
 		if moving then
 			bobTime += dt * 8.5
 		end
-		local walk = moving and 1 or 0
-		local bob = CFrame.new(math.sin(bobTime) * 0.02 * walk, -math.abs(math.cos(bobTime)) * 0.025 * walk + math.sin(clock * 1.6) * 0.006, 0)
+		local walk = (moving and Hands.bobEnabled) and 1 or 0
+		local bob = CFrame.new(math.sin(bobTime) * 0.03 * walk, -math.abs(math.cos(bobTime)) * 0.035 * walk + math.sin(clock * 1.6) * 0.008, 0)
 
 		local base = camCF * sway * bob
 		local rootR = base * pose.R
 		local rootL = base * pose.L
-		placePieces(right, rootR, pose.gr)
-		placePieces(left, rootL, pose.gl)
-		for name, p in pairs(props) do
+		placeSide(right, rootR)
+		placeSide(left, rootL)
+		for _, p in pairs(props) do
 			if p.visible then
-				placePieces(p.pieces, PROP_HAND[name] == "L" and rootL or rootR)
+				local side = (p.hand == "L") and left or right
+				local wrist = (p.hand == "L") and rootL or rootR
+				local handCenter = wrist * CFrame.new(0, 0, -(side and side.handLen or 0.4) / 2)
+				local propCF = handCenter * p.grip
+				for _, item in ipairs(p.pieces) do
+					item.part.CFrame = propCF * item.offset()
+				end
 			end
-		end
-	end)
-end
-
--- In Studio only: hold Left Shift and press 1-7 to preview each hand animation
-if RunService:IsStudio() then
-	local TEST = { "brew", "pour", "grab", "serve", "mix", "bake", "clean" }
-	UserInputService.InputBegan:Connect(function(input, processed)
-		if processed or not UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then
-			return
-		end
-		local name = TEST[input.KeyCode.Value - Enum.KeyCode.One.Value + 1]
-		if name then
-			Hands.play(name, { color = Color3.fromRGB(214, 170, 120) })
-			Hands.setHolding(name == "brew" or name == "pour" or name == "grab")
 		end
 	end)
 end
@@ -909,15 +1077,17 @@ local function onHUD(state)
 end
 
 ---------------------------------------------------------------------
--- Lobby: waiting at a café table (gets its full redesign in the lobby stage)
+-- Lobby: waiting at a café table (same box + name tab as the dialogue)
 ---------------------------------------------------------------------
 
 local waitGui = screen("MochiWaiting", 3, false)
-local waitCard = pill(waitGui, { Size = UDim2.fromOffset(340, 104), Position = UDim2.new(0.5, 0, 1, -40), AnchorPoint = Vector2.new(0.5, 1) }, 22)
-autoScale(waitCard)
-local waitTitle = text(waitCard, { Size = UDim2.new(1, -40, 0, 30), Position = UDim2.fromOffset(20, 12), FontFace = F_HEAVY, Text = "Table for Two" })
-local waitInfo = text(waitCard, { Size = UDim2.new(1, -40, 0, 20), Position = UDim2.fromOffset(20, 46), FontFace = F_SEMI, TextColor3 = SOFT_TEXT, Text = "" })
-local waitBarBack = box(waitCard, { Size = UDim2.new(1, -60, 0, 4), Position = UDim2.fromOffset(30, 80), BackgroundColor3 = Color3.fromRGB(90, 70, 90) })
+local waitHolder = box(waitGui, { Size = UDim2.fromOffset(400, 96), Position = UDim2.new(0.5, 0, 1, -36), AnchorPoint = Vector2.new(0.5, 1), BackgroundTransparency = 1 })
+autoScale(waitHolder)
+local waitCard = pill(waitHolder, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 0.18 }, 24)
+stroke(waitCard, BLUSH, 1.5, 0.75)
+local _, waitTitle = makeTab(waitHolder, "Table for Two")
+local waitInfo = text(waitCard, { Size = UDim2.new(1, -48, 0, 22), Position = UDim2.fromOffset(24, 28), TextScaled = false, TextSize = 18, FontFace = F_SEMI, TextXAlignment = Enum.TextXAlignment.Left, Text = "" })
+local waitBarBack = box(waitCard, { Size = UDim2.new(1, -48, 0, 5), Position = UDim2.fromOffset(24, 66), BackgroundColor3 = Color3.fromRGB(90, 70, 90) })
 corner(waitBarBack)
 local waitBar = box(waitBarBack, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = BLUSH })
 corner(waitBar)
@@ -1078,33 +1248,85 @@ local function hideLoading()
 end
 
 ---------------------------------------------------------------------
--- Dialogue box (grey pill style)
+-- Dialogue box (visual-novel style)
+-- A wide, rounded, slightly see-through box at the bottom with a little
+-- name tab on its top-left corner. It grows and shrinks to fit the text.
+-- The same box is used for people talking, notes, thoughts and the endings.
 ---------------------------------------------------------------------
 
+local TextService = game:GetService("TextService")
+
 local THEMES = {
-	cute = { bg = PILL, bgT = 0.12, text = CREAM, accent = BLUSH, button = PILL, buttonText = CREAM },
-	dark = { bg = Color3.fromRGB(16, 8, 12), bgT = 0.06, text = Color3.fromRGB(240, 212, 220), accent = Color3.fromRGB(220, 90, 110), button = Color3.fromRGB(40, 12, 20), buttonText = Color3.fromRGB(255, 205, 215) },
+	cute = { bg = PILL, bgT = 0.18, tab = Color3.fromRGB(58, 38, 62), text = CREAM, accent = BLUSH, button = PILL, buttonText = CREAM, thread = Color3.fromRGB(150, 40, 70) },
+	dark = { bg = Color3.fromRGB(16, 8, 12), bgT = 0.1, tab = Color3.fromRGB(44, 14, 22), text = Color3.fromRGB(240, 212, 220), accent = Color3.fromRGB(220, 90, 110), button = Color3.fromRGB(40, 12, 20), buttonText = Color3.fromRGB(255, 205, 215), thread = Color3.fromRGB(190, 40, 60) },
 }
 local theme = THEMES.cute
 
 local SPEAKERS = {
 	Theo = { name = "Theo", color = Color3.fromRGB(236, 140, 165) },
-	Hooded = { name = "Hooded Stranger", color = Color3.fromRGB(140, 140, 160) },
+	Hooded = { name = "Hooded Stranger", color = Color3.fromRGB(150, 150, 170) },
 	Milo = { name = "Milo", color = Color3.fromRGB(130, 165, 235) },
 	You = { name = "You", color = Color3.fromRGB(185, 160, 235) },
 	Note = { name = "Note", color = Color3.fromRGB(215, 180, 130) },
 	Phone = { name = "Phone", color = Color3.fromRGB(120, 200, 170) },
 }
+local NAME_COLORS = { Color3.fromRGB(255, 190, 150), Color3.fromRGB(170, 215, 160), Color3.fromRGB(255, 205, 120), Color3.fromRGB(160, 205, 235), Color3.fromRGB(240, 170, 210), Color3.fromRGB(200, 185, 240) }
+local function speakerInfo(name)
+	if not name then
+		return nil
+	end
+	if SPEAKERS[name] then
+		return SPEAKERS[name]
+	end
+	-- anyone else (lobby people, the ending card) gets a steady colour from their name
+	local sum = 0
+	for i = 1, #name do
+		sum += string.byte(name, i)
+	end
+	return { name = name, color = NAME_COLORS[sum % #NAME_COLORS + 1] }
+end
+
+local BOX_WIDTH = 860
+local TEXT_SIZE = 23
+local PAD_X, PAD_TOP, PAD_BOTTOM = 34, 30, 30
+local MIN_HEIGHT, MAX_HEIGHT = 104, 300
+local TEXT_SPEED = { slow = 1.7, normal = 1, fast = 0.45 }
+local textSpeed = 1
 
 local dialogueGui = screen("MochiDialogue", 40, false)
-local dialogBox = box(dialogueGui, { Size = UDim2.fromOffset(820, 178), Position = UDim2.new(0.5, 0, 1, -30), AnchorPoint = Vector2.new(0.5, 1) })
-autoScale(dialogBox)
-corner(dialogBox, 26)
-local nameText = text(dialogBox, { Size = UDim2.new(1, -60, 0, 24), Position = UDim2.fromOffset(30, 18), TextScaled = false, TextSize = 21, FontFace = F_HEAVY, TextXAlignment = Enum.TextXAlignment.Left })
-local bodyText = text(dialogBox, { Size = UDim2.new(1, -60, 1, -78), Position = UDim2.fromOffset(30, 50), TextScaled = false, TextSize = 23, FontFace = F_SEMI, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, LineHeight = 1.15 })
-local hint = text(dialogBox, { Size = UDim2.fromOffset(200, 18), Position = UDim2.new(1, -28, 1, -14), AnchorPoint = Vector2.new(1, 1), TextScaled = false, TextSize = 14, FontFace = F_SEMI, TextXAlignment = Enum.TextXAlignment.Right, Text = "tap to continue" })
-local clickCatcher = make("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 5 }, dialogBox)
-local choiceFrame = box(dialogueGui, { Size = UDim2.fromOffset(540, 0), AutomaticSize = Enum.AutomaticSize.Y, Position = UDim2.new(0.5, 0, 1, -232), AnchorPoint = Vector2.new(0.5, 1), BackgroundTransparency = 1, Visible = false })
+-- tapping anywhere moves the story on (so it's easy on phones)
+local clickCatcher = make("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 1 }, dialogueGui)
+local dialogHolder = box(dialogueGui, { Size = UDim2.fromOffset(BOX_WIDTH, MIN_HEIGHT), Position = UDim2.new(0.5, 0, 1, -30), AnchorPoint = Vector2.new(0.5, 1), BackgroundTransparency = 1, ZIndex = 2 })
+autoScale(dialogHolder)
+local dialogBox = box(dialogHolder, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = PILL, ZIndex = 2 })
+corner(dialogBox, 24)
+local boxStroke = stroke(dialogBox, BLUSH, 1.5, 0.75)
+
+-- the name tab: its own little pill sitting on the top-left corner, slightly crooked
+local nameTab = box(dialogHolder, { Size = UDim2.fromOffset(0, 38), AutomaticSize = Enum.AutomaticSize.X, Position = UDim2.fromOffset(26, -24), Rotation = -2, BackgroundColor3 = THEMES.cute.tab, ZIndex = 4 })
+corner(nameTab, 14)
+stroke(nameTab, BLUSH, 1.5, 0.6)
+make("UIPadding", { PaddingLeft = UDim.new(0, 20), PaddingRight = UDim.new(0, 20) }, nameTab)
+local nameText = text(nameTab, { Size = UDim2.fromOffset(0, 38), AutomaticSize = Enum.AutomaticSize.X, TextScaled = false, TextSize = 20, FontFace = F_HEAVY, ZIndex = 5 })
+-- the "slightly off" detail: a thin wine-red thread stitched under the name, not quite straight
+local nameThread = box(nameTab, { Size = UDim2.new(1, 6, 0, 2), Position = UDim2.new(0, -3, 1, -8), Rotation = 1.5, BackgroundColor3 = THEMES.cute.thread, BackgroundTransparency = 0.15, ZIndex = 5 })
+
+local bodyText = text(dialogBox, { Size = UDim2.new(1, -PAD_X * 2, 1, -(PAD_TOP + PAD_BOTTOM)), Position = UDim2.fromOffset(PAD_X, PAD_TOP), TextScaled = false, TextSize = TEXT_SIZE, FontFace = F_SEMI, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, LineHeight = 1.15, ZIndex = 3 })
+
+-- the little bouncing arrow (two short bars making a "v"), instead of "tap to continue"
+local arrow = box(dialogBox, { Size = UDim2.fromOffset(22, 14), Position = UDim2.new(1, -26, 1, -16), AnchorPoint = Vector2.new(1, 1), BackgroundTransparency = 1, Visible = false, ZIndex = 4 })
+for _, side in ipairs({ -1, 1 }) do
+	local bar = box(arrow, { Size = UDim2.fromOffset(13, 3), Position = UDim2.new(0.5, side * 4.5, 0.5, 0), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = side * -38, BackgroundColor3 = BLUSH, ZIndex = 4 })
+	corner(bar)
+end
+RunService.RenderStepped:Connect(function()
+	if arrow.Visible then
+		local t = os.clock()
+		arrow.Position = UDim2.new(1, -26, 1, -16 + math.abs(math.sin(t * 4)) * -5)
+	end
+end)
+
+local choiceFrame = box(dialogueGui, { Size = UDim2.fromOffset(540, 0), AutomaticSize = Enum.AutomaticSize.Y, Position = UDim2.new(0.5, 0, 1, -200), AnchorPoint = Vector2.new(0.5, 1), BackgroundTransparency = 1, Visible = false, ZIndex = 10 })
 autoScale(choiceFrame)
 make("UIListLayout", { Padding = UDim.new(0, 8), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }, choiceFrame)
 
@@ -1112,10 +1334,35 @@ applyTheme = function(name)
 	theme = THEMES[name] or THEMES.cute
 	dialogBox.BackgroundColor3 = theme.bg
 	dialogBox.BackgroundTransparency = theme.bgT
+	nameTab.BackgroundColor3 = theme.tab
+	nameThread.BackgroundColor3 = theme.thread
 	bodyText.TextColor3 = theme.text
-	hint.TextColor3 = theme.accent
+	boxStroke.Color = theme.accent
 end
 applyTheme("cute")
+
+local function setTextSpeed(name)
+	textSpeed = TEXT_SPEED[name] or 1
+end
+
+-- how tall the box needs to be for this text
+local function heightFor(str)
+	local width = BOX_WIDTH - PAD_X * 2
+	local height
+	local ok = pcall(function()
+		local params = Instance.new("GetTextBoundsParams")
+		params.Text = str
+		params.Font = bodyText.FontFace
+		params.Size = TEXT_SIZE
+		params.Width = width
+		height = TextService:GetTextBoundsAsync(params).Y
+	end)
+	if not ok or not height then
+		height = TextService:GetTextSize(str, TEXT_SIZE, Enum.Font.Nunito, Vector2.new(width, 2000)).Y
+	end
+	height = height * 1.15 -- line spacing
+	return math.clamp(math.ceil(height) + PAD_TOP + PAD_BOTTOM, MIN_HEIGHT, MAX_HEIGHT)
+end
 
 local function openDialogue(on)
 	if on == dialogueGui.Enabled then
@@ -1124,9 +1371,10 @@ local function openDialogue(on)
 	needMouse("dialogue", on)
 	if on then
 		dialogueGui.Enabled = true
-		dialogBox.Position = UDim2.new(0.5, 0, 1, 10)
+		dialogHolder.Position = UDim2.new(0.5, 0, 1, 20)
 		dialogBox.BackgroundTransparency = 1
-		tween(dialogBox, 0.45, { Position = UDim2.new(0.5, 0, 1, -30), BackgroundTransparency = theme.bgT }, Enum.EasingStyle.Quint)
+		tween(dialogHolder, 0.45, { Position = UDim2.new(0.5, 0, 1, -30) }, Enum.EasingStyle.Quint)
+		tween(dialogBox, 0.45, { BackgroundTransparency = theme.bgT }, Enum.EasingStyle.Quint)
 	else
 		dialogueGui.Enabled = false
 	end
@@ -1140,7 +1388,7 @@ local function onPress()
 		return
 	end
 	if typing then
-		skipTyping = true
+		skipTyping = true -- one tap finishes the line
 	else
 		advance:Fire()
 	end
@@ -1155,7 +1403,10 @@ end)
 local handleEffect -- defined at the bottom
 
 local function typeText(str)
+	bodyText.MaxVisibleGraphemes = 0
 	bodyText.Text = str
+	local goal = heightFor(str)
+	tween(dialogHolder, 0.25, { Size = UDim2.fromOffset(BOX_WIDTH, goal) }, Enum.EasingStyle.Quint)
 	local graphemes = {}
 	for first, last in utf8.graphemes(str) do
 		table.insert(graphemes, string.sub(str, first, last))
@@ -1169,7 +1420,7 @@ local function typeText(str)
 		if i % 3 == 0 and ch ~= " " then
 			sfx("textBlip", 0.4)
 		end
-		task.wait((ch == "." or ch == "?" or ch == "!") and 0.14 or (ch == "," and 0.07 or 0.024))
+		task.wait(((ch == "." or ch == "?" or ch == "!") and 0.14 or (ch == "," and 0.07 or 0.024)) * textSpeed)
 	end
 	bodyText.MaxVisibleGraphemes = -1
 	typing = false
@@ -1183,8 +1434,8 @@ local function askChoice(choices)
 	end
 	local picked = Instance.new("BindableEvent")
 	for i, choiceText in ipairs(choices) do
-		local b = make("TextButton", { Size = UDim2.new(1, 0, 0, 48), BackgroundColor3 = theme.button, BackgroundTransparency = 1, AutoButtonColor = false, FontFace = F_BOLD, TextSize = 19, TextColor3 = theme.buttonText, TextTransparency = 1, Text = fillName(choiceText), LayoutOrder = i }, choiceFrame)
-		corner(b)
+		local b = make("TextButton", { Size = UDim2.new(1, 0, 0, 48), BackgroundColor3 = theme.button, BackgroundTransparency = 1, AutoButtonColor = false, FontFace = F_BOLD, TextSize = 19, TextColor3 = theme.buttonText, TextTransparency = 1, Text = fillName(choiceText), LayoutOrder = i, ZIndex = 11 }, choiceFrame)
+		corner(b, 16)
 		local line = stroke(b, theme.accent, 1.5, 1)
 		make("UIPadding", { PaddingLeft = UDim.new(0, 20), PaddingRight = UDim.new(0, 20) }, b)
 		local s = make("UIScale", { Scale = 0.92 }, b)
@@ -1207,7 +1458,7 @@ local function askChoice(choices)
 		end)
 	end
 	choiceFrame.Visible = true
-	hint.Visible = false
+	arrow.Visible = false
 	local index = picked.Event:Wait()
 	choiceFrame.Visible = false
 	picked:Destroy()
@@ -1215,24 +1466,26 @@ local function askChoice(choices)
 end
 
 local function showLine(line)
-	local speaker = line.speaker and SPEAKERS[line.speaker]
-	nameText.Visible = speaker ~= nil
+	local speaker = speakerInfo(line.speaker)
+	nameTab.Visible = speaker ~= nil
 	if speaker then
 		nameText.Text = speaker.name
 		nameText.TextColor3 = speaker.color
 	end
-	-- narration (no speaker) sits a little softer
+	-- narration (nobody talking) is a little softer
 	bodyText.FontFace = speaker and F_SEMI or F_REG
+	bodyText.TextColor3 = speaker and theme.text or Color3.fromRGB(230, 214, 222)
 	if line.effect then
 		handleEffect(line.effect)
 	end
-	hint.Visible = false
+	arrow.Visible = false
 	typeText(fillName(line.text or ""))
 	if line.choices then
 		return askChoice(line.choices)
 	end
-	hint.Visible = true
+	arrow.Visible = true
 	advance.Event:Wait()
+	arrow.Visible = false
 	return nil
 end
 
@@ -1269,16 +1522,47 @@ local function queueDialogue(id, lines)
 end
 
 ---------------------------------------------------------------------
--- Shop + premium panels (fully redesigned in the lobby stage)
+-- Ending card: the same box, in the middle of the screen
+---------------------------------------------------------------------
+
+local endingGui = screen("MochiEnding", 45, false)
+local endingHolder = box(endingGui, { Size = UDim2.fromOffset(620, 150), Position = UDim2.fromScale(0.5, 0.42), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1 })
+local endingScale = autoScale(endingHolder)
+local endingBox = box(endingHolder, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = PILL, BackgroundTransparency = 0.18 })
+corner(endingBox, 24)
+stroke(endingBox, BLUSH, 1.5, 0.75)
+local endingTab = box(endingHolder, { Size = UDim2.fromOffset(0, 38), AutomaticSize = Enum.AutomaticSize.X, Position = UDim2.fromOffset(26, -24), Rotation = -2, BackgroundColor3 = THEMES.cute.tab, ZIndex = 3 })
+corner(endingTab, 14)
+stroke(endingTab, BLUSH, 1.5, 0.6)
+make("UIPadding", { PaddingLeft = UDim.new(0, 20), PaddingRight = UDim.new(0, 20) }, endingTab)
+local endingKind = text(endingTab, { Size = UDim2.fromOffset(0, 38), AutomaticSize = Enum.AutomaticSize.X, TextScaled = false, TextSize = 20, FontFace = F_HEAVY, TextColor3 = BLUSH, ZIndex = 4 })
+box(endingTab, { Size = UDim2.new(1, 6, 0, 2), Position = UDim2.new(0, -3, 1, -8), Rotation = 1.5, BackgroundColor3 = THEMES.cute.thread, BackgroundTransparency = 0.15, ZIndex = 4 })
+local endingTitle = text(endingBox, { Size = UDim2.new(1, -60, 0, 56), Position = UDim2.new(0, 30, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), FontFace = F_HEAVY, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 2 })
+
+local function showEndingCard(kind, title, seconds)
+	endingKind.Text = kind or "Ending"
+	endingTitle.Text = title or ""
+	endingGui.Enabled = true
+	endingScale.Scale = currentScale() * 0.92
+	tween(endingScale, 0.6, { Scale = currentScale() }, Enum.EasingStyle.Back)
+	task.delay(seconds or 5, function()
+		endingGui.Enabled = false
+	end)
+end
+
+---------------------------------------------------------------------
+-- Shop + premium panels
 ---------------------------------------------------------------------
 
 local shopGui = screen("MochiShop", 35, false)
 local shopDim = box(shopGui, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.55 })
-local shopPanel = pill(shopGui, { Size = UDim2.fromOffset(540, 460), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 0.08 }, 28)
-local shopScale = autoScale(shopPanel)
-local shopTitle = text(shopPanel, { Size = UDim2.new(1, -48, 0, 36), Position = UDim2.fromOffset(24, 20), FontFace = F_HEAVY, Text = "Sakura Goods" })
-local shopSubtitle = text(shopPanel, { Size = UDim2.new(1, -48, 0, 20), Position = UDim2.fromOffset(24, 60), FontFace = F_SEMI, TextColor3 = SOFT_TEXT })
-local shopList = make("ScrollingFrame", { Size = UDim2.new(1, -36, 1, -170), Position = UDim2.fromOffset(18, 96), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4, ScrollBarImageColor3 = BLUSH, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new() }, shopPanel)
+local shopHolder = box(shopGui, { Size = UDim2.fromOffset(560, 470), Position = UDim2.fromScale(0.5, 0.53), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1 })
+local shopScale = autoScale(shopHolder)
+local shopPanel = pill(shopHolder, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 0.12 }, 26)
+stroke(shopPanel, BLUSH, 1.5, 0.75)
+local _, shopTitle = makeTab(shopHolder, "Sakura Goods")
+local shopSubtitle = text(shopPanel, { Size = UDim2.new(1, -56, 0, 20), Position = UDim2.fromOffset(28, 30), TextScaled = false, TextSize = 17, FontFace = F_SEMI, TextColor3 = SOFT_TEXT, TextXAlignment = Enum.TextXAlignment.Left })
+local shopList = make("ScrollingFrame", { Size = UDim2.new(1, -36, 1, -136), Position = UDim2.fromOffset(18, 62), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4, ScrollBarImageColor3 = BLUSH, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new() }, shopPanel)
 make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, shopList)
 
 local function pillButton(parent, label, size, position, filled)
@@ -1371,6 +1655,776 @@ local function openPremium(passes)
 end
 
 ---------------------------------------------------------------------
+-- Panels: Rewards, Endings, Profile, Settings, Lantern Fund, Mochi Catch.
+-- Every panel looks the same: the rounded see-through box with a name tab.
+---------------------------------------------------------------------
+
+local panels = {}
+local function makePanel(key, title, width, height, noList)
+	local gui = screen("MochiPanel_" .. key, 36, false)
+	local dim = box(gui, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.6 })
+	local holder = box(gui, { Size = UDim2.fromOffset(width, height), Position = UDim2.fromScale(0.5, 0.53), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1 })
+	local scale = autoScale(holder)
+	local panel = pill(holder, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 0.12 }, 26)
+	stroke(panel, BLUSH, 1.5, 0.75)
+	local _, tabText = makeTab(holder, title)
+	local subtitle = text(panel, { Size = UDim2.new(1, -56, 0, 20), Position = UDim2.fromOffset(28, 30), TextScaled = false, TextSize = 17, FontFace = F_SEMI, TextColor3 = SOFT_TEXT, TextXAlignment = Enum.TextXAlignment.Left })
+	local p = { gui = gui, panel = panel, subtitle = subtitle, tabText = tabText }
+	if not noList then
+		p.body = make("ScrollingFrame", { Size = UDim2.new(1, -36, 1, -136), Position = UDim2.fromOffset(18, 62), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4, ScrollBarImageColor3 = BLUSH, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new() }, panel)
+		make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, p.body)
+		make("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4) }, p.body)
+	end
+	local closeButton = pillButton(panel, "Close", UDim2.fromOffset(140, 40), UDim2.new(0.5, 0, 1, -36), true)
+	function p.close()
+		if not gui.Enabled then
+			return
+		end
+		gui.Enabled = false
+		needMouse("panel_" .. key, false)
+		if p.onClose then
+			p.onClose()
+		end
+	end
+	function p.open()
+		for _, other in pairs(panels) do
+			if other ~= p then
+				other.close()
+			end
+		end
+		if gui.Enabled then
+			return
+		end
+		closeShop()
+		gui.Enabled = true
+		needMouse("panel_" .. key, true)
+		scale.Scale = currentScale() * 0.92
+		tween(scale, 0.4, { Scale = currentScale() }, Enum.EasingStyle.Back)
+	end
+	function p.clear()
+		for _, child in ipairs(p.body:GetChildren()) do
+			if child:IsA("GuiObject") then
+				child:Destroy()
+			end
+		end
+	end
+	closeButton.Activated:Connect(p.close)
+	dim.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			p.close()
+		end
+	end)
+	panels[key] = p
+	return p
+end
+
+local function rowFrame(p, order, height)
+	local row = box(p.body, { Size = UDim2.new(1, -8, 0, height), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.93, LayoutOrder = order })
+	corner(row, 18)
+	return row
+end
+
+-- A row with a title, a small line under it and a button on the right
+local function actionRow(p, order, title, detail, buttonText, state, onClick)
+	local row = rowFrame(p, order, 70)
+	text(row, { Size = UDim2.new(1, -190, 0, 24), Position = UDim2.fromOffset(18, 11), FontFace = F_HEAVY, TextXAlignment = Enum.TextXAlignment.Left, Text = title })
+	text(row, { Size = UDim2.new(1, -190, 0, 20), Position = UDim2.fromOffset(18, 38), TextScaled = false, TextSize = 15, FontFace = F_SEMI, TextColor3 = SOFT_TEXT, TextXAlignment = Enum.TextXAlignment.Left, Text = detail or "" })
+	if buttonText then
+		local b = pillButton(row, buttonText, UDim2.fromOffset(136, 40), UDim2.new(1, -82, 0.5, 0), state == "go")
+		if state == "go" and onClick then
+			b.Activated:Connect(onClick)
+		else
+			b.TextTransparency = 0.45
+		end
+	end
+	return row
+end
+
+-- A row with a label on the left and a value on the right
+local function statRow(p, order, label, value)
+	local row = rowFrame(p, order, 48)
+	text(row, { Size = UDim2.new(0.6, -18, 0, 22), Position = UDim2.new(0, 18, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), FontFace = F_SEMI, TextColor3 = SOFT_TEXT, TextXAlignment = Enum.TextXAlignment.Left, Text = label })
+	text(row, { Size = UDim2.new(0.4, -18, 0, 24), Position = UDim2.new(1, -18, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), FontFace = F_HEAVY, TextXAlignment = Enum.TextXAlignment.Right, Text = value })
+	return row
+end
+
+local function fmtTime(seconds)
+	seconds = math.floor(seconds or 0)
+	local h, m, s = seconds // 3600, (seconds % 3600) // 60, seconds % 60
+	if h > 0 then
+		return h .. "h " .. m .. "m"
+	elseif m > 0 then
+		return m .. "m " .. s .. "s"
+	end
+	return s .. "s"
+end
+
+---------------------------------------------------------------------
+-- Rewards
+---------------------------------------------------------------------
+
+local rewardsPanel = makePanel("rewards", "Rewards", 600, 560)
+local rewardsDot -- the little dot on the Rewards button (made with the lobby menu)
+
+local function openRewards(state)
+	local p = rewardsPanel
+	p.clear()
+	p.subtitle.Text = tostring(state.petals or 0) .. " petals   ·   " .. tostring(state.revives or 0) .. " revives"
+	-- daily strip: seven little days, today's one outlined
+	local daily = state.daily or {}
+	local strip = rowFrame(p, 1, 132)
+	text(strip, { Size = UDim2.new(1, -36, 0, 22), Position = UDim2.fromOffset(18, 10), FontFace = F_HEAVY, TextXAlignment = Enum.TextXAlignment.Left, Text = "Daily reward" })
+	text(strip, { Size = UDim2.new(0, 200, 0, 18), Position = UDim2.new(1, -18, 0, 13), AnchorPoint = Vector2.new(1, 0), TextScaled = false, TextSize = 15, FontFace = F_SEMI, TextColor3 = SOFT_TEXT, TextXAlignment = Enum.TextXAlignment.Right, Text = "streak: " .. tostring(daily.streak or 1) .. (daily.streak == 1 and " day" or " days") })
+	local days = box(strip, { Size = UDim2.new(1, -170, 0, 76), Position = UDim2.fromOffset(14, 42), BackgroundTransparency = 1 })
+	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), VerticalAlignment = Enum.VerticalAlignment.Center }, days)
+	for i, amount in ipairs(daily.amounts or {}) do
+		local isToday = i == daily.index
+		local done = i < (daily.index or 1) or (isToday and not daily.ready)
+		local d = box(days, { Size = UDim2.fromOffset(52, 66), BackgroundColor3 = isToday and BLUSH or Color3.new(1, 1, 1), BackgroundTransparency = isToday and 0.1 or (done and 0.94 or 0.86), LayoutOrder = i, Rotation = (i % 2 == 0) and 1.5 or -1 })
+		corner(d, 12)
+		text(d, { Size = UDim2.new(1, -8, 0, 16), Position = UDim2.fromOffset(4, 8), FontFace = F_SEMI, TextColor3 = isToday and PLUM or SOFT_TEXT, Text = "day " .. i })
+		text(d, { Size = UDim2.new(1, -8, 0, 24), Position = UDim2.fromOffset(4, 30), FontFace = F_HEAVY, TextColor3 = isToday and PLUM or CREAM, TextTransparency = done and 0.5 or 0, Text = tostring(amount) })
+	end
+	local claim = pillButton(strip, daily.ready and "Claim" or "Come back tomorrow", UDim2.fromOffset(140, 40), UDim2.new(1, -86, 0, 80), daily.ready)
+	if daily.ready then
+		claim.Activated:Connect(function()
+			remotes.Menu:FireServer("claim", "daily")
+		end)
+	else
+		claim.TextTransparency = 0.45
+		claim.TextSize = 13
+	end
+	for i, reward in ipairs(state.list or {}) do
+		local label, buttonState
+		if reward.claimed then
+			label, buttonState = "Claimed", "done"
+		elseif reward.ready then
+			label, buttonState = "Claim", "go"
+		elseif reward.progress == "coming soon" then
+			label, buttonState = "Coming soon", "done"
+		else
+			label, buttonState = "Not yet", "done"
+		end
+		actionRow(p, i + 1, reward.title, reward.prize .. "   ·   " .. reward.progress, label, buttonState, function()
+			remotes.Menu:FireServer("claim", reward.id)
+		end)
+	end
+	p.open()
+end
+
+---------------------------------------------------------------------
+-- Endings + Profile
+---------------------------------------------------------------------
+
+local endingsPanel = makePanel("endings", "Endings", 560, 470)
+local profilePanel = makePanel("profile", "Profile", 520, 520)
+local wantedProfile = "profile" -- which panel the profile data is for
+
+local function openEndings(data)
+	local p = endingsPanel
+	p.clear()
+	p.subtitle.Text = "Endings found: " .. data.endingsFound .. " / " .. data.totalEndings
+	for i, ending in ipairs(data.endings or {}) do
+		local row = actionRow(p, i, ending.title, ending.kind)
+		if not ending.found then
+			row.BackgroundTransparency = 0.96
+		end
+	end
+	p.open()
+end
+
+local function openProfile(data)
+	local p = profilePanel
+	p.clear()
+	p.subtitle.Text = data.name or player.DisplayName
+	statRow(p, 1, "Time played", fmtTime(data.playtime))
+	statRow(p, 2, "Chapters finished", data.chapters .. " / " .. data.totalChapters)
+	statRow(p, 3, "Endings found", data.endingsFound .. " / " .. data.totalEndings)
+	statRow(p, 4, "Longest run", fmtTime(data.longestRun))
+	statRow(p, 5, "Petals", tostring(data.petals))
+	statRow(p, 6, "Revives", tostring(data.revives))
+	statRow(p, 7, "Mochi Catch best", tostring(data.arcadeBest))
+	p.open()
+end
+
+---------------------------------------------------------------------
+-- Settings (saved to your profile)
+---------------------------------------------------------------------
+
+local settings = { music = 0.6, sfx = 0.8, bob = true, textSpeed = "normal" }
+local headBob = true
+
+local function applySettings()
+	MUSIC_VOLUME = settings.music * 0.8
+	SFX_VOLUME = settings.sfx * 0.8
+	if currentMusic then
+		currentMusic.Volume = MUSIC_VOLUME
+	end
+	Hands.bobEnabled = settings.bob
+	headBob = settings.bob
+	setTextSpeed(settings.textSpeed)
+end
+
+local settingsPanel = makePanel("settings", "Settings", 520, 470)
+local settingsDirty = false
+settingsPanel.onClose = function()
+	if settingsDirty and remotes then
+		remotes.Menu:FireServer("settings", settings)
+	end
+	settingsDirty = false
+end
+
+local function sliderRow(p, order, label, key)
+	local row = rowFrame(p, order, 70)
+	text(row, { Size = UDim2.new(0.4, 0, 0, 22), Position = UDim2.new(0, 18, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), FontFace = F_HEAVY, TextXAlignment = Enum.TextXAlignment.Left, Text = label })
+	local track = make("TextButton", { Size = UDim2.new(0.52, 0, 0, 8), Position = UDim2.new(1, -24, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), BackgroundColor3 = Color3.fromRGB(90, 70, 90), AutoButtonColor = false, Text = "" }, row)
+	corner(track)
+	local fill = box(track, { Size = UDim2.fromScale(settings[key], 1), BackgroundColor3 = BLUSH })
+	corner(fill)
+	local knob = box(track, { Size = UDim2.fromOffset(22, 22), Position = UDim2.fromScale(settings[key], 0.5), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = CREAM })
+	corner(knob)
+	stroke(knob, BLUSH, 2)
+	local dragging = false
+	local function setFrom(x)
+		local value = math.clamp((x - track.AbsolutePosition.X) / math.max(track.AbsoluteSize.X, 1), 0, 1)
+		value = math.floor(value * 20 + 0.5) / 20
+		settings[key] = value
+		fill.Size = UDim2.fromScale(value, 1)
+		knob.Position = UDim2.fromScale(value, 0.5)
+		settingsDirty = true
+		applySettings()
+	end
+	track.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			setFrom(input.Position.X)
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+			setFrom(input.Position.X)
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			if dragging and key == "sfx" then
+				sfx("click")
+			end
+			dragging = false
+		end
+	end)
+end
+
+local function choiceRow(p, order, label, options, getValue, setValue)
+	local row = rowFrame(p, order, 70)
+	text(row, { Size = UDim2.new(0.4, 0, 0, 22), Position = UDim2.new(0, 18, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), FontFace = F_HEAVY, TextXAlignment = Enum.TextXAlignment.Left, Text = label })
+	local buttons = {}
+	local function refresh()
+		for _, item in ipairs(buttons) do
+			local on = getValue() == item.value
+			item.button.BackgroundColor3 = on and BLUSH or PILL
+			item.button.BackgroundTransparency = on and 0 or 0.4
+			item.button.TextColor3 = on and PLUM or CREAM
+		end
+	end
+	local width = 80
+	for i, option in ipairs(options) do
+		local x = -24 - (#options - i) * (width + 6) - width / 2
+		local b = pillButton(row, option[1], UDim2.fromOffset(width, 36), UDim2.new(1, x, 0.5, 0), false)
+		b.TextSize = 15
+		table.insert(buttons, { button = b, value = option[2] })
+		b.Activated:Connect(function()
+			setValue(option[2])
+			settingsDirty = true
+			applySettings()
+			refresh()
+		end)
+	end
+	refresh()
+end
+
+local function openSettings()
+	local p = settingsPanel
+	p.clear()
+	p.subtitle.Text = "changes save when you close this"
+	sliderRow(p, 1, "Music", "music")
+	sliderRow(p, 2, "Sound effects", "sfx")
+	choiceRow(p, 3, "Camera bobbing", { { "On", true }, { "Off", false } }, function()
+		return settings.bob
+	end, function(v)
+		settings.bob = v
+	end)
+	choiceRow(p, 4, "Text speed", { { "Slow", "slow" }, { "Normal", "normal" }, { "Fast", "fast" } }, function()
+		return settings.textSpeed
+	end, function(v)
+		settings.textSpeed = v
+	end)
+	p.open()
+end
+
+-- a gentle head bob while you walk (Settings > Camera bobbing)
+do
+	local bobT, amount = 0, 0
+	RunService:BindToRenderStep("MochiHeadBob", Enum.RenderPriority.Camera.Value + 1, function(dt)
+		local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		local moving = humanoid and humanoid.MoveDirection.Magnitude > 0.1 and humanoid.FloorMaterial ~= Enum.Material.Air
+		local goal = (headBob and moving and camera.CameraType == Enum.CameraType.Custom) and 1 or 0
+		amount += (goal - amount) * (1 - math.exp(-dt * 6))
+		if amount < 0.01 then
+			return
+		end
+		bobT += dt * 9
+		camera.CFrame = camera.CFrame * CFrame.new(math.sin(bobT * 0.5) * 0.04 * amount, math.abs(math.sin(bobT * 0.5)) * 0.06 * amount, 0) * CFrame.Angles(0, 0, math.sin(bobT * 0.5) * 0.004 * amount)
+	end)
+end
+
+---------------------------------------------------------------------
+-- Lantern Fund (donations)
+---------------------------------------------------------------------
+
+local donatePanel = makePanel("donate", "Lantern Fund", 500, 440)
+local function openDonate(options)
+	local p = donatePanel
+	p.clear()
+	p.subtitle.Text = "Pip is saving up for more lanterns"
+	for i, option in ipairs(options or {}) do
+		actionRow(p, i, option.robux .. " Robux", option.ready and "lights a lantern on Sakura Street" or "coming soon", option.ready and "Donate" or "Coming soon", option.ready and "go" or "done", function()
+			remotes.Menu:FireServer("donate", option.index)
+		end)
+	end
+	p.open()
+end
+
+---------------------------------------------------------------------
+-- Invite friends
+---------------------------------------------------------------------
+
+local function inviteFriends()
+	local SocialService = game:GetService("SocialService")
+	local ok, can = pcall(function()
+		return SocialService:CanSendGameInviteAsync(player)
+	end)
+	if ok and can then
+		pcall(function()
+			SocialService:PromptGameInvite(player)
+		end)
+	else
+		showPopup("invites only work in the published game")
+	end
+end
+
+---------------------------------------------------------------------
+-- Lobby menu: the buttons down the left side (only in the lobby)
+---------------------------------------------------------------------
+
+local menuGui = screen("MochiLobbyMenu", 5, false)
+local menuStack = box(menuGui, { Size = UDim2.fromOffset(180, 300), Position = UDim2.new(0, 18, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), BackgroundTransparency = 1 })
+autoScale(menuStack)
+make("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }, menuStack)
+local menuMouse = false
+local function menuButton(order, label, tilt, onClick)
+	local holder = box(menuStack, { Size = UDim2.fromOffset(170, 46), BackgroundTransparency = 1, LayoutOrder = order })
+	local b = pillButton(holder, label, UDim2.fromScale(1, 1), UDim2.fromScale(0.5, 0.5), false)
+	b.BackgroundTransparency = PILL_T
+	b.TextSize = 18
+	b.Rotation = tilt
+	b.Activated:Connect(function()
+		if not remotes then
+			showPopup("still connecting to the café...")
+			return
+		end
+		onClick()
+	end)
+	return holder, b
+end
+local rewardsHolder = menuButton(1, "Rewards", -1.5, function()
+	remotes.Menu:FireServer("rewards")
+end)
+rewardsDot = box(rewardsHolder, { Size = UDim2.fromOffset(12, 12), Position = UDim2.new(1, -6, 0, 2), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = BLUSH, Visible = false, ZIndex = 3 })
+corner(rewardsDot)
+stroke(rewardsDot, PLUM, 2)
+menuButton(2, "Endings", 1, function()
+	wantedProfile = "endings"
+	remotes.Menu:FireServer("profile")
+end)
+menuButton(3, "Profile", -0.5, function()
+	wantedProfile = "profile"
+	remotes.Menu:FireServer("profile")
+end)
+menuButton(4, "Settings", 1.5, openSettings)
+menuButton(5, "Invite Friends", -1, inviteFriends)
+-- on a computer the mouse is locked in first person: press M to use the menu
+local menuHint = pill(menuGui, { Size = UDim2.fromOffset(0, 30), AutomaticSize = Enum.AutomaticSize.X, Position = UDim2.new(0, 22, 0.5, 170), BackgroundTransparency = 0.45 })
+autoScale(menuHint)
+make("UIPadding", { PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14) }, menuHint)
+local menuHintText = text(menuHint, { Size = UDim2.fromOffset(0, 30), AutomaticSize = Enum.AutomaticSize.X, TextScaled = false, TextSize = 14, FontFace = F_SEMI, TextColor3 = SOFT_TEXT, Text = "press M to use the menu" })
+menuHint.Visible = UserInputService.KeyboardEnabled and not UserInputService.TouchEnabled
+
+local inLobby = false
+local function setLobbyMenu(on)
+	inLobby = on
+	menuGui.Enabled = on
+	if not on then
+		menuMouse = false
+		needMouse("lobbymenu", false)
+		for _, p in pairs(panels) do
+			p.close()
+		end
+	end
+end
+UserInputService.InputBegan:Connect(function(input, processed)
+	if processed or not inLobby or input.KeyCode ~= Enum.KeyCode.M then
+		return
+	end
+	menuMouse = not menuMouse
+	needMouse("lobbymenu", menuMouse)
+	menuHintText.Text = menuMouse and "press M to look around again" or "press M to use the menu"
+end)
+
+---------------------------------------------------------------------
+-- The big leaderboard in the plaza (tap a tab, or use the prompt to switch)
+---------------------------------------------------------------------
+
+local leaderboard = { data = {}, index = 1 }
+local function formatValue(kind, value)
+	if kind == "longestRun" then
+		return fmtTime(value)
+	elseif kind == "playtime" then
+		return fmtTime((value or 0) * 60)
+	elseif kind == "spent" then
+		return tostring(value) .. " Robux"
+	end
+	return tostring(value)
+end
+
+local function drawLeaderboard()
+	local ui = leaderboard.ui
+	if not ui then
+		return
+	end
+	for i, tab in ipairs(ui.tabs) do
+		local on = i == leaderboard.index
+		tab.BackgroundColor3 = on and BLUSH or PILL
+		tab.BackgroundTransparency = on and 0 or 0.35
+		tab.TextColor3 = on and PLUM or CREAM
+	end
+	for _, child in ipairs(ui.list:GetChildren()) do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	local board = leaderboard.data[leaderboard.index]
+	if not board then
+		ui.note.Text = "loading..."
+		return
+	end
+	ui.note.Text = board.sample and "(sample names until real players set records)" or ""
+	for rank, row in ipairs(board.rows) do
+		local r = box(ui.list, { Size = UDim2.new(1, -10, 0, 44), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = (rank % 2 == 0) and 0.96 or 0.91, LayoutOrder = rank })
+		corner(r, 12)
+		text(r, { Size = UDim2.fromOffset(50, 26), Position = UDim2.new(0, 10, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), FontFace = F_HEAVY, TextColor3 = rank <= 3 and BLUSH or SOFT_TEXT, Text = tostring(rank) })
+		text(r, { Size = UDim2.new(0.55, -60, 0, 24), Position = UDim2.new(0, 64, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), FontFace = F_BOLD, TextXAlignment = Enum.TextXAlignment.Left, Text = row.name })
+		text(r, { Size = UDim2.new(0.4, -16, 0, 24), Position = UDim2.new(1, -16, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), FontFace = F_HEAVY, TextXAlignment = Enum.TextXAlignment.Right, Text = formatValue(board.kind, row.value) })
+	end
+end
+
+local function switchBoard(index)
+	local count = math.max(#leaderboard.data, 3)
+	leaderboard.index = ((index - 1) % count) + 1
+	sfx("click", 0.6)
+	drawLeaderboard()
+end
+
+task.spawn(function()
+	local lobby = workspace:WaitForChild("SakuraLobby", 60)
+	local boardModel = lobby and lobby:WaitForChild("Leaderboards", 20)
+	local part = boardModel and boardModel:WaitForChild("LeaderboardScreen", 10)
+	if not part then
+		return
+	end
+	local gui = make("SurfaceGui", { Name = "MochiLeaderboard", Adornee = part, Face = Enum.NormalId.Front, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 50, LightInfluence = 0.2, ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, playerGui)
+	local bg = box(gui, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = PILL, BackgroundTransparency = 0.05 })
+	local boardTab, title = makeTab(bg, "Leaderboards")
+	boardTab.Position = UDim2.fromOffset(18, 8)
+	title.TextSize = 26
+	local tabs = {}
+	local names = { "Longest Run", "Most Time Played", "Most Spent" }
+	for i, name in ipairs(names) do
+		local tab = make("TextButton", { Size = UDim2.new(1 / 3, -14, 0, 44), Position = UDim2.new((i - 1) / 3, 7, 0, 54), BackgroundColor3 = PILL, AutoButtonColor = false, FontFace = F_BOLD, TextSize = 20, TextColor3 = CREAM, Text = name, Rotation = (i == 2) and 0.8 or -0.6 }, bg)
+		corner(tab)
+		tab.Activated:Connect(function()
+			switchBoard(i)
+		end)
+		tabs[i] = tab
+	end
+	local list = make("ScrollingFrame", { Size = UDim2.new(1, -30, 1, -148), Position = UDim2.fromOffset(15, 110), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 6, ScrollBarImageColor3 = BLUSH, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new() }, bg)
+	make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, list)
+	local note = text(bg, { Size = UDim2.new(1, -30, 0, 20), Position = UDim2.new(0, 15, 1, -28), TextScaled = false, TextSize = 16, FontFace = F_SEMI, TextColor3 = SOFT_TEXT })
+	leaderboard.ui = { tabs = tabs, list = list, note = note }
+	local switchPrompt = make("ProximityPrompt", { ActionText = "Switch board", ObjectText = "Leaderboards", HoldDuration = 0, MaxActivationDistance = 14, RequiresLineOfSight = false }, part)
+	switchPrompt.Triggered:Connect(function()
+		switchBoard(leaderboard.index + 1)
+	end)
+	drawLeaderboard()
+end)
+
+---------------------------------------------------------------------
+-- Lobby people: little movements on top of their idle animation,
+-- and they turn their head to look at you when you're close.
+---------------------------------------------------------------------
+
+task.spawn(function()
+	local lobby = workspace:WaitForChild("SakuraLobby", 60)
+	if not lobby then
+		return
+	end
+	task.wait(2)
+	local people = {}
+	for _, model in ipairs(lobby:GetChildren()) do
+		if model:IsA("Model") and model:GetAttribute("Person") then
+			local function motor(partName, motorName)
+				local part = model:FindFirstChild(partName)
+				return part and part:FindFirstChild(motorName)
+			end
+			table.insert(people, {
+				model = model,
+				root = model:FindFirstChild("HumanoidRootPart"),
+				action = model:GetAttribute("Action"),
+				neck = motor("Head", "Neck"),
+				waist = motor("UpperTorso", "Waist"),
+				rShoulder = motor("RightUpperArm", "RightShoulder"),
+				lShoulder = motor("LeftUpperArm", "LeftShoulder"),
+				rElbow = motor("RightLowerArm", "RightElbow"),
+				lElbow = motor("LeftLowerArm", "LeftElbow"),
+				look = CFrame.new(),
+				wave = 0,
+				phase = math.random() * 6,
+			})
+		end
+	end
+	local A = CFrame.Angles
+	local r = math.rad
+	local function layer(m, extra)
+		if m then
+			m.Transform = m.Transform * extra
+		end
+	end
+	RunService.Stepped:Connect(function(_, dt)
+		local t = os.clock()
+		local myRoot = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		for _, p in ipairs(people) do
+			if p.root and p.root.Parent then
+				local s = t + p.phase
+				local near = myRoot and (myRoot.Position - p.root.Position).Magnitude < 14
+				if p.action == "sweep" then
+					local swing = math.sin(s * 2.2)
+					layer(p.rShoulder, A(r(-35 + swing * 18), 0, r(swing * 14)))
+					layer(p.lShoulder, A(r(-45 + swing * 18), 0, r(swing * 14)))
+					layer(p.waist, A(r(8), r(swing * 8), 0))
+				elseif p.action == "wipe" then
+					layer(p.rShoulder, A(r(-45 + math.sin(s * 3) * 8), r(math.cos(s * 3) * 16), 0))
+					layer(p.rElbow, A(r(-35), 0, 0))
+					layer(p.waist, A(r(6), 0, 0))
+				elseif p.action == "feed" then
+					local k = (s % 3.2) / 3.2
+					local throw = k < 0.25 and math.sin(k / 0.25 * math.pi) or 0
+					layer(p.lShoulder, A(r(-40), 0, 0))
+					layer(p.lElbow, A(r(-50), 0, 0))
+					layer(p.rShoulder, A(r(-30 - throw * 60), 0, r(-throw * 10)))
+				elseif p.action == "ring" then
+					local ringAt = p.model:GetAttribute("RingAt") or 0
+					local since = workspace:GetServerTimeNow() - ringAt
+					local pull = (since >= 0 and since < 1.6) and math.abs(math.sin(since / 1.6 * math.pi * 3)) or 0
+					local up = (since >= 0 and since < 1.8) and 1 or 0
+					layer(p.rShoulder, A(r(-20 - up * 120 + pull * 30), 0, 0))
+					layer(p.lShoulder, A(r(-20 - up * 115 + pull * 30), 0, 0))
+				elseif p.action == "jar" then
+					p.wave += ((near and 1 or 0) - p.wave) * (1 - math.exp(-dt * 5))
+					layer(p.lShoulder, A(r(-55), 0, r(10)))
+					layer(p.lElbow, A(r(-40), 0, 0))
+					layer(p.rShoulder, A(r(-55 - p.wave * 110), 0, r(p.wave * math.sin(s * 9) * 22)))
+				elseif p.action == "carry" then
+					layer(p.rShoulder, A(r(-70), 0, r(8)))
+					layer(p.lShoulder, A(r(-70), 0, r(-8)))
+					layer(p.rElbow, A(r(-25), 0, 0))
+					layer(p.lElbow, A(r(-25), 0, 0))
+				elseif p.action == "play" then
+					local mash = math.sin(s * 18) * 4
+					layer(p.rShoulder, A(r(-62 + mash), 0, 0))
+					layer(p.lShoulder, A(r(-62 - mash), 0, 0))
+					layer(p.rElbow, A(r(-30), 0, 0))
+					layer(p.lElbow, A(r(-30), 0, 0))
+					layer(p.waist, A(r(6), r(math.sin(s * 1.3) * 6), 0))
+				end
+				-- head: look at you when you're near, otherwise glance around now and then
+				local goal = CFrame.new()
+				if near then
+					local rel = p.root.CFrame:PointToObjectSpace(myRoot.Position + Vector3.new(0, 1.5, 0))
+					local yaw = math.clamp(math.atan2(-rel.X, -rel.Z), r(-65), r(65))
+					local pitch = math.clamp(math.atan2(rel.Y, math.sqrt(rel.X * rel.X + rel.Z * rel.Z)), r(-20), r(25))
+					goal = A(pitch, yaw, 0)
+				elseif p.action ~= "play" then
+					goal = A(0, math.sin(s * 0.4) * r(20) * math.clamp(math.sin(s * 0.17) * 3, 0, 1), 0)
+				end
+				p.look = p.look:Lerp(goal, 1 - math.exp(-dt * 5))
+				layer(p.neck, p.look)
+			end
+		end
+	end)
+end)
+
+---------------------------------------------------------------------
+-- Mochi Catch (the arcade game). Move the basket, catch the falling mochi.
+-- 30 seconds. Mouse, finger, or A / D (arrow keys) to move.
+---------------------------------------------------------------------
+
+local arcadePanel = makePanel("arcade", "Mochi Catch", 600, 560, true)
+local arcadeArea = artSlot(arcadePanel.panel, "arcadeBackdrop", "Mochi Catch: background", { Size = UDim2.new(1, -40, 1, -150), Position = UDim2.fromOffset(20, 64), ClipsDescendants = true })
+corner(arcadeArea, 16)
+local arcadeScore = text(arcadePanel.panel, { Size = UDim2.new(0.5, -28, 0, 22), Position = UDim2.fromOffset(28, 30), TextScaled = false, TextSize = 18, FontFace = F_HEAVY, TextXAlignment = Enum.TextXAlignment.Left, Text = "" })
+local arcadeTimer = text(arcadePanel.panel, { Size = UDim2.new(0.5, -28, 0, 22), Position = UDim2.new(1, -28, 0, 30), AnchorPoint = Vector2.new(1, 0), TextScaled = false, TextSize = 18, FontFace = F_HEAVY, TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = BLUSH, Text = "" })
+arcadePanel.subtitle.Visible = false
+local basket = artSlot(arcadeArea, "basketPiece", "basket", { Size = UDim2.fromOffset(110, 55), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), ZIndex = 3 })
+local arcadeMessage = text(arcadeArea, { Size = UDim2.new(1, -40, 0, 34), Position = UDim2.fromScale(0.5, 0.42), AnchorPoint = Vector2.new(0.5, 0.5), FontFace = F_HEAVY, ZIndex = 5, Text = "" })
+local arcadeRunning = false
+local arcadeConnection
+
+local function stopArcade()
+	arcadeRunning = false
+	if arcadeConnection then
+		arcadeConnection:Disconnect()
+		arcadeConnection = nil
+	end
+	for _, child in ipairs(arcadeArea:GetChildren()) do
+		if child:GetAttribute("Mochi") then
+			child:Destroy()
+		end
+	end
+end
+arcadePanel.onClose = stopArcade
+
+local function startArcade(info)
+	stopArcade()
+	arcadePanel.open()
+	arcadeRunning = true
+	local score, timeLeft, spawnIn = 0, 30, 0.6
+	local basketX = 0.5
+	local falling = {}
+	arcadeScore.Text = "score  0"
+	arcadeTimer.Text = "0:30"
+	arcadeMessage.Text = "catch the mochi!"
+	task.delay(1.2, function()
+		if arcadeMessage.Text == "catch the mochi!" then
+			arcadeMessage.Text = ""
+		end
+	end)
+	arcadeConnection = RunService.RenderStepped:Connect(function(dt)
+		if not arcadeRunning then
+			return
+		end
+		timeLeft -= dt
+		arcadeTimer.Text = string.format("0:%02d", math.max(0, math.ceil(timeLeft)))
+		-- move the basket
+		local size = arcadeArea.AbsoluteSize
+		local mouse = UserInputService:GetMouseLocation()
+		local dir = 0
+		if UserInputService:IsKeyDown(Enum.KeyCode.A) or UserInputService:IsKeyDown(Enum.KeyCode.Left) then
+			dir -= 1
+		end
+		if UserInputService:IsKeyDown(Enum.KeyCode.D) or UserInputService:IsKeyDown(Enum.KeyCode.Right) then
+			dir += 1
+		end
+		if dir ~= 0 then
+			basketX += dir * dt * 1.1
+		elseif size.X > 0 then
+			local inset = game:GetService("GuiService"):GetGuiInset()
+			local rel = (mouse.X - arcadeArea.AbsolutePosition.X) / size.X
+			local relY = (mouse.Y - inset.Y - arcadeArea.AbsolutePosition.Y) / math.max(size.Y, 1)
+			if rel >= 0 and rel <= 1 and relY >= -0.2 and relY <= 1.2 then
+				basketX += (rel - basketX) * (1 - math.exp(-dt * 14))
+			end
+		end
+		basketX = math.clamp(basketX, 0.08, 0.92)
+		basket.Position = UDim2.new(basketX, 0, 1, -8)
+		-- drop new mochi, faster near the end
+		spawnIn -= dt
+		if spawnIn <= 0 and timeLeft > 0.5 then
+			spawnIn = 0.45 + math.random() * 0.4 * (timeLeft / 30)
+			local m = artSlot(arcadeArea, "mochiPiece", "mochi", { Size = UDim2.fromOffset(40, 40), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 2 })
+			m:SetAttribute("Mochi", true)
+			corner(m)
+			table.insert(falling, { gui = m, x = 0.06 + math.random() * 0.88, y = -0.05, speed = 0.32 + (30 - timeLeft) * 0.012 + math.random() * 0.1 })
+		end
+		for i = #falling, 1, -1 do
+			local f = falling[i]
+			f.y += f.speed * dt
+			f.gui.Position = UDim2.fromScale(f.x, f.y)
+			if f.y > 0.84 and f.y < 0.95 and math.abs(f.x - basketX) < 0.1 then
+				score += 1
+				arcadeScore.Text = "score  " .. score
+				sfx("grab", 0.5)
+				f.gui:Destroy()
+				table.remove(falling, i)
+			elseif f.y > 1.05 then
+				f.gui:Destroy()
+				table.remove(falling, i)
+			end
+		end
+		if timeLeft <= 0 then
+			arcadeRunning = false
+			arcadeMessage.Text = "time's up!  score " .. score .. ((score > (info and info.best or 0)) and "  (new best)" or "")
+			if remotes then
+				remotes.Menu:FireServer("arcade", score)
+			end
+			task.delay(1, stopArcade)
+		end
+	end)
+end
+
+---------------------------------------------------------------------
+-- Studio only: a little "Hand test" button (bottom right) to preview
+-- every hand animation and held item. Players never see it.
+---------------------------------------------------------------------
+
+if RunService:IsStudio() then
+	local testGui = screen("MochiHandTest", 60)
+	local toggle = pillButton(testGui, "Hand test", UDim2.fromOffset(130, 36), UDim2.new(1, -84, 1, -40), false)
+	toggle.BackgroundTransparency = PILL_T
+	local list = box(testGui, { Size = UDim2.fromOffset(150, 0), AutomaticSize = Enum.AutomaticSize.Y, Position = UDim2.new(1, -19, 1, -68), AnchorPoint = Vector2.new(1, 1), BackgroundTransparency = 1, Visible = false })
+	make("UIListLayout", { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }, list)
+	local function testButton(order, label, onClick)
+		local holder = box(list, { Size = UDim2.fromOffset(150, 32), BackgroundTransparency = 1, LayoutOrder = order })
+		local b = pillButton(holder, label, UDim2.fromScale(1, 1), UDim2.fromScale(0.5, 0.5), false)
+		b.BackgroundTransparency = PILL_T
+		b.TextSize = 15
+		b.Activated:Connect(onClick)
+	end
+	for i, name in ipairs(Hands.actions) do
+		testButton(i, name, function()
+			Hands.play(name, { color = Color3.fromRGB(214, 170, 120) })
+			Hands.setHolding(true)
+		end)
+	end
+	local n = #Hands.actions
+	testButton(n + 1, "hold cup", function()
+		Hands.hold("cup")
+	end)
+	testButton(n + 2, "hold key", function()
+		Hands.hold("key")
+	end)
+	testButton(n + 3, "hold note", function()
+		Hands.hold("note")
+	end)
+	testButton(n + 4, "put away", function()
+		Hands.hold(nil)
+	end)
+	toggle.Activated:Connect(function()
+		list.Visible = not list.Visible
+		needMouse("handtest", list.Visible)
+	end)
+end
+
+---------------------------------------------------------------------
 -- Title screen
 ---------------------------------------------------------------------
 
@@ -1415,15 +2469,12 @@ for _, x in ipairs({ 0.26, 0.74 }) do
 end
 local zzz = text(moon, { Size = UDim2.fromOffset(40, 30), Position = UDim2.new(1, 6, 0, -10), FontFace = F_HEAVY, Text = "z", ZIndex = 6 })
 
--- Title lettering: same rounded font, heavy weight, soft drop shadow
-local titleBlock = box(titleRoot, { Size = UDim2.fromOffset(760, 210), Position = UDim2.fromScale(0.5, 0.2), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, ZIndex = 6 })
-autoScale(titleBlock)
-local welcome = text(titleBlock, { Size = UDim2.new(1, 0, 0, 22), Position = UDim2.fromOffset(0, 0), TextColor3 = BLUSH, Text = "welcome to", ZIndex = 7 })
-local titleShadow = text(titleBlock, { Size = UDim2.new(1, 0, 0, 110), Position = UDim2.fromOffset(4, 34), FontFace = F_HEAVY, TextColor3 = Color3.fromRGB(80, 30, 60), TextTransparency = 0.55, Text = "Mochi Moon", ZIndex = 6 })
-local titleText = text(titleBlock, { Size = UDim2.new(1, 0, 0, 110), Position = UDim2.fromOffset(0, 28), FontFace = F_HEAVY, Text = "Mochi Moon", ZIndex = 7 })
-local titleScale = make("UIScale", {}, titleText)
-local cafeText = text(titleBlock, { Size = UDim2.new(1, 0, 0, 34), Position = UDim2.fromOffset(0, 140), FontFace = F_HEAVY, TextColor3 = BLUSH, Text = "café", ZIndex = 7 })
-local subtitle = text(titleBlock, { Size = UDim2.new(1, 0, 0, 20), Position = UDim2.fromOffset(0, 184), FontFace = F_SEMI, TextColor3 = Color3.fromRGB(255, 232, 240), Text = "a cosy café life sim", ZIndex = 7 })
+-- Your logo (Config.lua > ART.logo). Until you add it, a grey box shows where it goes.
+local logoHolder = box(titleRoot, { Size = UDim2.fromOffset(520, 260), Position = UDim2.fromScale(0.5, 0.22), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, ZIndex = 6 })
+autoScale(logoHolder)
+local logo = artSlot(logoHolder, "logo", "Mochi Moon logo", { Size = UDim2.fromScale(1, 1), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 6 })
+corner(logo, 22)
+local logoScale = make("UIScale", {}, logo)
 
 -- Bunny barista (kept)
 local bunny = box(titleRoot, { Size = UDim2.fromOffset(240, 320), Position = UDim2.fromScale(0.2, 0.66), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, ZIndex = 8 })
@@ -1513,25 +2564,8 @@ end
 
 -- Art buttons: your own picture, or a grey placeholder box with its name on it
 local function artButton(parent, key, placeholderName, size, position)
-	local id = ART[key] or ""
-	local b = make("ImageButton", {
-		Name = placeholderName,
-		Size = size,
-		Position = position,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		AutoButtonColor = false,
-		BackgroundColor3 = Color3.fromRGB(150, 150, 150),
-		BackgroundTransparency = id == "" and 0 or 1,
-		Image = id == "" and "" or ("rbxassetid://" .. id),
-		ScaleType = Enum.ScaleType.Fit,
-		ZIndex = 20,
-	}, parent)
-	if id == "" then
-		corner(b, 14)
-		stroke(b, Color3.fromRGB(95, 95, 95), 2)
-		text(b, { Size = UDim2.new(1, -24, 0, 26), Position = UDim2.new(0.5, 0, 0.5, -8), AnchorPoint = Vector2.new(0.5, 0.5), FontFace = F_HEAVY, TextColor3 = Color3.fromRGB(55, 55, 55), Text = placeholderName, ZIndex = 21 })
-		text(b, { Size = UDim2.new(1, -24, 0, 14), Position = UDim2.new(0.5, 0, 0.5, 16), AnchorPoint = Vector2.new(0.5, 0.5), FontFace = F_SEMI, TextColor3 = Color3.fromRGB(80, 80, 80), Text = "placeholder  ·  ART." .. key, ZIndex = 21 })
-	end
+	local b = artSlot(parent, key, placeholderName, { Size = size, Position = position, AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 20 }, "ImageButton")
+	corner(b, 18)
 	return b
 end
 
@@ -1686,6 +2720,7 @@ local function openTitle()
 	end
 	titleOpen = true
 	needMouse("title", true)
+	setLobbyMenu(false)
 	queue = {}
 	openDialogue(false)
 	hudGui.Enabled = false
@@ -1700,25 +2735,12 @@ local function openTitle()
 	setMood("title")
 	playMusic("title")
 
-	-- the title writes itself in, letter by letter
-	titleText.MaxVisibleGraphemes = 0
-	titleShadow.MaxVisibleGraphemes = 0
-	for _, l in ipairs({ welcome, cafeText, subtitle }) do
-		l.TextTransparency = 1
-	end
-	task.spawn(function()
-		task.wait(0.8)
-		tween(welcome, 1.2, { TextTransparency = 0 })
-		for i = 1, 10 do
-			titleText.MaxVisibleGraphemes = i
-			titleShadow.MaxVisibleGraphemes = i
-			task.wait(0.085)
-		end
-		titleText.MaxVisibleGraphemes = -1
-		titleShadow.MaxVisibleGraphemes = -1
-		tween(cafeText, 1, { TextTransparency = 0 })
-		task.wait(0.3)
-		tween(subtitle, 1.4, { TextTransparency = 0 })
+	-- the logo floats in
+	logoScale.Scale = 0.86
+	logo.ImageTransparency = 1
+	task.delay(0.6, function()
+		tween(logoScale, 1.1, { Scale = 1 }, Enum.EasingStyle.Back)
+		tween(logo, 1.2, { ImageTransparency = 0 })
 	end)
 
 	local t = 0
@@ -1770,8 +2792,7 @@ local function openTitle()
 			for _, s in ipairs(shines) do
 				s.Visible = false
 			end
-			subtitle.Text = "you'll never want to leave"
-			titleText.TextColor3 = Color3.fromRGB(255, 200, 205)
+			logo.ImageColor3 = Color3.fromRGB(255, 150, 160)
 			shotFade.BackgroundColor3 = Color3.fromRGB(90, 0, 24)
 			task.delay(0.16, function()
 				for _, eye in ipairs(eyes) do
@@ -1780,13 +2801,14 @@ local function openTitle()
 				for _, s in ipairs(shines) do
 					s.Visible = true
 				end
-				subtitle.Text = "a cosy café life sim"
-				titleText.TextColor3 = CREAM
+				logo.ImageColor3 = Color3.new(1, 1, 1)
 				shotFade.BackgroundColor3 = Color3.fromRGB(16, 8, 16)
 			end)
 		end
 
-		titleScale.Scale = 1 + math.sin(t * 1.6) * 0.012
+		if logoScale.Scale > 0.99 then
+			logoScale.Scale = 1 + math.sin(t * 1.6) * 0.012
+		end
 		moon.Position = UDim2.fromScale(0.83, 0.2 + math.sin(t * 0.7) * 0.01)
 		moon.Rotation = math.sin(t * 0.5) * 4
 		zzz.Position = UDim2.new(1, 6 + math.sin(t) * 4, 0, -10 - (t * 8) % 20)
@@ -1848,6 +2870,9 @@ friendsCard.Activated:Connect(function()
 	closeTitle(true)
 	setMood("lobby")
 	playMusic("lobby")
+	task.delay(1.6, function()
+		setLobbyMenu(true)
+	end)
 	task.delay(1.8, function()
 		showPopup("walk into one of the little cafés at the end of the street")
 	end)
@@ -1879,7 +2904,7 @@ handleEffect = function(name, arg)
 		end
 		fade("out")
 		task.delay(1.4, function()
-			showCard(kind, title, "thank you for playing", 6, kind == "Bad Ending")
+			showEndingCard(kind, title, 5)
 		end)
 	elseif name == "lighting" then
 		setMood(arg)
@@ -1893,6 +2918,7 @@ handleEffect = function(name, arg)
 		playMusic(arg)
 	elseif name == "loading" then
 		closeTitle(false)
+		setLobbyMenu(false)
 		waitGui.Enabled = false
 		showLoading()
 	elseif name == "title_screen" then
@@ -1911,6 +2937,23 @@ handleEffect = function(name, arg)
 		if type(arg) == "table" then
 			Hands.play(arg.action, arg)
 		end
+	elseif name == "rewards" then
+		openRewards(arg)
+	elseif name == "rewardsDot" then
+		rewardsDot.Visible = arg == true
+	elseif name == "profileData" then
+		if wantedProfile == "endings" then
+			openEndings(arg)
+		else
+			openProfile(arg)
+		end
+	elseif name == "leaderboard" then
+		leaderboard.data = arg or {}
+		drawLeaderboard()
+	elseif name == "donate" then
+		openDonate(arg)
+	elseif name == "arcade" then
+		startArcade(arg)
 	end
 end
 
@@ -1934,7 +2977,14 @@ task.spawn(function()
 	remotes.HUD.OnClientEvent:Connect(onHUD)
 	remotes.Lobby.OnClientEvent:Connect(onLobbyStatus)
 	remotes.Dialogue.OnClientEvent:Connect(queueDialogue)
-	remotes.Profile.OnClientEvent:Connect(function() end) -- saved progress info (not shown yet)
+	remotes.Profile.OnClientEvent:Connect(function(info)
+		if type(info) == "table" and type(info.settings) == "table" then
+			for key, value in pairs(info.settings) do
+				settings[key] = value
+			end
+			applySettings()
+		end
+	end)
 	remotes.Effect.OnClientEvent:Connect(handleEffect)
 	print("[MochiMoon] Screen UI connected to the server")
 end)
