@@ -17,7 +17,12 @@ local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
-local remotes = ReplicatedStorage:WaitForChild("Remotes")
+local remotes = ReplicatedStorage:WaitForChild("Remotes", 15)
+if not remotes then
+	warn("[MochiMoon] Can't find the game server! Make sure the GameServer Script is inside ServerScriptService.")
+	remotes = ReplicatedStorage:WaitForChild("Remotes")
+end
+print("[MochiMoon] Screen UI connected to the server!")
 
 local function make(className, props, parent)
 	local inst = Instance.new(className)

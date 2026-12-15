@@ -30,23 +30,32 @@ in your bedroom. It was all a dream!
 
 Hidden choices: trusting the hooded guy adds Milo points. Wearing the necklace gives you **less time** to escape (120s instead of 180s).
 
-## How to set it up in Roblox Studio
+## How to set it up in Roblox Studio (just 2 scripts!)
+
+You only need the 2 files in the **`paste-into-studio`** folder.
 
 1. Open **Roblox Studio**, then click **New** and **Baseplate**.
-2. In the **Explorer**, delete the `Baseplate` part and the default `SpawnLocation` (the game builds its own).
-3. Make these 4 scripts and paste in the code from the `src` folder:
+2. Click **View** at the top, then turn on **Explorer** and **Output**.
+3. **Script 1:** In Explorer, hover over **ServerScriptService**, click the **+**, and pick **Script**.
+   Delete the `print("Hello world!")` line that's already in it, then paste in **all** of `1-GameServer.lua`.
+4. **Script 2:** In Explorer, open **StarterPlayer** (click its arrow), hover over **StarterPlayerScripts**,
+   click the **+**, and pick **LocalScript**. Delete what's in it, then paste in **all** of `2-ClientUI.lua`.
+5. Click **Play** ▶️
 
-| File in this repo | In Studio, make a... | Put it in... | Name it |
-|---|---|---|---|
-| `src/ReplicatedStorage/StoryData.lua` | **ModuleScript** | ReplicatedStorage | `StoryData` |
-| `src/ServerScriptService/WorldBuilder.lua` | **ModuleScript** | ServerScriptService | `WorldBuilder` |
-| `src/ServerScriptService/GameServer.server.lua` | **Script** | ServerScriptService | `GameServer` |
-| `src/StarterPlayerScripts/ClientUI.client.lua` | **LocalScript** | StarterPlayer > StarterPlayerScripts | `ClientUI` |
+Names don't matter. Only the type (Script or LocalScript) and the folder matter.
 
-   (To make one: hover over the folder in Explorer, click the **+**, then pick the type.)
+**Check the Output window.** When it's working, you'll see:
+```
+[MochiMoon] World built! Waiting for a player...
+[MochiMoon] YourName joined. Starting the story!
+[MochiMoon] Screen UI connected to the server!
+```
+If you see red text instead, copy it and send it over.
 
-4. The names must match exactly. The scripts find each other by name.
-5. Click **Play**! The café, the bedroom and the street get built automatically.
+The café gets built right in the middle of the baseplate, and the story teleports you where you need to be.
+
+> For editing: the code is also split into smaller files in `src/` (the story text is in `src/ReplicatedStorage/StoryData.lua`).
+> After changing those, run `python3 tools/build.py` to rebuild the paste-in files.
 
 ### Optional (but recommended)
 - **Saving progress:** Home tab, then **Game Settings**, then **Security**, then turn on **Enable Studio Access to API Services**. (The game has to be published first: File, then Publish to Roblox.)

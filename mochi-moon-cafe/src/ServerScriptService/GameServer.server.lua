@@ -18,6 +18,7 @@ local DataStoreService = game:GetService("DataStoreService")
 local StoryData = require(ReplicatedStorage:WaitForChild("StoryData"))
 local WorldBuilder = require(script.Parent:WaitForChild("WorldBuilder"))
 local World = WorldBuilder.build(StoryData)
+print("[MochiMoon] World built! Waiting for a player...")
 
 ---------------------------------------------------------------------
 -- Remotes (server <-> player's screen)
@@ -585,7 +586,8 @@ end
 -- Players
 ---------------------------------------------------------------------
 
-Players.PlayerAdded:Connect(function(player)
+local function onPlayerAdded(player)
+	print("[MochiMoon] " .. player.Name .. " joined. Starting the story!")
 	local session = {
 		player = player,
 		data = loadData(player),
@@ -615,7 +617,13 @@ Players.PlayerAdded:Connect(function(player)
 			runEscape(session)
 		end
 	end
-end)
+end
+
+Players.PlayerAdded:Connect(onPlayerAdded)
+-- In Studio, you can join before this script is ready, so also start for anyone already here
+for _, player in ipairs(Players:GetPlayers()) do
+	task.spawn(onPlayerAdded, player)
+end
 
 Players.PlayerRemoving:Connect(function(player)
 	local session = sessions[player]

@@ -192,7 +192,7 @@ local function buildCafe(root, StoryData)
 	local cafe = make("Folder", { Name = "Cafe" }, root)
 	local refs = { stations = {}, shop = {} }
 
-	block(cafe, "Floor", Vector3.new(60, 1, 40), Vector3.new(0, -0.5, 0), PINK)
+	block(cafe, "Floor", Vector3.new(60, 1, 40), Vector3.new(0, -0.4, 0), PINK)
 	block(cafe, "BackWall", Vector3.new(60, 14, 1), Vector3.new(0, 7, -20.5), CREAM)
 	block(cafe, "LeftWall", Vector3.new(1, 14, 40), Vector3.new(-30.5, 7, 0), CREAM)
 	block(cafe, "RightWall", Vector3.new(1, 14, 40), Vector3.new(30.5, 7, 0), CREAM)
@@ -294,7 +294,7 @@ local function buildBedroom(root)
 	local room = make("Folder", { Name = "Bedroom" }, root)
 	local refs = { prompts = {} }
 
-	block(room, "Floor", Vector3.new(30, 1, 30), O + Vector3.new(0, -0.5, 0), Color3.fromRGB(230, 200, 180), { Material = Enum.Material.WoodPlanks })
+	block(room, "Floor", Vector3.new(30, 1, 30), O + Vector3.new(0, -0.4, 0), Color3.fromRGB(230, 200, 180), { Material = Enum.Material.WoodPlanks })
 	block(room, "Ceiling", Vector3.new(32, 1, 32), O + Vector3.new(0, 12.5, 0), LAVENDER)
 	block(room, "BackWall", Vector3.new(30, 12, 1), O + Vector3.new(0, 6, -15.5), LAVENDER)
 	block(room, "FrontWall", Vector3.new(30, 12, 1), O + Vector3.new(0, 6, 15.5), LAVENDER)
@@ -348,8 +348,8 @@ end
 local function buildOutside(root)
 	local O = Vector3.new(600, 0, 0)
 	local street = make("Folder", { Name = "Outside" }, root)
-	block(street, "Road", Vector3.new(60, 1, 40), O + Vector3.new(0, -0.5, 0), Color3.fromRGB(60, 60, 70), { Material = Enum.Material.Asphalt })
-	block(street, "Sidewalk", Vector3.new(60, 1.2, 8), O + Vector3.new(0, -0.4, -16), Color3.fromRGB(150, 150, 160), { Material = Enum.Material.Concrete })
+	block(street, "Road", Vector3.new(60, 1, 40), O + Vector3.new(0, -0.4, 0), Color3.fromRGB(60, 60, 70), { Material = Enum.Material.Asphalt })
+	block(street, "Sidewalk", Vector3.new(60, 1.2, 8), O + Vector3.new(0, -0.3, -16), Color3.fromRGB(150, 150, 160), { Material = Enum.Material.Concrete })
 	block(street, "CafeBack", Vector3.new(30, 14, 1), O + Vector3.new(0, 7, -20.5), CREAM)
 	for _, x in ipairs({ -15, 15 }) do
 		block(street, "LampPost", Vector3.new(0.6, 12, 0.6), O + Vector3.new(x, 6, -12), Color3.fromRGB(40, 40, 50))
