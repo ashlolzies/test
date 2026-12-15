@@ -8,9 +8,12 @@ local Build = {}
 local M = Enum.Material
 
 -- Fonts used for everything in the world
-Build.SERIF = Enum.Font.Garamond -- elegant signs and titles
-Build.SOFT = Enum.Font.Nunito -- soft, readable text
-Build.HAND = Enum.Font.PatrickHand -- chalk / handwriting
+-- One rounded font family for the whole game (the same one as the on-screen text),
+-- just in different weights so signs still feel different from each other.
+local NUNITO = Font.fromEnum(Enum.Font.Nunito).Family
+Build.SERIF = Font.new(NUNITO, Enum.FontWeight.Heavy) -- big signs and titles
+Build.SOFT = Font.new(NUNITO, Enum.FontWeight.Bold) -- labels
+Build.HAND = Font.new(NUNITO, Enum.FontWeight.SemiBold) -- notes and handwriting
 
 function Build.make(className, props, parent)
 	local inst = Instance.new(className)
@@ -84,7 +87,7 @@ function Build.sign(part, text, face, options)
 		BackgroundTransparency = options.bg and 0 or 1,
 		Text = text,
 		TextScaled = true,
-		Font = options.font or Build.SERIF,
+		FontFace = options.font or Build.SERIF,
 		TextColor3 = options.color or Color3.fromRGB(90, 60, 70),
 	}, gui)
 	Build.make("UIPadding", {
@@ -109,7 +112,7 @@ function Build.label(part, text, offsetY, width, height)
 		BackgroundTransparency = 1,
 		Text = text,
 		TextScaled = true,
-		Font = Build.SOFT,
+		FontFace = Build.SOFT,
 		TextColor3 = Color3.fromRGB(255, 248, 240),
 		TextStrokeTransparency = 0.55,
 		TextStrokeColor3 = Color3.fromRGB(60, 30, 40),
@@ -300,12 +303,12 @@ function Build.chalkboard(parent, size, cf, title, body, face)
 	local gui = Build.make("SurfaceGui", { Face = face or Enum.NormalId.Back, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 50 }, slate)
 	local titleLabel = Build.make("TextLabel", {
 		Name = "Title", Size = UDim2.fromScale(0.9, 0.3), Position = UDim2.fromScale(0.05, 0.05),
-		BackgroundTransparency = 1, Text = title, TextScaled = true, Font = Build.HAND,
+		BackgroundTransparency = 1, Text = title, TextScaled = true, FontFace = Build.HAND,
 		TextColor3 = Color3.fromRGB(255, 205, 220),
 	}, gui)
 	local bodyLabel = Build.make("TextLabel", {
 		Name = "Body", Size = UDim2.fromScale(0.9, 0.58), Position = UDim2.fromScale(0.05, 0.37),
-		BackgroundTransparency = 1, Text = body, TextScaled = true, Font = Build.HAND,
+		BackgroundTransparency = 1, Text = body, TextScaled = true, FontFace = Build.HAND,
 		TextColor3 = Color3.fromRGB(240, 236, 225),
 	}, gui)
 	return board, titleLabel, bodyLabel

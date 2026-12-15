@@ -93,7 +93,7 @@ place = f"""<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="h
 <Item class="ServerScriptService" referent="{ref()}"><Properties><string name="Name">ServerScriptService</string></Properties>
 {script_item("Script", "GameServer", server)}
 </Item>
-<Item class="StarterPlayer" referent="{ref()}"><Properties><string name="Name">StarterPlayer</string></Properties>
+<Item class="StarterPlayer" referent="{ref()}"><Properties><string name="Name">StarterPlayer</string><token name="CameraMode">1</token><float name="CameraMaxZoomDistance">0.5</float></Properties>
 <Item class="StarterPlayerScripts" referent="{ref()}"><Properties><string name="Name">StarterPlayerScripts</string></Properties>
 {script_item("LocalScript", "ClientUI", client)}
 </Item>

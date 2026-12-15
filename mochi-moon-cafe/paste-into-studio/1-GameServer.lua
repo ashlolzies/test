@@ -47,9 +47,11 @@ local StoryData = (function()
 	local StoryData = {}
 
 	StoryData.Menu = {
-		Latte = { label = "Honey Latte", price = 10, station = "Espresso" },
-		StrawberryMilk = { label = "Strawberry Milk", price = 12, station = "Fridge" },
-		Mochi = { label = "Sakura Mochi", price = 15, station = "MochiTray", needs = "mochi" },
+		-- hands = which hand animation plays when you make it (brew, pour, mix, grab)
+		-- color = the colour of the drink/food you see in your hand
+		Latte = { label = "Honey Latte", price = 10, station = "Espresso", hands = "brew", color = Color3.fromRGB(214, 170, 120) },
+		StrawberryMilk = { label = "Strawberry Milk", price = 12, station = "Fridge", hands = "pour", color = Color3.fromRGB(255, 186, 200) },
+		Mochi = { label = "Sakura Mochi", price = 15, station = "MochiTray", needs = "mochi", hands = "grab", color = Color3.fromRGB(255, 205, 220) },
 	}
 
 	StoryData.Upgrades = {
@@ -479,9 +481,12 @@ local Build = (function()
 	local M = Enum.Material
 
 	-- Fonts used for everything in the world
-	Build.SERIF = Enum.Font.Garamond -- elegant signs and titles
-	Build.SOFT = Enum.Font.Nunito -- soft, readable text
-	Build.HAND = Enum.Font.PatrickHand -- chalk / handwriting
+	-- One rounded font family for the whole game (the same one as the on-screen text),
+	-- just in different weights so signs still feel different from each other.
+	local NUNITO = Font.fromEnum(Enum.Font.Nunito).Family
+	Build.SERIF = Font.new(NUNITO, Enum.FontWeight.Heavy) -- big signs and titles
+	Build.SOFT = Font.new(NUNITO, Enum.FontWeight.Bold) -- labels
+	Build.HAND = Font.new(NUNITO, Enum.FontWeight.SemiBold) -- notes and handwriting
 
 	function Build.make(className, props, parent)
 		local inst = Instance.new(className)
@@ -555,7 +560,7 @@ local Build = (function()
 			BackgroundTransparency = options.bg and 0 or 1,
 			Text = text,
 			TextScaled = true,
-			Font = options.font or Build.SERIF,
+			FontFace = options.font or Build.SERIF,
 			TextColor3 = options.color or Color3.fromRGB(90, 60, 70),
 		}, gui)
 		Build.make("UIPadding", {
@@ -580,7 +585,7 @@ local Build = (function()
 			BackgroundTransparency = 1,
 			Text = text,
 			TextScaled = true,
-			Font = Build.SOFT,
+			FontFace = Build.SOFT,
 			TextColor3 = Color3.fromRGB(255, 248, 240),
 			TextStrokeTransparency = 0.55,
 			TextStrokeColor3 = Color3.fromRGB(60, 30, 40),
@@ -771,12 +776,12 @@ local Build = (function()
 		local gui = Build.make("SurfaceGui", { Face = face or Enum.NormalId.Back, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 50 }, slate)
 		local titleLabel = Build.make("TextLabel", {
 			Name = "Title", Size = UDim2.fromScale(0.9, 0.3), Position = UDim2.fromScale(0.05, 0.05),
-			BackgroundTransparency = 1, Text = title, TextScaled = true, Font = Build.HAND,
+			BackgroundTransparency = 1, Text = title, TextScaled = true, FontFace = Build.HAND,
 			TextColor3 = Color3.fromRGB(255, 205, 220),
 		}, gui)
 		local bodyLabel = Build.make("TextLabel", {
 			Name = "Body", Size = UDim2.fromScale(0.9, 0.58), Position = UDim2.fromScale(0.05, 0.37),
-			BackgroundTransparency = 1, Text = body, TextScaled = true, Font = Build.HAND,
+			BackgroundTransparency = 1, Text = body, TextScaled = true, FontFace = Build.HAND,
 			TextColor3 = Color3.fromRGB(240, 236, 225),
 		}, gui)
 		return board, titleLabel, bodyLabel
@@ -1333,7 +1338,7 @@ local CafeWorld = (function()
 
 		-- Calendar
 		local calendar = P(room, "Calendar", V(0.2, 4, 3), O + V(14.85, 7, -6), Color3.new(1, 1, 1))
-		Build.sign(calendar, "DECEMBER\n\nDay One ♡", Enum.NormalId.Left, { bg = Color3.new(1, 1, 1), color = Color3.fromRGB(200, 80, 120) })
+		Build.sign(calendar, "DECEMBER\n\nDay One", Enum.NormalId.Left, { bg = Color3.new(1, 1, 1), color = Color3.fromRGB(200, 80, 120) })
 		prompts.calendar = Build.prompt(calendar, "Read", "Calendar")
 
 		-- Desk with a locked drawer
@@ -1438,7 +1443,7 @@ local CafeWorld = (function()
 				BackgroundColor3 = Color3.fromRGB(255, 248, 242),
 				Text = "",
 				TextScaled = true,
-				Font = Build.SOFT,
+				FontFace = Build.SOFT,
 				TextColor3 = Color3.fromRGB(120, 70, 90),
 			}, gui)
 			Build.make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, pill)
@@ -1816,11 +1821,11 @@ local Lobby = (function()
 			local paper = P(lobby, "Poster", V(0.1, 3.4, 2.8), boardPos + V(0.25, 4.8, -3.3 + (i - 1) * 3.3), Color3.fromRGB(252, 248, 238))
 			paper.CFrame = paper.CFrame * CFrame.Angles(math.rad(({ -3, 2, -1 })[i]), 0, 0)
 			local gui = Build.make("SurfaceGui", { Face = Enum.NormalId.Right, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 60 }, paper)
-			Build.make("TextLabel", { Size = UDim2.fromScale(0.9, 0.22), Position = UDim2.fromScale(0.05, 0.04), BackgroundTransparency = 1, Text = notice.title, TextScaled = true, Font = Build.SERIF, TextColor3 = (notice.title == "MISSING") and Color3.fromRGB(170, 30, 40) or TEXT }, gui)
+			Build.make("TextLabel", { Size = UDim2.fromScale(0.9, 0.22), Position = UDim2.fromScale(0.05, 0.04), BackgroundTransparency = 1, Text = notice.title, TextScaled = true, FontFace = Build.SERIF, TextColor3 = (notice.title == "MISSING") and Color3.fromRGB(170, 30, 40) or TEXT }, gui)
 			if notice.title == "MISSING" then
 				Build.make("Frame", { Size = UDim2.fromScale(0.5, 0.3), Position = UDim2.fromScale(0.25, 0.27), BackgroundColor3 = Color3.fromRGB(70, 70, 80), BorderSizePixel = 0 }, gui)
 			end
-			Build.make("TextLabel", { Size = UDim2.fromScale(0.9, notice.title == "MISSING" and 0.36 or 0.66), Position = UDim2.fromScale(0.05, notice.title == "MISSING" and 0.6 or 0.28), BackgroundTransparency = 1, Text = notice.body, TextScaled = true, Font = Build.HAND, TextColor3 = Color3.fromRGB(70, 60, 60) }, gui)
+			Build.make("TextLabel", { Size = UDim2.fromScale(0.9, notice.title == "MISSING" and 0.36 or 0.66), Position = UDim2.fromScale(0.05, notice.title == "MISSING" and 0.6 or 0.28), BackgroundTransparency = 1, Text = notice.body, TextScaled = true, FontFace = Build.HAND, TextColor3 = Color3.fromRGB(70, 60, 60) }, gui)
 			Build.ball(lobby, "Pin", 0.3, paper.Position + V(0.15, 1.5, 0), LANTERNS[i], M.SmoothPlastic, { CanCollide = false })
 		end
 
@@ -1931,6 +1936,7 @@ local Lobby = (function()
 		Build.boundary(lobby, V(1, 60, 280), V(165, 30, 0))
 
 		lobby:SetAttribute("CameraFocus", V(0, 10, 40))
+		lobby:SetAttribute("SpawnPoint", V(0, 3, 95)) -- the title screen films around this spot
 		refs.model = lobby
 		refs.spawn = CFrame.lookAt(V(0, 3, 95), V(0, 3, 60))
 		return refs
@@ -2629,17 +2635,32 @@ end
 local function connectCafe(session)
 	local world = session.world
 
+	-- Hands are busy while the hand animation plays (the times match ClientUI)
+	local HAND_TIME = { brew = 2.3, pour = 1.9, mix = 2.1, grab = 1, serve = 0.8 }
+	local busy = {}
+	local function useHands(player, action, info)
+		busy[player] = true
+		EffectRemote:FireClient(player, "hands", { action = action, color = info and info.color })
+		task.wait(HAND_TIME[action] or 1)
+		busy[player] = nil
+		return inSession(session, player)
+	end
+
 	for item, station in pairs(world.stations) do
 		station.prompt.Triggered:Connect(function(player)
-			if not inSession(session, player) then
+			if not inSession(session, player) or busy[player] then
 				return
 			end
 			if not session.shiftActive then
 				whisper(player, "Wait for a customer first!")
 				return
 			end
-			session.holding[player] = item
-			sendHUD(session)
+			local info = StoryData.Menu[item]
+			-- Already holding something? It gets put back and swapped.
+			if useHands(player, info.hands or "grab", info) then
+				session.holding[player] = item
+				sendHUD(session)
+			end
 		end)
 	end
 
@@ -2649,7 +2670,13 @@ local function connectCafe(session)
 		end
 		local order = StoryData.Menu[session.currentOrder]
 		local holding = session.holding[player]
+		if busy[player] then
+			return
+		end
 		if holding == session.currentOrder then
+			if not useHands(player, "serve", order) or session.served or session.currentOrder == nil or session.holding[player] ~= holding then
+				return
+			end
 			session.holding[player] = nil
 			session.servedBy = player
 			session.served = true
@@ -3280,6 +3307,9 @@ local function onPlayerAdded(player)
 	print("[MochiMoon] " .. player.Name .. " joined!")
 	profiles[player] = loadProfile(player)
 	playerArea[player] = LobbyWorld.spawn
+	-- First person everywhere
+	player.CameraMode = Enum.CameraMode.LockFirstPerson
+	player.CameraMaxZoomDistance = 0.5
 
 	local stats = Build.make("Folder", { Name = "leaderstats" }, player)
 	Build.make("IntValue", { Name = "Petals", Value = profiles[player].petals }, stats)

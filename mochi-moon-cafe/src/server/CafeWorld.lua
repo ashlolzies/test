@@ -429,7 +429,7 @@ local function buildBedroom(model, refs)
 
 	-- Calendar
 	local calendar = P(room, "Calendar", V(0.2, 4, 3), O + V(14.85, 7, -6), Color3.new(1, 1, 1))
-	Build.sign(calendar, "DECEMBER\n\nDay One ♡", Enum.NormalId.Left, { bg = Color3.new(1, 1, 1), color = Color3.fromRGB(200, 80, 120) })
+	Build.sign(calendar, "DECEMBER\n\nDay One", Enum.NormalId.Left, { bg = Color3.new(1, 1, 1), color = Color3.fromRGB(200, 80, 120) })
 	prompts.calendar = Build.prompt(calendar, "Read", "Calendar")
 
 	-- Desk with a locked drawer
@@ -534,7 +534,7 @@ function CafeWorld.makeCharacter(name, kind, ground, facing, parent, color)
 			BackgroundColor3 = Color3.fromRGB(255, 248, 242),
 			Text = "",
 			TextScaled = true,
-			Font = Build.SOFT,
+			FontFace = Build.SOFT,
 			TextColor3 = Color3.fromRGB(120, 70, 90),
 		}, gui)
 		Build.make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, pill)

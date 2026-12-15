@@ -47,6 +47,55 @@ Also set **Lighting > Technology** to **Future**.
   - Read the notice board (look closely at the newest poster).
 - **The story**: five days in the café, then Day Six. There are four endings to find.
 
+## Lighting: turn on Future (scripts can't do this)
+
+The place file already has it on. If you use your own place, or it ever looks flat:
+
+1. In Studio, open the **Explorer** window (View tab > Explorer).
+2. Click **Lighting**.
+3. In the **Properties** window (View tab > Properties), find **Technology**.
+4. Click the value and pick **Future**.
+5. To actually see it in Studio: File > Studio Settings > Rendering, and set
+   **Editor Quality Level** to the highest level. Also check that your Roblox graphics
+   quality isn't set very low.
+
+## Easy spots to edit
+
+| What | Where |
+| --- | --- |
+| All story text and dialogue | `src/server/StoryData.lua` |
+| Music IDs | `MUSIC` list at the top of `src/client/ClientUI.client.lua` |
+| Sound effect IDs | `SOUNDS` list right under it |
+| Your own pictures (buttons, cards) | `ART` list right under that |
+
+After editing, run `python3 tools/build.py` (or ask Claude to) to rebuild the `.rbxlx`.
+
+## Placeholders so far
+
+| Name you'll see | Where | Draw it at |
+| --- | --- | --- |
+| Start button | `ART.startButton` | 600 x 220 px, transparent background |
+| Play Alone card | `ART.soloCard` | 480 x 628 px |
+| With Friends card | `ART.friendsCard` | 480 x 628 px |
+
+## Hand animations
+
+Your hands are drawn by code for now (temporary). Each one is a smooth keyframed move.
+In Studio, hold **Left Shift** and press **1 to 7** to preview them:
+
+| Key | Name | What it should look like (for a hand-made version later) |
+| --- | --- | --- |
+| 1 | brew | Right hand holds a cup under the machine, left hand presses a button, cup fills, cup comes back to you |
+| 2 | pour | Right hand holds a cup, left hand tips a milk bottle over it, bottle goes away |
+| 3 | grab | Right hand reaches forward, closes, comes back carrying a plate |
+| 4 | serve | Right hand sets what it's holding down in front of you, lets go, hand lowers |
+| 5 | mix | Left hand holds a bowl, right hand whisks in circles |
+| 6 | bake | Both hands carry a tray forward into an oven and pull back empty |
+| 7 | clean | Right hand wipes in circles with a cloth, left hand rests flat on the counter |
+
+To replace them with real ones, someone would animate a first-person arms rig in the
+Animation Editor (one animation per row above, same names) and send Claude the animation IDs.
+
 ## Things you can change
 
 - **Music**: at the top of `2-ClientUI.lua` (or the ClientUI script inside the place),

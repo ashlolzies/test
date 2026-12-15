@@ -689,17 +689,32 @@ end
 local function connectCafe(session)
 	local world = session.world
 
+	-- Hands are busy while the hand animation plays (the times match ClientUI)
+	local HAND_TIME = { brew = 2.3, pour = 1.9, mix = 2.1, grab = 1, serve = 0.8 }
+	local busy = {}
+	local function useHands(player, action, info)
+		busy[player] = true
+		EffectRemote:FireClient(player, "hands", { action = action, color = info and info.color })
+		task.wait(HAND_TIME[action] or 1)
+		busy[player] = nil
+		return inSession(session, player)
+	end
+
 	for item, station in pairs(world.stations) do
 		station.prompt.Triggered:Connect(function(player)
-			if not inSession(session, player) then
+			if not inSession(session, player) or busy[player] then
 				return
 			end
 			if not session.shiftActive then
 				whisper(player, "Wait for a customer first!")
 				return
 			end
-			session.holding[player] = item
-			sendHUD(session)
+			local info = StoryData.Menu[item]
+			-- Already holding something? It gets put back and swapped.
+			if useHands(player, info.hands or "grab", info) then
+				session.holding[player] = item
+				sendHUD(session)
+			end
 		end)
 	end
 
@@ -709,7 +724,13 @@ local function connectCafe(session)
 		end
 		local order = StoryData.Menu[session.currentOrder]
 		local holding = session.holding[player]
+		if busy[player] then
+			return
+		end
 		if holding == session.currentOrder then
+			if not useHands(player, "serve", order) or session.served or session.currentOrder == nil or session.holding[player] ~= holding then
+				return
+			end
 			session.holding[player] = nil
 			session.servedBy = player
 			session.served = true
@@ -1340,6 +1361,9 @@ local function onPlayerAdded(player)
 	print("[MochiMoon] " .. player.Name .. " joined!")
 	profiles[player] = loadProfile(player)
 	playerArea[player] = LobbyWorld.spawn
+	-- First person everywhere
+	player.CameraMode = Enum.CameraMode.LockFirstPerson
+	player.CameraMaxZoomDistance = 0.5
 
 	local stats = Build.make("Folder", { Name = "leaderstats" }, player)
 	Build.make("IntValue", { Name = "Petals", Value = profiles[player].petals }, stats)

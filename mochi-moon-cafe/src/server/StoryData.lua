@@ -18,9 +18,11 @@
 local StoryData = {}
 
 StoryData.Menu = {
-	Latte = { label = "Honey Latte", price = 10, station = "Espresso" },
-	StrawberryMilk = { label = "Strawberry Milk", price = 12, station = "Fridge" },
-	Mochi = { label = "Sakura Mochi", price = 15, station = "MochiTray", needs = "mochi" },
+	-- hands = which hand animation plays when you make it (brew, pour, mix, grab)
+	-- color = the colour of the drink/food you see in your hand
+	Latte = { label = "Honey Latte", price = 10, station = "Espresso", hands = "brew", color = Color3.fromRGB(214, 170, 120) },
+	StrawberryMilk = { label = "Strawberry Milk", price = 12, station = "Fridge", hands = "pour", color = Color3.fromRGB(255, 186, 200) },
+	Mochi = { label = "Sakura Mochi", price = 15, station = "MochiTray", needs = "mochi", hands = "grab", color = Color3.fromRGB(255, 205, 220) },
 }
 
 StoryData.Upgrades = {
