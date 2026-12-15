@@ -7,6 +7,11 @@ local Build = {}
 
 local M = Enum.Material
 
+-- Fonts used for everything in the world
+Build.SERIF = Enum.Font.Garamond -- elegant signs and titles
+Build.SOFT = Enum.Font.Nunito -- soft, readable text
+Build.HAND = Enum.Font.PatrickHand -- chalk / handwriting
+
 function Build.make(className, props, parent)
 	local inst = Instance.new(className)
 	if props then
@@ -79,7 +84,7 @@ function Build.sign(part, text, face, options)
 		BackgroundTransparency = options.bg and 0 or 1,
 		Text = text,
 		TextScaled = true,
-		Font = options.font or Enum.Font.FredokaOne,
+		Font = options.font or Build.SERIF,
 		TextColor3 = options.color or Color3.fromRGB(90, 60, 70),
 	}, gui)
 	Build.make("UIPadding", {
@@ -104,10 +109,10 @@ function Build.label(part, text, offsetY, width, height)
 		BackgroundTransparency = 1,
 		Text = text,
 		TextScaled = true,
-		Font = Enum.Font.FredokaOne,
-		TextColor3 = Color3.new(1, 1, 1),
-		TextStrokeTransparency = 0.25,
-		TextStrokeColor3 = Color3.fromRGB(200, 90, 130),
+		Font = Build.SOFT,
+		TextColor3 = Color3.fromRGB(255, 248, 240),
+		TextStrokeTransparency = 0.55,
+		TextStrokeColor3 = Color3.fromRGB(60, 30, 40),
 	}, gui)
 end
 
@@ -280,6 +285,147 @@ end
 -- Invisible wall so players can't walk off the map
 function Build.boundary(parent, size, position)
 	return Build.part(parent, "Boundary", size, position, Color3.new(1, 1, 1), M.SmoothPlastic, { Transparency = 1, CastShadow = false })
+end
+
+---------------------------------------------------------------------
+-- Signs, stalls and festival decorations
+---------------------------------------------------------------------
+
+-- A chalkboard menu in a wooden frame. `face` is the side people look at.
+function Build.chalkboard(parent, size, cf, title, body, face)
+	local board = Build.make("Model", { Name = "Chalkboard" }, parent)
+	Build.part(board, "Frame", size + Vector3.new(0.4, 0.4, 0), cf, Color3.fromRGB(120, 85, 62), M.Wood)
+	local slate = Build.part(board, "Slate", size, cf * CFrame.new(0, 0, face == Enum.NormalId.Front and -0.06 or 0.06), Color3.fromRGB(42, 52, 48), M.Slate)
+	slate.Size = Vector3.new(size.X, size.Y, size.Z + 0.1)
+	local gui = Build.make("SurfaceGui", { Face = face or Enum.NormalId.Back, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 50 }, slate)
+	local titleLabel = Build.make("TextLabel", {
+		Name = "Title", Size = UDim2.fromScale(0.9, 0.3), Position = UDim2.fromScale(0.05, 0.05),
+		BackgroundTransparency = 1, Text = title, TextScaled = true, Font = Build.HAND,
+		TextColor3 = Color3.fromRGB(255, 205, 220),
+	}, gui)
+	local bodyLabel = Build.make("TextLabel", {
+		Name = "Body", Size = UDim2.fromScale(0.9, 0.58), Position = UDim2.fromScale(0.05, 0.37),
+		BackgroundTransparency = 1, Text = body, TextScaled = true, Font = Build.HAND,
+		TextColor3 = Color3.fromRGB(240, 236, 225),
+	}, gui)
+	return board, titleLabel, bodyLabel
+end
+
+-- A polaroid with a little silhouette drawn on it. scribbled = face crossed out in pink.
+function Build.polaroid(part, face, tint, scribbled)
+	local gui = Build.make("SurfaceGui", { Face = face, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 60 }, part)
+	local paper = Build.make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(252, 250, 244), BorderSizePixel = 0 }, gui)
+	local photo = Build.make("Frame", { Size = UDim2.fromScale(0.84, 0.66), Position = UDim2.fromScale(0.08, 0.07), BackgroundColor3 = tint, BorderSizePixel = 0, ClipsDescendants = true }, paper)
+	local shade = Color3.fromRGB(70, 52, 60)
+	local head = Build.make("Frame", { Size = UDim2.fromScale(0.36, 0.42), Position = UDim2.fromScale(0.32, 0.18), BackgroundColor3 = shade, BorderSizePixel = 0 }, photo)
+	Build.make("UICorner", { CornerRadius = UDim.new(1, 0) }, head)
+	local shoulders = Build.make("Frame", { Size = UDim2.fromScale(0.8, 0.5), Position = UDim2.fromScale(0.1, 0.66), BackgroundColor3 = shade, BorderSizePixel = 0 }, photo)
+	Build.make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, shoulders)
+	if scribbled then
+		for i = 1, 7 do
+			Build.make("Frame", {
+				Size = UDim2.fromScale(0.55, 0.035), Position = UDim2.fromScale(0.22 + (i % 3) * 0.02, 0.2 + i * 0.045),
+				Rotation = (i % 2 == 0) and 28 or -22, BackgroundColor3 = Color3.fromRGB(255, 105, 160), BorderSizePixel = 0,
+			}, photo)
+		end
+	end
+	return gui
+end
+
+-- A market stall facing the direction of `cf`'s LookVector.
+function Build.stall(parent, cf, width, name, clothA, clothB)
+	local stall = Build.make("Model", { Name = "Stall_" .. name }, parent)
+	local wood = Color3.fromRGB(140, 98, 70)
+	local counter = Build.part(stall, "Counter", Vector3.new(width, 3.4, 2.6), cf * CFrame.new(0, 1.7, 0), wood, M.WoodPlanks)
+	Build.part(stall, "CounterTop", Vector3.new(width + 0.4, 0.3, 3), cf * CFrame.new(0, 3.55, 0), Color3.fromRGB(225, 200, 170), M.Wood)
+	for _, x in ipairs({ -width / 2, width / 2 }) do
+		for _, z in ipairs({ -3.4, 1.1 }) do
+			Build.part(stall, "Post", Vector3.new(0.5, 9, 0.5), cf * CFrame.new(x, 4.5, z), Color3.fromRGB(95, 65, 50), M.Wood)
+		end
+	end
+	local strips = math.max(4, math.floor(width / 1.6))
+	for i = 0, strips - 1 do
+		local x = -width / 2 + (i + 0.5) * (width / strips)
+		Build.part(stall, "Roof", Vector3.new(width / strips, 0.2, 6), cf * CFrame.new(x, 9.2, -1.2) * CFrame.Angles(math.rad(-14), 0, 0), (i % 2 == 0) and clothA or clothB, M.Fabric)
+	end
+	local signPart = Build.part(stall, "Sign", Vector3.new(width * 0.7, 1.6, 0.25), cf * CFrame.new(0, 8, 1.4), Color3.fromRGB(70, 48, 40), M.Wood)
+	Build.sign(signPart, name, Enum.NormalId.Front, { color = Color3.fromRGB(255, 236, 210) })
+	Build.sign(signPart, name, Enum.NormalId.Back, { color = Color3.fromRGB(255, 236, 210) })
+	Build.paperLantern(stall, (cf * CFrame.new(width / 2 - 0.6, 6.4, 1.4)).Position, Color3.fromRGB(255, 150, 160))
+	return stall, counter
+end
+
+-- A string of small lanterns hanging between two points
+function Build.lanternString(parent, a, b, count, colors)
+	local line = Build.make("Model", { Name = "LanternString" }, parent)
+	local points = {}
+	for i = 0, count + 1 do
+		local t = i / (count + 1)
+		local sag = math.sin(t * math.pi) * 2.2
+		table.insert(points, a:Lerp(b, t) - Vector3.new(0, sag, 0))
+	end
+	for i = 1, #points - 1 do
+		local p1, p2 = points[i], points[i + 1]
+		Build.part(line, "Rope", Vector3.new(0.08, 0.08, (p2 - p1).Magnitude), CFrame.lookAt((p1 + p2) / 2, p2), Color3.fromRGB(50, 40, 40), M.SmoothPlastic, { CanCollide = false, CastShadow = false })
+	end
+	for i = 2, #points - 1 do
+		local color = colors[(i % #colors) + 1]
+		local lantern = Build.ball(line, "Lantern", 1.3, points[i] - Vector3.new(0, 0.9, 0), color, M.Neon, { CanCollide = false, CastShadow = false, Transparency = 0.05 })
+		if i % 3 == 0 then
+			Build.light(lantern, 0.7, 12, color:Lerp(Color3.fromRGB(255, 220, 170), 0.5))
+		end
+	end
+	return line
+end
+
+-- A tall festival banner (nobori)
+function Build.nobori(parent, ground, text, color)
+	local flag = Build.make("Model", { Name = "Nobori" }, parent)
+	Build.cylinder(flag, "Pole", 11, 0.25, ground, Color3.fromRGB(60, 45, 40), M.Wood)
+	local cloth = Build.part(flag, "Cloth", Vector3.new(1.8, 6.5, 0.08), ground + Vector3.new(1, 7, 0), color, M.Fabric, { CanCollide = false })
+	local chars = {}
+	for _, code in utf8.codes(text) do
+		table.insert(chars, utf8.char(code))
+	end
+	local vertical = table.concat(chars, "\n")
+	Build.sign(cloth, vertical, Enum.NormalId.Front, { color = Color3.new(1, 1, 1) })
+	Build.sign(cloth, vertical, Enum.NormalId.Back, { color = Color3.new(1, 1, 1) })
+	return flag
+end
+
+-- Glowing fireflies floating inside an invisible box
+function Build.fireflies(parent, size, position, rate)
+	local area = Build.part(parent, "Fireflies", size, position, Color3.new(1, 1, 1), M.SmoothPlastic, { Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false })
+	Build.make("ParticleEmitter", {
+		Color = ColorSequence.new(Color3.fromRGB(255, 240, 160)),
+		LightEmission = 1,
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.2, 0.25), NumberSequenceKeypoint.new(0.8, 0.25), NumberSequenceKeypoint.new(1, 0) }),
+		Lifetime = NumberRange.new(4, 7),
+		Rate = rate or 6,
+		Speed = NumberRange.new(0.3, 1),
+		SpreadAngle = Vector2.new(180, 180),
+		Acceleration = Vector3.new(0, 0.2, 0),
+	}, area)
+	return area
+end
+
+-- Rain falling inside an invisible box
+function Build.rain(parent, size, position)
+	local area = Build.part(parent, "Rain", size, position, Color3.new(1, 1, 1), M.SmoothPlastic, { Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false })
+	local emitter = Build.make("ParticleEmitter", {
+		Name = "RainDrops",
+		Enabled = false,
+		Color = ColorSequence.new(Color3.fromRGB(200, 215, 235)),
+		Size = NumberSequence.new(0.08),
+		Squash = NumberSequence.new(3),
+		Transparency = NumberSequence.new(0.45),
+		Lifetime = NumberRange.new(1.2, 1.6),
+		Rate = 400,
+		Speed = NumberRange.new(55, 65),
+		EmissionDirection = Enum.NormalId.Bottom,
+		Orientation = Enum.ParticleOrientation.VelocityParallel,
+	}, area)
+	return area, emitter
 end
 
 return Build

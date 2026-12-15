@@ -24,122 +24,136 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local DataStoreService = game:GetService("DataStoreService")
 local Lighting = game:GetService("Lighting")
+local MarketplaceService = game:GetService("MarketplaceService")
 
 local StoryData = (function()
 	--[[
 		StoryData
-		All the story text lives here, so you can rewrite dialogue without touching code.
-		(It gets built into 1-GameServer.lua by tools/build.py.)
+		All the words in the game live here: story, chatter, fortunes, posters, shop items.
+		Rewrite anything you like without touching the code.
 
-		A line looks like:
-			{ speaker = "Theo", text = "Hi {name}!" }
-		Speakers: Theo, Hooded, Milo, You, Note, Phone (or leave it out for narration).
+		A dialogue line:   { speaker = "Theo", text = "Hello {name}." }
+		Speakers: Theo, Hooded, Milo, You, Note, Phone  (leave it out for narration)
 		{name} becomes the player's display name.
 
-		Optional fields on a line:
-			effect = "flicker"            -- lights flicker when the line appears
-			effect = "fadeout"            -- screen fades to black
-			choices = {                   -- the player picks one
-				{ text = "...", effects = { theo = 1 }, flag = "someFlag", reply = { speaker = "Theo", text = "..." } },
-			}
+		Optional on a line:
+			effect = "flicker" | "fadeout"
+			choices = { { text = "...", effects = { theo = 1 }, flag = "x", reply = {...} } }
 
-		Hidden stats changed by choices:
-			theo  = how much you trust Theo (the café owner)
-			milo  = how much you trust the hooded customer
-		milo >= 3 at the end unlocks the GOOD ending.
+		Hidden stats: theo (trust in Theo), milo (trust in the hooded customer).
+		milo >= 3 at the end unlocks the good ending.
 	]]
 
 	local StoryData = {}
 
-	-- Things you can sell. "station" is which machine makes it.
 	StoryData.Menu = {
-		Latte = { label = "Latte", emoji = "☕", price = 10, station = "Espresso" },
-		StrawberryMilk = { label = "Strawberry Milk", emoji = "🍓", price = 12, station = "Fridge" },
-		Mochi = { label = "Mochi", emoji = "🍡", price = 15, station = "MochiTray", needs = "mochi" },
+		Latte = { label = "Honey Latte", price = 10, station = "Espresso" },
+		StrawberryMilk = { label = "Strawberry Milk", price = 12, station = "Fridge" },
+		Mochi = { label = "Sakura Mochi", price = 15, station = "MochiTray", needs = "mochi" },
 	}
 
-	-- Tycoon upgrades you can buy in the café.
 	StoryData.Upgrades = {
-		{ id = "mochi", name = "🍡 Mochi Tray", cost = 30, desc = "Sell mochi!" },
-		{ id = "turbo", name = "⚡ Turbo Espresso", cost = 45, desc = "Make orders faster" },
-		{ id = "decor", name = "💖 Cute Decor", cost = 70, desc = "+50% tips" },
+		{ id = "mochi", name = "Mochi Tray", cost = 30, desc = "Sell sakura mochi" },
+		{ id = "turbo", name = "Brass Espresso", cost = 45, desc = "Brew orders faster" },
+		{ id = "decor", name = "Fairy Lights", cost = 70, desc = "Customers tip more" },
 	}
+
+	---------------------------------------------------------------------
+	-- The five shifts
+	---------------------------------------------------------------------
 
 	StoryData.Days = {
-		-- DAY 1: totally normal, totally cute
 		[1] = {
-			title = "Day 1 — Welcome to Mochi Moon ☕",
-			mood = "cute",
+			title = "Day One",
+			subtitle = "the new barista",
+			mood = "day1",
 			customers = 3,
 			intro = {
-				{ speaker = "Theo", text = "Oh! You must be the new barista! Welcome to Mochi Moon Café~ ☕🌙" },
-				{ speaker = "Theo", text = "I'm Theo, the owner. I bake, I brew, and I make really bad puns. You'll love it here." },
-				{ speaker = "Theo", text = "Here's your apron! I hope it fits." },
-				{ speaker = "You", text = "(It fits perfectly... how did he know my size?)" },
-				{ speaker = "Theo", text = "The job's easy: make the order at a station behind the counter, then serve it at the counter!" },
+				{ text = "The bell above the door gives a tiny ring. The whole café smells like honey and warm bread." },
+				{ speaker = "Theo", text = "Oh! You came. You actually came." },
+				{ speaker = "Theo", text = "Sorry, sorry. I'm Theo. I own this place. Well, me and the bank." },
+				{ speaker = "Theo", text = "Welcome to Mochi Moon. We open in the evening, when the street lanterns come on. It's prettier that way." },
+				{ speaker = "Theo", text = "Here's your apron. I hope it fits." },
+				{ speaker = "You", text = "(It fits perfectly. Like it was made for me.)" },
+				{ speaker = "Theo", text = "The job is simple. Make the order at a station behind the counter, then bring it to the front counter." },
 				{
 					speaker = "Theo",
-					text = "Earn enough coins and we can make this place even cuter. Together!",
+					text = "If we do well, we can make this place even cozier. Together.",
 					choices = {
-						{ text = "Let's do this! 💪", effects = { theo = 1 }, reply = { speaker = "Theo", text = "That's the spirit! I knew I picked the right person." } },
-						{ text = "...Is the pay good?", reply = { speaker = "Theo", text = "Haha! Honest. I like that about you." } },
+						{ text = "Let's do it.", effects = { theo = 1 }, reply = { speaker = "Theo", text = "I knew I picked the right person." } },
+						{ text = "So... is the pay good?", reply = { speaker = "Theo", text = "Ha. Honest. I like that about you." } },
 					},
 				},
 			},
+			chatter = {
+				"You're a natural.",
+				"Careful, the steam wand bites.",
+				"Regulars always come back. Always.",
+				"I'm so glad it's you.",
+			},
 			outro = {
-				{ speaker = "Theo", text = "Amazing first day, {name}! Here, a cookie for the walk home. 🍪" },
-				{ speaker = "Theo", text = "See you tomorrow! I'll be waiting~" },
+				{ speaker = "Theo", text = "That was a wonderful first shift, {name}." },
+				{ speaker = "Theo", text = "Take a cookie for the walk home. The lanterns make the street look like a dream at night." },
+				{ speaker = "Theo", text = "See you tomorrow. I'll be waiting." },
 			},
 		},
 
-		-- DAY 2: the "creepy guy" shows up (he is NOT the bad guy)
 		[2] = {
-			title = "Day 2 — Strawberry Cake 🍓",
-			mood = "cute",
+			title = "Day Two",
+			subtitle = "strawberry",
+			mood = "day2",
 			customers = 4,
 			intro = {
-				{ speaker = "Theo", text = "Morning, {name}! I baked a strawberry cake. Just for you." },
-				{ speaker = "Theo", text = "Strawberry's your favorite, right?" },
+				{ speaker = "Theo", text = "Good evening! I baked something. Close your eyes." },
+				{ text = "A little strawberry shortcake, with your name piped on top in pink icing." },
+				{ speaker = "Theo", text = "Strawberry is your favorite, right?" },
 				{
 					speaker = "You",
 					text = "(...Did I ever tell him that?)",
 					choices = {
-						{ text = "Lucky guess?", reply = { speaker = "Theo", text = "I'm just really good at reading people! 😊" } },
-						{ text = "Aww, thank you!!", effects = { theo = 1 }, reply = { speaker = "Theo", text = "Anything for my favorite barista." } },
+						{ text = "Lucky guess?", reply = { speaker = "Theo", text = "I'm just good at noticing people." } },
+						{ text = "That's so sweet. Thank you.", effects = { theo = 1 }, reply = { speaker = "Theo", text = "Anything for my favorite barista." } },
 					},
 				},
 			},
 			special = {
-				at = 2, -- shows up as the 2nd customer
+				at = 2,
 				lines = {
+					{ text = "A customer in a dark hood stands at the counter. He doesn't look at the menu." },
 					{ speaker = "Hooded", text = "..." },
 					{
 						speaker = "Hooded",
 						text = "How long have you worked here?",
 						choices = {
-							{ text = "Two days. Why?", effects = { milo = 1 }, reply = { speaker = "Hooded", text = "...Not long. Good. There's still time." } },
+							{ text = "Two days. Why?", effects = { milo = 1 }, reply = { speaker = "Hooded", text = "Two days. Okay. There's still time." } },
 							{ text = "Sorry, I can't chat. Next!", reply = { speaker = "Hooded", text = "...Right. Sorry." } },
 						},
 					},
-					{ text = "(The hooded customer leaves without ordering. There's a napkin on the counter.)" },
-					{ text = "(Scribbled on it: GET OUT.)", effect = "flicker" },
+					{ text = "He leaves without ordering. There's a napkin on the counter where his hand was." },
+					{ text = "Two words, pressed so hard the pen tore the paper: GET OUT.", effect = "flicker" },
 				},
 			},
+			chatter = {
+				"Did you eat the cake? I watched you— I mean, I hoped you would.",
+				"That hooded guy is always outside. Always.",
+				"You smell like strawberries today.",
+				"Don't worry about the napkin. People are strange.",
+			},
 			outro = {
-				{ speaker = "Theo", text = "Was that hooded guy bothering you? He's been hanging around outside a lot." },
-				{ speaker = "Theo", text = "If he makes you uncomfortable, tell me. I'll handle it. I'd never let anything happen to you." },
+				{ speaker = "Theo", text = "Was that hooded guy bothering you? He's been standing across the street for weeks." },
+				{ speaker = "Theo", text = "If he scares you, tell me. I'll handle it. Nothing is going to happen to you here." },
 			},
 		},
 
-		-- DAY 3: a "stalker" note. Who wrote it? (Theo did. You find out later.)
 		[3] = {
-			title = "Day 3 — A Note 📝",
-			mood = "cute",
-			outroMood = "uneasy",
+			title = "Day Three",
+			subtitle = "a note",
+			mood = "day3",
+			outroMood = "day3late",
 			customers = 4,
 			intro = {
-				{ text = "(There's a note taped to your locker.)" },
-				{ speaker = "Note", text = "\"I saw you walking home last night. You walk alone a lot. It isn't safe.\"" },
+				{ text = "There's a folded note taped to your locker. The handwriting is very neat." },
+				{ speaker = "Note", text = "\"I saw you walking home last night. You always take the dark way past the shrine. It isn't safe.\"" },
 				{
 					speaker = "You",
 					text = "(Who wrote this...?)",
@@ -147,13 +161,13 @@ local StoryData = (function()
 						{
 							text = "Show Theo",
 							effects = { theo = 1 },
-							reply = { speaker = "Theo", text = "...That's so creepy. It's that hooded guy, I know it. I'll walk you home from now on, okay?" },
+							reply = { speaker = "Theo", text = "That's horrible. It's him, the hooded one, I know it. From now on I'll walk you home. No arguments." },
 						},
 						{
-							text = "Keep it secret",
+							text = "Keep it to yourself",
 							effects = { milo = 1 },
 							flag = "keptNote",
-							reply = { speaker = "You", text = "(I'll hold onto this. Just in case.)" },
+							reply = { speaker = "You", text = "(I'll keep this. Just in case.)" },
 						},
 					},
 				},
@@ -164,33 +178,40 @@ local StoryData = (function()
 					{ speaker = "Hooded", text = "Did you read it?" },
 					{
 						speaker = "Hooded",
-						text = "The note. On your locker.",
+						text = "The note on your locker.",
 						choices = {
-							{ text = "Stop following me!!", reply = { speaker = "Hooded", text = "I'm not the one following you." } },
-							{ text = "...What do you want?", effects = { milo = 1 }, reply = { speaker = "Hooded", text = "Look at the photo wall. Count the baristas. Then ask where they went." } },
+							{ text = "Stop following me.", reply = { speaker = "Hooded", text = "I'm not the one following you." } },
+							{ text = "...What do you want?", effects = { milo = 1 }, reply = { speaker = "Hooded", text = "Look at the photo wall. Count the baristas. Then ask yourself where they went." } },
 						},
 					},
 				},
 			},
+			chatter = {
+				"I'll walk you home tonight. I already know the way.",
+				"The shrine path is so dark. You shouldn't go alone.",
+				"I put a new camera in the staff room. For safety.",
+				"You're the best one I've ever had.",
+			},
 			outro = {
-				{ speaker = "Theo", text = "You look pale today. Here, chamomile tea. It'll help you sleep." },
-				{ speaker = "Theo", text = "Oh! I put a new camera in the staff room. For safety! With that weirdo around..." },
+				{ speaker = "Theo", text = "You look pale. Here, chamomile. It helps you sleep." },
+				{ speaker = "Theo", text = "Oh, and I installed a camera in the staff room. With that man around, you can't be too careful." },
 			},
 		},
 
-		-- DAY 4: gifts get weird. The hooded guy has a name.
 		[4] = {
-			title = "Day 4 — A Gift 🔑",
-			mood = "uneasy",
+			title = "Day Four",
+			subtitle = "a gift",
+			mood = "day4",
 			customers = 4,
 			intro = {
-				{ speaker = "Theo", text = "I got you something~" },
-				{ text = "(A silver necklace with a tiny key charm.)" },
+				{ text = "Rain taps on the windows. Theo is waiting by the door with a small velvet box." },
+				{ speaker = "Theo", text = "I got you something." },
+				{ text = "A thin silver necklace with a tiny key charm. It's warm, like he's been holding it for a long time." },
 				{
 					speaker = "Theo",
-					text = "So you'll always find your way back here. Put it on?",
+					text = "So you'll always find your way back here. Will you wear it?",
 					choices = {
-						{ text = "Put it on 💖", effects = { theo = 1 }, flag = "necklace", reply = { speaker = "Theo", text = "Perfect. Now you're really part of the Mochi Moon family." } },
+						{ text = "Put it on", effects = { theo = 1 }, flag = "necklace", reply = { speaker = "Theo", text = "Perfect. Now you're really part of the Mochi Moon family." } },
 						{ text = "Maybe later...", reply = { speaker = "Theo", text = "...Of course. Later.", effect = "flicker" } },
 					},
 				},
@@ -198,194 +219,251 @@ local StoryData = (function()
 			special = {
 				at = 2,
 				lines = {
-					{ speaker = "Hooded", text = "Listen. Please. My name is Milo. I worked here before you." },
-					{ speaker = "Milo", text = "Whatever he gives you, don't drink—" },
-					{ speaker = "Theo", text = "MILO.", effect = "flicker" },
+					{ speaker = "Hooded", text = "Please. Just listen. My name is Milo. I worked here before you." },
+					{ speaker = "Milo", text = "Whatever he gives you to drink, don't—" },
+					{ speaker = "Theo", text = "Milo.", effect = "flicker" },
 					{ speaker = "Theo", text = "I told you. You're not welcome here anymore." },
-					{ text = "(Milo leaves.)" },
-					{ speaker = "Theo", text = "Sorry, {name}. I had to fire him. He's been jealous of you since day one." },
+					{ text = "Milo backs out into the rain. He doesn't stop looking at you until the door closes." },
+					{ speaker = "Theo", text = "I'm sorry you had to see that. I had to let him go. He was... obsessed. With the job. With me." },
 					{
 						speaker = "You",
 						text = "(...)",
 						choices = {
-							{ text = "Is that true?", effects = { milo = 1 }, reply = { speaker = "Theo", text = "Would I ever lie to you? 😊" } },
-							{ text = "Thanks for handling it", effects = { theo = 1 }, reply = { speaker = "Theo", text = "I'll always protect you. Always." } },
+							{ text = "Is that true?", effects = { milo = 1 }, reply = { speaker = "Theo", text = "Would I ever lie to you?" } },
+							{ text = "Thank you for handling it", effects = { theo = 1 }, reply = { speaker = "Theo", text = "I'll always protect you. Always." } },
 						},
 					},
 				},
 			},
+			chatter = {
+				"The rain is nice. Nobody can hear anything in the rain.",
+				"Is the necklace comfortable?",
+				"Milo used to stand right where you're standing.",
+				"Don't look at the camera. Just act natural.",
+			},
 			outro = {
-				{ text = "(You notice the new camera in the staff room.)" },
-				{ text = "(It isn't pointed at the register.)" },
-				{ text = "(It's pointed at your locker.)", effect = "flicker" },
-				{ speaker = "Theo", text = "Get home safe! I'll be watching— I mean, waiting! For tomorrow. Haha." },
+				{ text = "You open your locker to get your coat." },
+				{ text = "The new camera isn't pointed at the register." },
+				{ text = "It's pointed at you.", effect = "flicker" },
+				{ speaker = "Theo", text = "Get home safe. I'll be watching— I mean, I'll be waiting. For tomorrow." },
 			},
 		},
 
-		-- DAY 5: closing shift, alone with Theo
 		[5] = {
-			title = "Day 5 — Closing Time 🌙",
-			mood = "uneasy",
+			title = "Day Five",
+			subtitle = "closing time",
+			mood = "day5",
 			customers = 3,
 			intro = {
-				{ text = "(The hooded customer didn't come in today. The bench outside is empty.)" },
-				{ speaker = "Theo", text = "Big night! We're staying late to close. Just you and me~" },
+				{ text = "The rain hasn't stopped. The bench across the street, where the hooded man always waits, is empty." },
+				{ speaker = "Theo", text = "Big night. We're closing late. Just you and me." },
+				{ speaker = "Theo", text = "I locked the back door so nobody bothers us." },
+			},
+			chatter = {
+				"Just a few more customers.",
+				"You'll love the room I made for you— the, um. The staff room.",
+				"Don't you ever want to stay? Forever?",
+				"Almost closing time.",
 			},
 			outro = {
-				{ speaker = "Theo", text = "We did it! Best team ever." },
-				{ speaker = "Theo", text = "I made you my special tea. Drink up~ ☕" },
+				{ speaker = "Theo", text = "We did it. Best team ever." },
+				{ speaker = "Theo", text = "I made you my special tea. Honey and lavender. Drink it while it's warm." },
 				{
 					speaker = "You",
 					text = "(...)",
 					choices = {
-						{ text = "Drink it", reply = { speaker = "You", text = "(It tastes really sweet...)" } },
+						{ text = "Drink it", reply = { speaker = "You", text = "(It's sweet. Really sweet. Too sweet.)" } },
 						{
 							text = "I'm not thirsty",
 							reply = {
 								{ speaker = "Theo", text = "Drink it, {name}." },
-								{ speaker = "Theo", text = "...Please? I made it just for you." },
-								{ speaker = "You", text = "(I take a small sip. It tastes really sweet...)" },
+								{ speaker = "Theo", text = "...Please. I made it just for you." },
+								{ speaker = "You", text = "(You take a small sip. It's sweet. Too sweet.)" },
 							},
 						},
 					},
 				},
-				{ text = "(Your eyes feel so heavy...)", effect = "fadeout" },
-				{ speaker = "Theo", text = "Shhh. Sweet dreams. You're home now." },
+				{ text = "The lamps look so soft. The floor tilts like a boat.", effect = "fadeout" },
+				{ speaker = "Theo", text = "Shh. It's okay. You're home now." },
 			},
 		},
 	}
 
-	-- DAY 6: you wake up "at home". It was all a dream... right?
+	---------------------------------------------------------------------
+	-- Day six: waking up
+	---------------------------------------------------------------------
+
 	StoryData.Escape = {
-		title = "Day 6 — Good Morning! ☀️",
+		title = "Day Six",
+		subtitle = "good morning",
 		wake = {
-			{ text = "(You wake up in a soft, warm bed.)" },
+			{ text = "You wake up in a soft, warm bed. Sunlight, fairy lights, your bunny plushie." },
 			{ speaker = "You", text = "(...My room?)" },
-			{ speaker = "You", text = "(The tea... the café... was that all just a weird dream?)" },
-			{ speaker = "You", text = "(I should get ready for work. Let me check the weather outside.)" },
+			{ speaker = "You", text = "(The tea. The café. Was all of that just a strange dream?)" },
+			{ speaker = "You", text = "(I should get ready for work. Let me check the weather.)" },
 		},
 		window = {
-			{ text = "(You open the curtains.)" },
-			{ text = "(The sun isn't moving. The clouds aren't moving.)" },
-			{ text = "(The window is painted on the wall.)", effect = "flicker" },
+			{ text = "You open the curtains." },
+			{ text = "The sun doesn't move. The clouds don't move." },
+			{ text = "They're painted on the wall.", effect = "flicker" },
 			{ speaker = "You", text = "(This isn't my room.)" },
-			{ speaker = "You", text = "(It's a COPY of my room.)" },
-			{ speaker = "Theo", text = "(from upstairs) Good morning~! Breakfast soon! Stay in bed, okay?" },
-			{ speaker = "You", text = "(It wasn't a dream. I need to get out of here. NOW.)" },
+			{ speaker = "You", text = "(It's a copy of my room. Every little thing. Even the scratch on the desk.)" },
+			{ speaker = "Theo", text = "(from upstairs) Good morning! Breakfast soon. Stay in bed, okay?" },
+			{ speaker = "You", text = "(It wasn't a dream. I have to get out. Now.)" },
 		},
 		plushie = {
-			{ text = "(A bunny plushie. Something is sewn inside it.)" },
-			{ text = "(A name tag: MILO — Employee of the Month.)" },
+			{ text = "Your bunny plushie. The seam on its back has been stitched shut with pink thread." },
+			{ text = "Something hard is inside. A name tag: MILO, Employee of the Month." },
 			{
-				text = "(Scratched on the back in tiny letters: \"the code is the day he hired you.\")",
+				text = "Scratched on the back, in tiny letters: \"the code is the day he hired you\"",
 				choices = {
-					{ text = "Take the name tag (proof)", effects = { milo = 1 }, reply = { speaker = "You", text = "(Milo was telling the truth. I'm keeping this.)" } },
-					{ text = "Put it back", reply = { speaker = "You", text = "(...I don't want to think about it.)" } },
+					{ text = "Keep the name tag (proof)", effects = { milo = 1 }, reply = { speaker = "You", text = "(Milo was telling the truth. I'm keeping this.)" } },
+					{ text = "Put it back", reply = { speaker = "You", text = "(I can't think about this right now.)" } },
 				},
 			},
 		},
 		calendar = {
-			{ text = "(A calendar. One day is circled in pink with a little heart.)" },
-			{ text = "(It says: \"Day 1 ♡ they finally came.\")" },
-			{ speaker = "You", text = "(The day I got hired... that could be a code.)" },
-		},
-		drawerLocked = {
-			{ text = "(The drawer has a 4-digit lock. I need a code.)" },
-		},
-		drawer = {
-			{ text = "(Click. The drawer opens.)" },
-			{ text = "(Inside: a pink notebook and a heart-shaped key.)" },
-			{ speaker = "Note", text = "\"Day 3 — Left a note on their locker. Blamed it on Milo. Now they'll let me walk them home ♡\"" },
-			{ speaker = "You", text = "(...It was him. It was always him.)", effect = "flicker" },
-			{ text = "(You took the heart-shaped key.)" },
+			{ text = "A calendar. One day is circled in pink, again and again, until the paper tore." },
+			{ text = "Underneath it says: \"Day One. They finally came.\"" },
+			{ speaker = "You", text = "(The day I started... that could be the code.)" },
 		},
 		polaroids = {
-			{ text = "(A corkboard covered in polaroids.)" },
-			{ text = "(You walking home. You at the café. You waiting for the bus.)" },
-			{ text = "(You... asleep.)", effect = "flicker" },
-			{ speaker = "You", text = "(When did he take these...?)" },
+			{ text = "A corkboard covered in polaroids." },
+			{ text = "You walking home. You at the café window. You waiting for the bus." },
+			{ text = "You, asleep.", effect = "flicker" },
+			{ speaker = "You", text = "(When did he take these?)" },
+		},
+		drawerLocked = {
+			{ text = "The drawer has a small four-digit lock." },
+		},
+		drawer = {
+			{ text = "Click. The drawer slides open." },
+			{ text = "A pink notebook and a heart-shaped key." },
+			{ speaker = "Note", text = "\"Day Three. Left a note on their locker and blamed it on Milo. Now they'll let me walk them home.\"" },
+			{ speaker = "You", text = "(It was him. It was always him.)", effect = "flicker" },
+			{ text = "You take the key." },
 		},
 		doorLocked = {
-			{ text = "(Locked. There's a heart-shaped keyhole.)" },
+			{ text = "Locked. The keyhole is shaped like a heart." },
 		},
 		doorOpen = {
-			{ text = "(The key fits. The door creaks open...)" },
-			{ text = "(Stairs. Up, up, up... and there's the café's back door.)" },
+			{ text = "The key fits. The door opens onto narrow stairs." },
+			{ text = "Up, and up, and up. Then the smell of honey and bread. The café's back door." },
 		},
-		-- Shown as creepy subtitles while you search
 		theoCalls = {
-			"Theo: \"{name}~ the pancakes are almost ready!\"",
-			"Theo: \"Are you awake? I can hear you moving around...\"",
+			"Theo: \"{name}, the pancakes are almost ready!\"",
+			"Theo: \"Are you awake? I can hear you walking around.\"",
 			"Theo: \"Don't touch anything, okay? I made it all perfect for you.\"",
-			"*footsteps on the stairs*",
-			"Theo: \"Coming down soon~ ♡\"",
+			"footsteps on the stairs...",
+			"Theo: \"Coming down soon.\"",
 		},
 	}
 
 	StoryData.Endings = {
 		caught = {
-			title = "BAD ENDING — Employee of the Month",
+			title = "Employee of the Month",
+			kind = "Bad Ending",
 			lines = {
-				{ speaker = "Theo", text = "There you are~", effect = "flicker" },
+				{ speaker = "Theo", text = "There you are.", effect = "flicker" },
 				{ speaker = "Theo", text = "Did you have a bad dream? You were trying so hard to leave." },
 				{ speaker = "Theo", text = "Silly. Everything you need is right here." },
-				{ speaker = "Theo", text = "Breakfast first. Then we'll start Day 1 again. Together. Forever." },
+				{ speaker = "Theo", text = "Breakfast first. Then we'll start Day One again. Together. Forever." },
 			},
 		},
 		good = {
-			title = "GOOD ENDING — Last Call",
+			title = "Last Call",
+			kind = "Good Ending",
 			lines = {
 				{ speaker = "Milo", text = "{name}! Over here!" },
-				{ speaker = "Milo", text = "I've been watching the café for weeks. I'm sorry I couldn't say it straight." },
+				{ speaker = "Milo", text = "I've watched this place every night for weeks. I'm sorry I couldn't just say it." },
 				{ speaker = "Milo", text = "The note on your locker? That was him. He did the same thing to me." },
-				{ speaker = "Milo", text = "But this time we have proof. The police are on their way." },
-				{ speaker = "You", text = "(The sky is real. The air is cold. It's really over.)" },
+				{ speaker = "Milo", text = "But this time there's proof. The police are on their way." },
+				{ speaker = "You", text = "(The sky is real. The rain is cold. It's really over.)" },
 			},
 		},
 		tracked = {
-			title = "??? ENDING — Always Open",
+			title = "Always Open",
+			kind = "Secret Ending",
 			lines = {
 				{ speaker = "You", text = "(I'm out. I'm actually out.)" },
-				{ text = "(The tiny key charm on your necklace blinks. Red.)", effect = "flicker" },
-				{ speaker = "Phone", text = "1 new message from Theo ☕" },
-				{ speaker = "Phone", text = "\"You forgot your apron~ Don't worry. I'll bring it to you. I know exactly where you are ♡\"" },
+				{ text = "The tiny key charm on your necklace blinks. Red.", effect = "flicker" },
+				{ speaker = "Phone", text = "1 new message from Theo" },
+				{ speaker = "Phone", text = "\"You forgot your apron. Don't worry, I'll bring it to you. I know exactly where you are.\"" },
 			},
 		},
 		escaped = {
-			title = "ENDING — Closing Time",
+			title = "Closing Time",
+			kind = "Ending",
 			lines = {
 				{ speaker = "You", text = "(Cold air. Streetlights. I'm free.)" },
-				{ text = "(Across the street, someone in a hood gives you a small nod... then walks away.)" },
-				{ speaker = "You", text = "(...I should've listened to him.)" },
+				{ text = "Across the street, someone in a hood gives you a small nod, then disappears into the rain." },
+				{ speaker = "You", text = "(I should have listened to him.)" },
 			},
 		},
 	}
 	StoryData.EndingOrder = { "good", "escaped", "tracked", "caught" }
 
-	-- Things you can inspect in the café (changes as the days go on)
 	StoryData.Inspect = {
 		photos = function(day)
 			local lines = {
-				{ text = "(Photos of past baristas. Five in five years. All \"Employee of the Month\".)" },
-				{ text = "(None of them are on the staff list anymore. They must've moved on... right?)" },
+				{ text = "Polaroids of past baristas. Five of them in five years. Every one says Employee of the Month." },
+				{ text = "None of them are on the staff list anymore. They must have moved on. Right?" },
 			}
 			if day >= 3 then
-				table.insert(lines, { text = "(The newest photo says MILO. His face is scribbled out in pink marker.)", effect = "flicker" })
+				table.insert(lines, { text = "The newest photo is labeled MILO. His face has been scribbled out in pink marker.", effect = "flicker" })
 			end
 			return lines
 		end,
 		locker = function(day)
 			if day >= 4 then
-				return { { text = "(Your locker. Your things are in a slightly different order than you left them.)" } }
+				return { { text = "Your locker. Your things are in a slightly different order than you left them." } }
 			end
-			return { { text = "(Your locker. Your apron hangs inside. It fits perfectly.)" } }
+			return { { text = "Your locker. Your apron hangs inside, ironed, with a tiny moon pin on the strap." } }
 		end,
 		camera = function(day)
 			if day >= 4 then
-				return { { text = "(The camera's little red light turns to follow you.)", effect = "flicker" } }
+				return { { text = "The little red light turns to follow you.", effect = "flicker" } }
 			end
-			return { { text = "(A security camera. Safety first!)" } }
+			return { { text = "A security camera. Theo said it's for safety." } }
 		end,
+	}
+
+	---------------------------------------------------------------------
+	-- Lobby: notice board, fortunes, shop
+	---------------------------------------------------------------------
+
+	StoryData.Notices = {
+		{ title = "NOW HIRING", body = "Mochi Moon Café\nfriendly barista wanted\nevenings only\nask for Theo" },
+		{ title = "LANTERN FESTIVAL", body = "every night this week\nfollow the lights\ndown Sakura Street" },
+		{ title = "MISSING", body = "Milo Arai, 19\nlast seen leaving work\non Sakura Street\nplease call if seen" },
+	}
+
+	StoryData.Fortunes = {
+		"Great Blessing. Something sweet is waiting for you.",
+		"Blessing. A new job will change your life.",
+		"Small Blessing. Wear something pink today.",
+		"Blessing. A stranger will tell you the truth.",
+		"Small Blessing. Drink your tea slowly.",
+		"Uncertain. Someone is thinking about you. Constantly.",
+		"Blessing. You will be remembered forever.",
+		"Curse. Do not stay late.",
+		"Great Blessing. Your favorite flavor is strawberry.",
+		"Uncertain. Count the photos on the wall.",
+	}
+
+	-- Things to buy at the Sakura Goods stall (with petals you collect)
+	StoryData.ShopItems = {
+		{ id = "flashlight", name = "Paper Flashlight", price = 150, desc = "A little light for dark places. Click to turn it on and off." },
+		{ id = "charm", name = "Lucky Omamori", price = 100, desc = "A good luck charm. Gives you 30 more seconds to escape." },
+		{ id = "ears", name = "Bunny Ears", price = 80, desc = "Soft pink bunny ears. Very cute. Very innocent." },
+		{ id = "trail", name = "Petal Trail", price = 120, desc = "Sakura petals follow you wherever you walk." },
+	}
+
+	-- Robux gamepasses. Make them on the Creator Hub (your game > Monetization > Passes),
+	-- then paste each pass ID here. While it's 0 the pass shows as "coming soon".
+	StoryData.GamePasses = {
+		{ id = 0, grants = "vip", name = "VIP Regular", desc = "Double petals forever, plus a pink name." },
+		{ id = 0, grants = "flashlight", name = "Flashlight", desc = "Get the Paper Flashlight without saving up." },
 	}
 
 	return StoryData
@@ -399,6 +477,11 @@ local Build = (function()
 	local Build = {}
 
 	local M = Enum.Material
+
+	-- Fonts used for everything in the world
+	Build.SERIF = Enum.Font.Garamond -- elegant signs and titles
+	Build.SOFT = Enum.Font.Nunito -- soft, readable text
+	Build.HAND = Enum.Font.PatrickHand -- chalk / handwriting
 
 	function Build.make(className, props, parent)
 		local inst = Instance.new(className)
@@ -472,7 +555,7 @@ local Build = (function()
 			BackgroundTransparency = options.bg and 0 or 1,
 			Text = text,
 			TextScaled = true,
-			Font = options.font or Enum.Font.FredokaOne,
+			Font = options.font or Build.SERIF,
 			TextColor3 = options.color or Color3.fromRGB(90, 60, 70),
 		}, gui)
 		Build.make("UIPadding", {
@@ -497,10 +580,10 @@ local Build = (function()
 			BackgroundTransparency = 1,
 			Text = text,
 			TextScaled = true,
-			Font = Enum.Font.FredokaOne,
-			TextColor3 = Color3.new(1, 1, 1),
-			TextStrokeTransparency = 0.25,
-			TextStrokeColor3 = Color3.fromRGB(200, 90, 130),
+			Font = Build.SOFT,
+			TextColor3 = Color3.fromRGB(255, 248, 240),
+			TextStrokeTransparency = 0.55,
+			TextStrokeColor3 = Color3.fromRGB(60, 30, 40),
 		}, gui)
 	end
 
@@ -675,6 +758,147 @@ local Build = (function()
 		return Build.part(parent, "Boundary", size, position, Color3.new(1, 1, 1), M.SmoothPlastic, { Transparency = 1, CastShadow = false })
 	end
 
+	---------------------------------------------------------------------
+	-- Signs, stalls and festival decorations
+	---------------------------------------------------------------------
+
+	-- A chalkboard menu in a wooden frame. `face` is the side people look at.
+	function Build.chalkboard(parent, size, cf, title, body, face)
+		local board = Build.make("Model", { Name = "Chalkboard" }, parent)
+		Build.part(board, "Frame", size + Vector3.new(0.4, 0.4, 0), cf, Color3.fromRGB(120, 85, 62), M.Wood)
+		local slate = Build.part(board, "Slate", size, cf * CFrame.new(0, 0, face == Enum.NormalId.Front and -0.06 or 0.06), Color3.fromRGB(42, 52, 48), M.Slate)
+		slate.Size = Vector3.new(size.X, size.Y, size.Z + 0.1)
+		local gui = Build.make("SurfaceGui", { Face = face or Enum.NormalId.Back, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 50 }, slate)
+		local titleLabel = Build.make("TextLabel", {
+			Name = "Title", Size = UDim2.fromScale(0.9, 0.3), Position = UDim2.fromScale(0.05, 0.05),
+			BackgroundTransparency = 1, Text = title, TextScaled = true, Font = Build.HAND,
+			TextColor3 = Color3.fromRGB(255, 205, 220),
+		}, gui)
+		local bodyLabel = Build.make("TextLabel", {
+			Name = "Body", Size = UDim2.fromScale(0.9, 0.58), Position = UDim2.fromScale(0.05, 0.37),
+			BackgroundTransparency = 1, Text = body, TextScaled = true, Font = Build.HAND,
+			TextColor3 = Color3.fromRGB(240, 236, 225),
+		}, gui)
+		return board, titleLabel, bodyLabel
+	end
+
+	-- A polaroid with a little silhouette drawn on it. scribbled = face crossed out in pink.
+	function Build.polaroid(part, face, tint, scribbled)
+		local gui = Build.make("SurfaceGui", { Face = face, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 60 }, part)
+		local paper = Build.make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(252, 250, 244), BorderSizePixel = 0 }, gui)
+		local photo = Build.make("Frame", { Size = UDim2.fromScale(0.84, 0.66), Position = UDim2.fromScale(0.08, 0.07), BackgroundColor3 = tint, BorderSizePixel = 0, ClipsDescendants = true }, paper)
+		local shade = Color3.fromRGB(70, 52, 60)
+		local head = Build.make("Frame", { Size = UDim2.fromScale(0.36, 0.42), Position = UDim2.fromScale(0.32, 0.18), BackgroundColor3 = shade, BorderSizePixel = 0 }, photo)
+		Build.make("UICorner", { CornerRadius = UDim.new(1, 0) }, head)
+		local shoulders = Build.make("Frame", { Size = UDim2.fromScale(0.8, 0.5), Position = UDim2.fromScale(0.1, 0.66), BackgroundColor3 = shade, BorderSizePixel = 0 }, photo)
+		Build.make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, shoulders)
+		if scribbled then
+			for i = 1, 7 do
+				Build.make("Frame", {
+					Size = UDim2.fromScale(0.55, 0.035), Position = UDim2.fromScale(0.22 + (i % 3) * 0.02, 0.2 + i * 0.045),
+					Rotation = (i % 2 == 0) and 28 or -22, BackgroundColor3 = Color3.fromRGB(255, 105, 160), BorderSizePixel = 0,
+				}, photo)
+			end
+		end
+		return gui
+	end
+
+	-- A market stall facing the direction of `cf`'s LookVector.
+	function Build.stall(parent, cf, width, name, clothA, clothB)
+		local stall = Build.make("Model", { Name = "Stall_" .. name }, parent)
+		local wood = Color3.fromRGB(140, 98, 70)
+		local counter = Build.part(stall, "Counter", Vector3.new(width, 3.4, 2.6), cf * CFrame.new(0, 1.7, 0), wood, M.WoodPlanks)
+		Build.part(stall, "CounterTop", Vector3.new(width + 0.4, 0.3, 3), cf * CFrame.new(0, 3.55, 0), Color3.fromRGB(225, 200, 170), M.Wood)
+		for _, x in ipairs({ -width / 2, width / 2 }) do
+			for _, z in ipairs({ -3.4, 1.1 }) do
+				Build.part(stall, "Post", Vector3.new(0.5, 9, 0.5), cf * CFrame.new(x, 4.5, z), Color3.fromRGB(95, 65, 50), M.Wood)
+			end
+		end
+		local strips = math.max(4, math.floor(width / 1.6))
+		for i = 0, strips - 1 do
+			local x = -width / 2 + (i + 0.5) * (width / strips)
+			Build.part(stall, "Roof", Vector3.new(width / strips, 0.2, 6), cf * CFrame.new(x, 9.2, -1.2) * CFrame.Angles(math.rad(-14), 0, 0), (i % 2 == 0) and clothA or clothB, M.Fabric)
+		end
+		local signPart = Build.part(stall, "Sign", Vector3.new(width * 0.7, 1.6, 0.25), cf * CFrame.new(0, 8, 1.4), Color3.fromRGB(70, 48, 40), M.Wood)
+		Build.sign(signPart, name, Enum.NormalId.Front, { color = Color3.fromRGB(255, 236, 210) })
+		Build.sign(signPart, name, Enum.NormalId.Back, { color = Color3.fromRGB(255, 236, 210) })
+		Build.paperLantern(stall, (cf * CFrame.new(width / 2 - 0.6, 6.4, 1.4)).Position, Color3.fromRGB(255, 150, 160))
+		return stall, counter
+	end
+
+	-- A string of small lanterns hanging between two points
+	function Build.lanternString(parent, a, b, count, colors)
+		local line = Build.make("Model", { Name = "LanternString" }, parent)
+		local points = {}
+		for i = 0, count + 1 do
+			local t = i / (count + 1)
+			local sag = math.sin(t * math.pi) * 2.2
+			table.insert(points, a:Lerp(b, t) - Vector3.new(0, sag, 0))
+		end
+		for i = 1, #points - 1 do
+			local p1, p2 = points[i], points[i + 1]
+			Build.part(line, "Rope", Vector3.new(0.08, 0.08, (p2 - p1).Magnitude), CFrame.lookAt((p1 + p2) / 2, p2), Color3.fromRGB(50, 40, 40), M.SmoothPlastic, { CanCollide = false, CastShadow = false })
+		end
+		for i = 2, #points - 1 do
+			local color = colors[(i % #colors) + 1]
+			local lantern = Build.ball(line, "Lantern", 1.3, points[i] - Vector3.new(0, 0.9, 0), color, M.Neon, { CanCollide = false, CastShadow = false, Transparency = 0.05 })
+			if i % 3 == 0 then
+				Build.light(lantern, 0.7, 12, color:Lerp(Color3.fromRGB(255, 220, 170), 0.5))
+			end
+		end
+		return line
+	end
+
+	-- A tall festival banner (nobori)
+	function Build.nobori(parent, ground, text, color)
+		local flag = Build.make("Model", { Name = "Nobori" }, parent)
+		Build.cylinder(flag, "Pole", 11, 0.25, ground, Color3.fromRGB(60, 45, 40), M.Wood)
+		local cloth = Build.part(flag, "Cloth", Vector3.new(1.8, 6.5, 0.08), ground + Vector3.new(1, 7, 0), color, M.Fabric, { CanCollide = false })
+		local chars = {}
+		for _, code in utf8.codes(text) do
+			table.insert(chars, utf8.char(code))
+		end
+		local vertical = table.concat(chars, "\n")
+		Build.sign(cloth, vertical, Enum.NormalId.Front, { color = Color3.new(1, 1, 1) })
+		Build.sign(cloth, vertical, Enum.NormalId.Back, { color = Color3.new(1, 1, 1) })
+		return flag
+	end
+
+	-- Glowing fireflies floating inside an invisible box
+	function Build.fireflies(parent, size, position, rate)
+		local area = Build.part(parent, "Fireflies", size, position, Color3.new(1, 1, 1), M.SmoothPlastic, { Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false })
+		Build.make("ParticleEmitter", {
+			Color = ColorSequence.new(Color3.fromRGB(255, 240, 160)),
+			LightEmission = 1,
+			Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.2, 0.25), NumberSequenceKeypoint.new(0.8, 0.25), NumberSequenceKeypoint.new(1, 0) }),
+			Lifetime = NumberRange.new(4, 7),
+			Rate = rate or 6,
+			Speed = NumberRange.new(0.3, 1),
+			SpreadAngle = Vector2.new(180, 180),
+			Acceleration = Vector3.new(0, 0.2, 0),
+		}, area)
+		return area
+	end
+
+	-- Rain falling inside an invisible box
+	function Build.rain(parent, size, position)
+		local area = Build.part(parent, "Rain", size, position, Color3.new(1, 1, 1), M.SmoothPlastic, { Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false })
+		local emitter = Build.make("ParticleEmitter", {
+			Name = "RainDrops",
+			Enabled = false,
+			Color = ColorSequence.new(Color3.fromRGB(200, 215, 235)),
+			Size = NumberSequence.new(0.08),
+			Squash = NumberSequence.new(3),
+			Transparency = NumberSequence.new(0.45),
+			Lifetime = NumberRange.new(1.2, 1.6),
+			Rate = 400,
+			Speed = NumberRange.new(55, 65),
+			EmissionDirection = Enum.NormalId.Bottom,
+			Orientation = Enum.ParticleOrientation.VelocityParallel,
+		}, area)
+		return area, emitter
+	end
+
 	return Build
 end)()
 local CafeWorld = (function()
@@ -832,8 +1056,8 @@ local CafeWorld = (function()
 
 		for item, station in pairs(refs.stations) do
 			local info = StoryData.Menu[item]
-			station.prompt = Build.prompt(station.part, "Make " .. info.label, info.emoji, 1.2, 9)
-			Build.label(station.part, info.emoji .. " " .. info.label, station.part.Size.Y / 2 + 2, 200, 40)
+			station.prompt = Build.prompt(station.part, "Make " .. info.label, "Station", 1.2, 9)
+			Build.label(station.part, info.label, station.part.Size.Y / 2 + 2, 200, 34)
 		end
 
 		-- Decorations on the back counter
@@ -852,7 +1076,7 @@ local CafeWorld = (function()
 				P(cafe, "ShelfPost", V(0.5, 8.6, 1.6), V(x + dx, 11.5, -19.2), C.wood, M.Wood)
 			end
 			local board = P(cafe, "ShelfSign", V(7.4, 1.4, 0.3), V(x, 15.2, -19.4), C.darkWood, M.Wood)
-			Build.sign(board, name, Enum.NormalId.Back, { font = Enum.Font.Kalam, color = C.cream })
+			Build.sign(board, name, Enum.NormalId.Back, { font = Build.SERIF, color = C.cream })
 			for _, y in ipairs({ 8.2, 11, 13.8 }) do
 				P(cafe, "Shelf", V(7, 0.3, 1.6), V(x, y, -19.2), C.wood, M.Wood)
 				for k = -1, 1 do
@@ -884,6 +1108,9 @@ local CafeWorld = (function()
 			Build.roundTable(cafe, pos)
 			Build.cup(cafe, pos + V(0.6, 3.6, 0.4), chairColors[i])
 			Build.ball(cafe, "Flower", 0.7, pos + V(-0.6, 4, -0.3), C.pink, M.SmoothPlastic, { CanCollide = false })
+			Build.cylinder(cafe, "Candle", 0.7, 0.45, pos + V(0, 3.6, 0.9), C.cream, M.SmoothPlastic, { CanCollide = false })
+			local flame = Build.ball(cafe, "Flame", 0.3, pos + V(0, 4.45, 0.9), Color3.fromRGB(255, 200, 120), M.Neon, { CanCollide = false, CastShadow = false })
+			Build.light(flame, 0.8, 9, Color3.fromRGB(255, 180, 110))
 			for side = -1, 1, 2 do
 				local chairPos = pos + V(3.6 * side, 0, 0)
 				Build.chair(cafe, CFrame.lookAt(chairPos, pos), chairColors[(i + side) % #chairColors + 1])
@@ -891,18 +1118,20 @@ local CafeWorld = (function()
 		end
 
 		-- Photo wall (clue)
-		local faces = { "🙂", "😊", "🙂", "😄", "🌀" }
-		for i, face in ipairs(faces) do
-			local frame = P(cafe, "PhotoFrame", V(0.3, 2.6, 2.2), V(-29.85, 9, -8 + (i - 1) * 4), Color3.fromRGB(215, 180, 120), M.Wood)
-			Build.sign(frame, face, Enum.NormalId.Right, { bg = Color3.fromRGB(255, 252, 245) })
+		local tints = { Color3.fromRGB(255, 214, 200), Color3.fromRGB(210, 225, 255), Color3.fromRGB(220, 240, 210), Color3.fromRGB(255, 236, 190), Color3.fromRGB(240, 210, 235) }
+		for i, tint in ipairs(tints) do
+			local frame = P(cafe, "Polaroid", V(0.15, 2.8, 2.3), V(-29.92, 9 + ((i % 2 == 0) and 0.25 or -0.2), -8 + (i - 1) * 4), Color3.new(1, 1, 1))
+			frame.CFrame = frame.CFrame * CFrame.Angles(math.rad((i % 2 == 0) and 4 or -3), 0, 0)
+			Build.polaroid(frame, Enum.NormalId.Right, tint, i == #tints)
+			Build.ball(cafe, "Pin", 0.25, frame.Position + V(0.1, 1.25, 0), C.pink, M.SmoothPlastic, { CanCollide = false })
 		end
-		local photoHeader = P(cafe, "PhotoHeader", V(0.2, 1.2, 12), V(-29.9, 11.2, 0), C.cream)
-		Build.sign(photoHeader, "📸 Employee of the Month 📸", Enum.NormalId.Right, { font = Enum.Font.Kalam, color = C.text })
+		local photoHeader = P(cafe, "PhotoHeader", V(0.2, 1.2, 12), V(-29.9, 11.4, 0), C.cream)
+		Build.sign(photoHeader, "Employee of the Month", Enum.NormalId.Right, { font = Build.SERIF, color = C.text })
 		local photoArea = P(cafe, "PhotoArea", V(0.6, 4.5, 21), V(-29.5, 9.5, 0), Color3.new(1, 1, 1), M.SmoothPlastic, { Transparency = 1, CanCollide = false })
 		refs.photosPrompt = Build.prompt(photoArea, "Look", "Photo Wall")
 
 		local nameBoard = P(cafe, "NameBoard", V(0.3, 2.4, 16), V(-29.85, 14, 0), C.cream)
-		Build.sign(nameBoard, "Mochi Moon Café 🌙", Enum.NormalId.Right, { font = Enum.Font.Kalam, color = C.text })
+		Build.sign(nameBoard, "Mochi Moon Café", Enum.NormalId.Right, { font = Build.SERIF, color = C.text })
 
 		-- Your locker + the camera (clues)
 		local locker = P(cafe, "Locker", V(4, 8, 3), V(26, 4, -18), Color3.fromRGB(175, 200, 235), M.Metal)
@@ -919,14 +1148,15 @@ local CafeWorld = (function()
 		for i, upgrade in ipairs(StoryData.Upgrades) do
 			local z = -4 + (i - 1) * 9
 			local rug = P(cafe, "ShopRug_" .. upgrade.id, V(6, 0.15, 6), V(26, 0.08, z), rugColors[i], M.Fabric)
-			local board = P(cafe, "ShopBoard_" .. upgrade.id, V(0.3, 4.5, 5), V(29.85, 7, z), C.cream, M.Wood)
-			local label = Build.sign(board, "", Enum.NormalId.Left, { color = C.text })
+			local pos = V(29.7, 7.5, z)
+			local _, _, body = Build.chalkboard(cafe, V(5, 4.2, 0.2), CFrame.lookAt(pos, pos + V(-1, 0, 0)), upgrade.name, "", Enum.NormalId.Front)
 			refs.shop[upgrade.id] = {
-				prompt = Build.prompt(rug, "Buy (" .. upgrade.cost .. " coins)", upgrade.name),
-				label = label,
-				baseText = upgrade.name .. "\n" .. upgrade.desc .. "\n🪙 " .. upgrade.cost,
+				prompt = Build.prompt(rug, "Buy for " .. upgrade.cost .. " coins", upgrade.name),
+				label = body,
+				baseText = upgrade.desc .. "\n" .. upgrade.cost .. " coins",
+				ownedText = upgrade.desc .. "\nowned",
 			}
-			label.Text = refs.shop[upgrade.id].baseText
+			body.Text = refs.shop[upgrade.id].baseText
 		end
 
 		-- Decor upgrade (hidden until bought)
@@ -945,8 +1175,8 @@ local CafeWorld = (function()
 		for _, pos in ipairs({ V(-27.5, 0, 18), V(27.5, 0, 18), V(-27.5, 0, -12) }) do
 			Build.plant(decor, pos, 1.1)
 		end
-		local heart = P(decor, "HeartSign", V(0.3, 2.6, 7), V(-29.85, 8, 15), C.pink)
-		Build.sign(heart, "💖 thank u for visiting 💖", Enum.NormalId.Right, { font = Enum.Font.Kalam, color = Color3.new(1, 1, 1) })
+		local heart = P(decor, "ThankYouSign", V(0.3, 2.2, 7), V(-29.85, 8, 15), C.pink)
+		Build.sign(heart, "thank you for visiting", Enum.NormalId.Right, { font = Build.SERIF, color = Color3.new(1, 1, 1) })
 		refs.decor = decor
 
 		refs.spawn = CFrame.lookAt(V(-4, 3, 4), V(-4, 3, -10))
@@ -979,7 +1209,7 @@ local CafeWorld = (function()
 
 		-- Café sign + glowing moon
 		local board = P(ext, "CafeSign", V(16, 3.4, 0.5), V(0, 14.2, 21.3), C.cream, M.Wood)
-		Build.sign(board, "Mochi Moon Café", Enum.NormalId.Back, { font = Enum.Font.Kalam, color = Color3.fromRGB(235, 110, 150) })
+		Build.sign(board, "Mochi Moon Café", Enum.NormalId.Back, { font = Build.SERIF, color = Color3.fromRGB(200, 90, 130) })
 		local moon = Build.ball(ext, "Moon", 2.4, V(9.6, 14.6, 21.8), Color3.fromRGB(255, 240, 190), M.Neon)
 		Build.light(moon, 1, 16, Color3.fromRGB(255, 230, 180))
 		local open = P(ext, "OpenSign", V(3.4, 1.5, 0.2), V(-6.5, 6.5, 21.1), C.pink, M.SmoothPlastic)
@@ -1003,7 +1233,7 @@ local CafeWorld = (function()
 		local vending = P(ext, "VendingMachine", V(4, 7, 3), V(-36, 3.5, 30), Color3.fromRGB(245, 245, 250), M.Metal)
 		vending.CFrame = CFrame.lookAt(vending.Position, vending.Position + V(1, 0, 0))
 		local display = P(ext, "VendingDisplay", V(3.2, 3.5, 0.1), vending.CFrame * CFrame.new(0, 1, -1.55), Color3.fromRGB(150, 205, 255), M.Neon)
-		Build.sign(display, "🥤🧃🍵\n🥤🍓🧋", Enum.NormalId.Front, { lightInfluence = 0 })
+		Build.sign(display, "COLD DRINKS\nつめた〜い", Enum.NormalId.Front, { lightInfluence = 0, font = Build.SOFT, color = Color3.fromRGB(40, 70, 120) })
 		Build.light(display, 0.8, 10, Color3.fromRGB(180, 220, 255))
 		for _, x in ipairs({ -16, 16 }) do
 			P(ext, "LanternPost", V(0.4, 9, 0.4), V(x, 4.5, 26), C.darkWood, M.Wood)
@@ -1020,6 +1250,23 @@ local CafeWorld = (function()
 		Build.boundary(ext, V(170, 40, 1), V(0, 20, -50))
 		Build.boundary(ext, V(1, 40, 150), V(-85, 20, 25))
 		Build.boundary(ext, V(1, 40, 150), V(85, 20, 25))
+
+		-- Lantern strings over the plaza
+		local lanternColors = { Color3.fromRGB(255, 150, 170), Color3.fromRGB(255, 225, 170), Color3.fromRGB(255, 120, 120) }
+		for _, z in ipairs({ 32, 52, 72 }) do
+			Build.lanternString(ext, V(-24, 13, z), V(24, 13, z), 9, lanternColors)
+			for _, x in ipairs({ -24, 24 }) do
+				P(ext, "StringPost", V(0.5, 13, 0.5), V(x, 6.5, z), C.darkWood, M.Wood)
+			end
+		end
+		Build.fireflies(ext, V(150, 10, 60), V(0, 6, 65), 8)
+
+		-- Rain (only switched on for the later days). Four boxes so it doesn't rain inside.
+		refs.rain = {}
+		for _, box in ipairs({ { V(170, 1, 76), V(0, 60, 61) }, { V(170, 1, 26), V(0, 60, -37) }, { V(52, 1, 46), V(-58, 60, 0) }, { V(52, 1, 46), V(58, 60, 0) } }) do
+			local _, emitter = Build.rain(ext, box[1], box[2])
+			table.insert(refs.rain, emitter)
+		end
 
 		refs.outsideSpawn = CFrame.lookAt(V(0, 3, 44), V(0, 3, 0))
 		refs.miloSpot = V(5, 0, 34)
@@ -1070,7 +1317,15 @@ local CafeWorld = (function()
 		-- The painted "window"
 		P(room, "WindowFrame", V(8.6, 5.6, 0.3), O + V(4, 7, -14.85), C.white, M.Wood)
 		local sky = P(room, "Window", V(8, 5, 0.2), O + V(4, 7, -14.7), Color3.fromRGB(165, 210, 255))
-		Build.sign(sky, "☀️     ☁️\n   ☁️", Enum.NormalId.Back, { bg = Color3.fromRGB(165, 210, 255) })
+		local skyGui = Build.make("SurfaceGui", { Face = Enum.NormalId.Back, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 40 }, sky)
+		local paint = Build.make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(165, 210, 255), BorderSizePixel = 0 }, skyGui)
+		Build.make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(140, 195, 250), Color3.fromRGB(215, 235, 255)) }, paint)
+		local sun = Build.make("Frame", { Size = UDim2.fromScale(0.16, 0.26), Position = UDim2.fromScale(0.72, 0.15), BackgroundColor3 = Color3.fromRGB(255, 236, 150), BorderSizePixel = 0 }, paint)
+		Build.make("UICorner", { CornerRadius = UDim.new(1, 0) }, sun)
+		for _, cloud in ipairs({ { 0.1, 0.25, 0.3 }, { 0.35, 0.55, 0.26 }, { 0.6, 0.62, 0.2 } }) do
+			local puff = Build.make("Frame", { Size = UDim2.fromScale(cloud[3], 0.16), Position = UDim2.fromScale(cloud[1], cloud[2]), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0 }, paint)
+			Build.make("UICorner", { CornerRadius = UDim.new(1, 0) }, puff)
+		end
 		for _, dx in ipairs({ -4.8, 4.8 }) do
 			P(room, "Curtain", V(1.4, 6.2, 0.4), O + V(4 + dx, 7, -14.5), Color3.fromRGB(255, 180, 200), M.Fabric)
 		end
@@ -1078,7 +1333,7 @@ local CafeWorld = (function()
 
 		-- Calendar
 		local calendar = P(room, "Calendar", V(0.2, 4, 3), O + V(14.85, 7, -6), Color3.new(1, 1, 1))
-		Build.sign(calendar, "📅\nDAY 1 ♡", Enum.NormalId.Left, { bg = Color3.new(1, 1, 1) })
+		Build.sign(calendar, "DECEMBER\n\nDay One ♡", Enum.NormalId.Left, { bg = Color3.new(1, 1, 1), color = Color3.fromRGB(200, 80, 120) })
 		prompts.calendar = Build.prompt(calendar, "Read", "Calendar")
 
 		-- Desk with a locked drawer
@@ -1091,8 +1346,12 @@ local CafeWorld = (function()
 		prompts.drawer = Build.prompt(drawer, "Open drawer", "Desk")
 
 		-- Wall of polaroids
-		local cork = P(room, "Polaroids", V(0.2, 4.5, 8), O + V(-14.85, 7, 6), Color3.fromRGB(205, 165, 125))
-		Build.sign(cork, "📷 📷 📷\n📷 📷 📷", Enum.NormalId.Right, { bg = Color3.fromRGB(205, 165, 125) })
+		local cork = P(room, "Polaroids", V(0.2, 4.5, 8), O + V(-14.85, 7, 6), Color3.fromRGB(205, 165, 125), M.Cardboard)
+		for k = 0, 5 do
+			local photo = P(room, "Photo", V(0.08, 1.5, 1.25), O + V(-14.72, 6.1 + (k // 3) * 1.9, 3.6 + (k % 3) * 2.4), Color3.new(1, 1, 1))
+			photo.CFrame = photo.CFrame * CFrame.Angles(math.rad((k % 2 == 0) and 6 or -5), 0, 0)
+			Build.polaroid(photo, Enum.NormalId.Right, ({ Color3.fromRGB(80, 90, 120), Color3.fromRGB(255, 220, 200), Color3.fromRGB(60, 60, 80) })[k % 3 + 1], false)
+		end
 		prompts.polaroids = Build.prompt(cork, "Look", "Photos")
 
 		-- Fairy lights
@@ -1172,16 +1431,19 @@ local CafeWorld = (function()
 		end
 
 		if head then
-			local gui = Build.make("BillboardGui", { Name = "Bubble", Size = UDim2.fromOffset(120, 50), StudsOffset = V(0, 3.2, 0), MaxDistance = 60 }, head)
-			Build.make("TextLabel", {
+			local gui = Build.make("BillboardGui", { Name = "Bubble", Size = UDim2.fromOffset(190, 46), StudsOffset = V(0, 3.4, 0), MaxDistance = 60, Enabled = false }, head)
+			local pill = Build.make("TextLabel", {
 				Name = "Text",
 				Size = UDim2.fromScale(1, 1),
-				BackgroundTransparency = 1,
+				BackgroundColor3 = Color3.fromRGB(255, 248, 242),
 				Text = "",
 				TextScaled = true,
-				Font = Enum.Font.FredokaOne,
-				TextColor3 = Color3.new(1, 1, 1),
+				Font = Build.SOFT,
+				TextColor3 = Color3.fromRGB(120, 70, 90),
 			}, gui)
+			Build.make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, pill)
+			Build.make("UIStroke", { Color = Color3.fromRGB(240, 160, 190), Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, pill)
+			Build.make("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12), PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6) }, pill)
 		end
 
 		local start = ground + V(0, 3.2, 0)
@@ -1201,6 +1463,7 @@ local CafeWorld = (function()
 		local bubble = head and head:FindFirstChild("Bubble")
 		if bubble then
 			bubble.Text.Text = text or ""
+			bubble.Enabled = text ~= nil and text ~= ""
 		end
 	end
 
@@ -1263,7 +1526,7 @@ local CafeWorld = (function()
 
 		refs.model = model
 		refs.npcFolder = Build.make("Folder", { Name = "NPCs" }, model)
-		refs.theo = CafeWorld.makeCharacter("Theo ☕", "theo", refs.theoSpot, V(0, 0, 1), model)
+		refs.theo = CafeWorld.makeCharacter("Theo", "theo", refs.theoSpot, V(0, 0, 1), model)
 		CafeWorld.anchor(refs.theo, true)
 		return refs
 	end
@@ -1279,9 +1542,15 @@ end)()
 local Lobby = (function()
 	--[[
 		Lobby
-		Builds "Sakura Street": the Japan-themed lobby where you wait for friends.
-		There are 4 little party cafés (for 2, 3, 4 and 5 players).
-		Walk into one to join it.
+		"Sakura Street": a little lantern festival at dusk.
+
+			- Spawn plaza with a notice board (read the posters...)
+			- Festival street with stalls: Sakura Goods (shop), Premium (gamepasses),
+			  free snacks (taiyaki, dango, ramune)
+			- A shrine with a bell and fortune papers (omikuji)
+			- A koi pond with a bridge. You can feed the koi.
+			- Glowing petals to collect everywhere (spend them at Sakura Goods)
+			- Four party cafés for 2-5 players
 	]]
 
 	local Build = Build -- (already loaded above)
@@ -1294,162 +1563,403 @@ local Lobby = (function()
 
 	local PINK = Color3.fromRGB(255, 205, 220)
 	local CREAM = Color3.fromRGB(255, 246, 235)
-	local WOOD = Color3.fromRGB(150, 105, 80)
 	local DARK_WOOD = Color3.fromRGB(100, 70, 55)
-	local STONE = Color3.fromRGB(215, 205, 195)
-	local TEXT = Color3.fromRGB(190, 85, 125)
+	local STONE = Color3.fromRGB(205, 196, 188)
+	local PATH = Color3.fromRGB(196, 188, 180)
+	local TEXT = Color3.fromRGB(150, 70, 100)
+	local LANTERNS = { Color3.fromRGB(255, 150, 170), Color3.fromRGB(255, 226, 170), Color3.fromRGB(255, 120, 120), Color3.fromRGB(250, 245, 235) }
 
-	local HUT_SIZES = { 2, 3, 4, 5 }
+	local HUTS = { { 2, "Table for Two" }, { 3, "Table for Three" }, { 4, "Table for Four" }, { 5, "Table for Five" } }
 
-	local function buildTerrain()
-		local terrain = workspace.Terrain
-		terrain:FillBlock(CFrame.new(0, -6, 0), V(420, 12, 420), M.Grass)
-		-- pond
-		terrain:FillBlock(CFrame.new(-75, -2, 30), V(44, 4, 34), M.Water)
-		terrain:FillBlock(CFrame.new(-75, -4.5, 30), V(44, 1, 34), M.Sand)
-		-- mountains in the distance
-		for i, x in ipairs({ -170, -40, 90, 200 }) do
-			local radius = 95 + (i % 2) * 25
-			local center = V(x, -40, -290)
-			terrain:FillBall(center, radius, M.Rock)
-			terrain:FillBall(center + V(0, radius * 0.72, 0), radius * 0.38, M.Snow)
+	local function stoneRow(parent, from, to, width)
+		local dir = to - from
+		local steps = math.floor(dir.Magnitude / 4.5)
+		for i = 0, steps do
+			local pos = from + dir.Unit * (i * 4.5)
+			local jitter = ((i * 37) % 7 - 3) * 0.08
+			P(parent, "PathStone", V(width, 0.4, 3.6), CFrame.lookAt(pos + V(jitter, 0.1, 0), pos + dir + V(0, 0.1, 0)), PATH, M.Slate)
 		end
 	end
 
-	local function buildHut(parent, center, capacity)
+	local function buildTerrain()
+		local terrain = workspace:FindFirstChildOfClass("Terrain")
+		if not terrain then
+			return false
+		end
+		terrain:FillBlock(CFrame.new(0, -6, 0), V(420, 12, 420), M.Grass)
+		terrain:FillBlock(CFrame.new(-78, -2, 30), V(48, 4, 38), M.Water)
+		terrain:FillBlock(CFrame.new(-78, -4.5, 30), V(48, 1, 38), M.Sand)
+		for i, x in ipairs({ -170, -40, 90, 200 }) do
+			local radius = 95 + (i % 2) * 25
+			local center = V(x, -40, -300)
+			terrain:FillBall(center, radius, M.Rock)
+			terrain:FillBall(center + V(0, radius * 0.72, 0), radius * 0.38, M.Snow)
+		end
+		return true
+	end
+
+	---------------------------------------------------------------------
+	-- Party cafés
+	---------------------------------------------------------------------
+
+	local function buildHut(parent, center, capacity, name)
 		local hut = Build.make("Model", { Name = "PartyCafe_" .. capacity }, parent)
 		local c = center
+		local wall = Color3.fromRGB(250, 222, 230)
 
-		P(hut, "Floor", V(18, 1, 14), c + V(0, 0.1, 0), Color3.fromRGB(200, 150, 115), M.WoodPlanks)
-		P(hut, "BackWall", V(18, 11, 1), c + V(0, 5.6, -6.5), PINK, M.Plaster)
-		P(hut, "SideWallL", V(1, 11, 14), c + V(-8.5, 5.6, 0), PINK, M.Plaster)
-		P(hut, "SideWallR", V(1, 11, 14), c + V(8.5, 5.6, 0), PINK, M.Plaster)
-		P(hut, "PillarL", V(3, 8, 1), c + V(-7.5, 4.6, 6.5), PINK, M.Plaster)
-		P(hut, "PillarR", V(3, 8, 1), c + V(7.5, 4.6, 6.5), PINK, M.Plaster)
-		local lintel = P(hut, "Lintel", V(18, 3, 1), c + V(0, 10.1, 6.5), CREAM, M.Wood)
-		Build.sign(lintel, "🌸 Café for " .. capacity .. " 🌸", Enum.NormalId.Back, { font = Enum.Font.Kalam, color = TEXT })
+		P(hut, "Step", V(14, 0.5, 2), c + V(0, 0.05, 8), STONE, M.Slate)
+		P(hut, "Floor", V(18, 1, 14), c + V(0, 0.1, 0), Color3.fromRGB(196, 146, 112), M.WoodPlanks)
+		P(hut, "BackWall", V(18, 11, 1), c + V(0, 5.6, -6.5), wall, M.Plaster)
+		P(hut, "SideWallL", V(1, 11, 14), c + V(-8.5, 5.6, 0), wall, M.Plaster)
+		P(hut, "SideWallR", V(1, 11, 14), c + V(8.5, 5.6, 0), wall, M.Plaster)
+		P(hut, "Wainscot", V(17, 3, 0.3), c + V(0, 2, -5.9), CREAM, M.Wood)
+		P(hut, "PillarL", V(3, 8, 1), c + V(-7.5, 4.6, 6.5), wall, M.Plaster)
+		P(hut, "PillarR", V(3, 8, 1), c + V(7.5, 4.6, 6.5), wall, M.Plaster)
+		local lintel = P(hut, "Lintel", V(18, 3, 1), c + V(0, 10.1, 6.5), Color3.fromRGB(80, 56, 46), M.Wood)
+		Build.sign(lintel, name, Enum.NormalId.Back, { color = Color3.fromRGB(255, 232, 214) })
 
-		-- roof
 		P(hut, "Roof", V(21, 1, 17), c + V(0, 12, 0), DARK_WOOD, M.WoodPlanks)
 		P(hut, "RoofTop", V(15, 1, 11), c + V(0, 13, 0), DARK_WOOD, M.WoodPlanks)
 		P(hut, "Ridge", V(16, 0.6, 1.2), c + V(0, 13.8, 0), Color3.fromRGB(70, 50, 40), M.Wood)
 
-		-- noren curtains
 		for i = -1, 1 do
-			local panel = P(hut, "Noren", V(3.9, 2.4, 0.08), c + V(i * 4, 7.4, 7.05), Color3.fromRGB(255, 170, 195), M.Fabric, { CanCollide = false })
+			local panel = P(hut, "Noren", V(3.9, 2.4, 0.08), c + V(i * 4, 7.4, 7.05), Color3.fromRGB(235, 140, 170), M.Fabric, { CanCollide = false })
 			Build.sign(panel, ({ "カ", "フ", "ェ" })[i + 2], Enum.NormalId.Back, { color = Color3.new(1, 1, 1) })
 		end
 
-		-- inside: a rug, a table and chairs, a lamp
-		local rug = P(hut, "Rug", V(13, 0.1, 9), c + V(0, 0.65, 0), Color3.fromRGB(255, 230, 238), M.Fabric)
-		Build.sign(rug, "♡ wait here for friends ♡", Enum.NormalId.Top, { color = TEXT })
-		Build.roundTable(hut, c + V(0, 0.6, -2))
+		-- Inside: a cozy table, a window painting, a lamp
+		local rug = P(hut, "Rug", V(13, 0.1, 9), c + V(0, 0.65, 0), Color3.fromRGB(255, 232, 238), M.Fabric)
+		Build.sign(rug, "wait here for your friends", Enum.NormalId.Top, { color = TEXT })
+		Build.roundTable(hut, c + V(0, 0.6, -2.5))
 		for side = -1, 1, 2 do
-			local pos = c + V(3.6 * side, 0.6, -2)
-			Build.chair(hut, CFrame.lookAt(pos, c + V(0, 0.6, -2)), side < 0 and Color3.fromRGB(255, 225, 140) or Color3.fromRGB(175, 210, 255))
+			local pos = c + V(3.6 * side, 0.6, -2.5)
+			Build.chair(hut, CFrame.lookAt(pos, c + V(0, 0.6, -2.5)), side < 0 and Color3.fromRGB(255, 225, 150) or Color3.fromRGB(185, 212, 255))
 		end
+		Build.cylinder(hut, "Candle", 0.6, 0.4, c + V(0, 4.2, -2.5), CREAM)
+		local flame = Build.ball(hut, "Flame", 0.28, c + V(0, 4.95, -2.5), Color3.fromRGB(255, 200, 120), M.Neon, { CanCollide = false })
+		Build.light(flame, 0.8, 10, Color3.fromRGB(255, 180, 110))
 		local lamp = Build.ball(hut, "Lamp", 1.2, c + V(0, 9.5, 0), Color3.fromRGB(255, 235, 205), M.Neon, { CanCollide = false })
 		Build.light(lamp, 1, 18, Color3.fromRGB(255, 214, 170), true)
-		Build.paperLantern(hut, c + V(-9.6, 8.6, 7.6))
-		Build.paperLantern(hut, c + V(9.6, 8.6, 7.6))
+		Build.paperLantern(hut, c + V(-9.6, 8.6, 7.6), LANTERNS[1])
+		Build.paperLantern(hut, c + V(9.6, 8.6, 7.6), LANTERNS[1])
 
-		-- invisible zone: standing in here = you joined
 		local zone = P(hut, "Zone", V(15, 9, 12), c + V(0, 5, 0.5), Color3.new(1, 1, 1), M.SmoothPlastic, { Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false })
-		local status = Build.label(lintel, "0/" .. capacity .. " players", 6, 260, 56)
+		local status = Build.label(lintel, "0 / " .. capacity, 6, 220, 48)
 
 		return { capacity = capacity, zone = zone, status = status, model = hut }
 	end
 
-	function Lobby.build()
+	---------------------------------------------------------------------
+	-- Shrine
+	---------------------------------------------------------------------
+
+	local function buildShrine(parent, center, refs)
+		local shrine = Build.make("Model", { Name = "Shrine" }, parent)
+		local red = Color3.fromRGB(200, 55, 45)
+		local c = center
+
+		-- stone platform + steps
+		P(shrine, "Platform", V(30, 1.2, 26), c + V(0, 0.6, 0), STONE, M.Slate)
+		for i = 0, 2 do
+			P(shrine, "Step", V(10, 0.4, 1.6), c + V(-16 - i * 1.6, 1.0 - i * 0.4, 0) , STONE, M.Slate)
+		end
+
+		-- the shrine building (faces west, toward the festival)
+		local base = c + V(6, 1.2, 0)
+		P(shrine, "Floor", V(12, 1, 14), base + V(0, 0.5, 0), Color3.fromRGB(140, 100, 75), M.WoodPlanks)
+		for _, x in ipairs({ -5.5, 5.5 }) do
+			for _, z in ipairs({ -6.5, 6.5 }) do
+				Build.cylinder(shrine, "Pillar", 9, 0.9, base + V(x, 1, z), red, M.SmoothPlastic)
+			end
+		end
+		P(shrine, "BackWall", V(0.6, 8, 13), base + V(5.5, 5, 0), Color3.fromRGB(240, 230, 215), M.Plaster)
+		P(shrine, "Roof", V(16, 1.2, 18), base + V(0, 10.6, 0), Color3.fromRGB(55, 45, 45), M.Slate)
+		P(shrine, "Roof2", V(12, 1, 14), base + V(0, 11.6, 0), Color3.fromRGB(55, 45, 45), M.Slate)
+		P(shrine, "Beam", V(0.8, 0.8, 14), base + V(-5.5, 9.4, 0), red)
+
+		-- bell + rope
+		local bell = Build.ball(shrine, "Bell", 1.6, base + V(-5.2, 8.2, 0), Color3.fromRGB(215, 175, 90), M.Metal)
+		P(shrine, "Rope", V(0.35, 5.5, 0.35), base + V(-5.6, 4.6, 0), Color3.fromRGB(230, 70, 60), M.Fabric, { CanCollide = false })
+		local box = P(shrine, "OfferingBox", V(2.4, 2, 4), base + V(-4, 2, 0), Color3.fromRGB(120, 80, 55), M.Wood)
+		refs.bell = bell
+		refs.bellPrompt = Build.prompt(box, "Ring the bell", "Shrine", 0, 10)
+
+		-- omikuji (fortune papers)
+		local omikuji = P(shrine, "OmikujiBox", V(2, 3, 2), c + V(-6, 2.7, 9), red, M.Wood)
+		local sign = P(shrine, "OmikujiSign", V(2.6, 1, 0.2), c + V(-6, 4.8, 9), CREAM, M.Wood)
+		sign.CFrame = CFrame.lookAt(sign.Position, sign.Position + V(-1, 0, 0))
+		Build.sign(sign, "おみくじ", Enum.NormalId.Front, { color = red })
+		refs.fortunePrompt = Build.prompt(omikuji, "Draw a fortune", "Omikuji", 0.5, 10)
+
+		-- a rack full of tied fortunes
+		P(shrine, "RackTop", V(0.3, 0.3, 8), c + V(-8, 5, -9), DARK_WOOD, M.Wood)
+		P(shrine, "RackPost", V(0.4, 4.5, 0.4), c + V(-8, 3.5, -12.8), DARK_WOOD, M.Wood)
+		P(shrine, "RackPost", V(0.4, 4.5, 0.4), c + V(-8, 3.5, -5.2), DARK_WOOD, M.Wood)
+		for k = 0, 13 do
+			P(shrine, "Paper", V(0.1, 0.9, 0.3), c + V(-8, 4.4, -12.4 + k * 0.55), Color3.new(1, 1, 1), M.SmoothPlastic, { CanCollide = false })
+		end
+
+		Build.stoneLantern(shrine, c + V(-12, 1.2, -8))
+		Build.stoneLantern(shrine, c + V(-12, 1.2, 8))
+		Build.sakuraTree(shrine, c + V(4, 1.2, -16), 1.3, 99)
+		Build.sakuraTree(shrine, c + V(4, 1.2, 16), 1.2, 98)
+
+		-- torii in front, turned to face the path
+		local torii = Build.torii(shrine, c + V(-22, 0, 0), 10, 13)
+		torii.WorldPivot = CFrame.new(c + V(-22, 0, 0))
+		torii:PivotTo(CFrame.new(c + V(-22, 0, 0)) * CFrame.Angles(0, math.rad(90), 0))
+	end
+
+	---------------------------------------------------------------------
+	-- Koi pond
+	---------------------------------------------------------------------
+
+	local function buildPond(parent, center, refs)
+		local pond = Build.make("Model", { Name = "Pond" }, parent)
+		local c = center
+		local bridgeColor = Color3.fromRGB(200, 60, 50)
+
+		-- rocks around the edge
+		for k = 0, 21 do
+			local angle = k / 22 * math.pi * 2
+			local pos = c + V(math.cos(angle) * 25, 0.3, math.sin(angle) * 20)
+			Build.ball(pond, "Rock", 2 + (k % 3) * 0.7, pos, Color3.fromRGB(150, 145, 140), M.Rock)
+		end
+
+		-- arched red bridge
+		for i = -5, 5 do
+			local z = i * 3.6
+			local y = 1.6 + math.cos(i / 5 * math.pi / 2) * 2.2
+			P(pond, "BridgeDeck", V(6, 0.5, 3.8), c + V(0, y, z), Color3.fromRGB(150, 100, 72), M.WoodPlanks)
+			for _, dx in ipairs({ -3, 3 }) do
+				P(pond, "BridgePost", V(0.4, 2.4, 0.4), c + V(dx, y + 1.2, z), bridgeColor)
+			end
+		end
+		for _, dx in ipairs({ -3, 3 }) do
+			for i = -5, 4 do
+				local y1 = 1.6 + math.cos(i / 5 * math.pi / 2) * 2.2 + 2.3
+				local y2 = 1.6 + math.cos((i + 1) / 5 * math.pi / 2) * 2.2 + 2.3
+				local a, b = c + V(dx, y1, i * 3.6), c + V(dx, y2, (i + 1) * 3.6)
+				P(pond, "BridgeRail", V(0.3, 0.3, (b - a).Magnitude), CFrame.lookAt((a + b) / 2, b), bridgeColor)
+			end
+		end
+
+		-- lily pads + lotus flowers
+		for k = 1, 10 do
+			local pos = c + V(((k * 53) % 36) - 18, 0.05, ((k * 29) % 28) - 14)
+			if math.abs(pos.X - c.X) > 4 then
+				Build.cylinder(pond, "LilyPad", 0.08, 2.4, pos, Color3.fromRGB(110, 170, 100), M.SmoothPlastic, { CanCollide = false })
+				if k % 2 == 0 then
+					Build.ball(pond, "Lotus", 0.8, pos + V(0, 0.35, 0), Color3.fromRGB(255, 190, 210), M.SmoothPlastic, { CanCollide = false })
+				end
+			end
+		end
+
+		-- little dock with a sign for feeding the koi
+		local dock = P(pond, "Dock", V(6, 0.5, 5), c + V(22, 0.6, -10), Color3.fromRGB(150, 100, 72), M.WoodPlanks)
+		refs.koiPrompt = Build.prompt(dock, "Feed the koi", "Koi Pond", 0.5, 10)
+
+		-- koi fish
+		refs.koi = {}
+		local colors = { Color3.fromRGB(255, 130, 50), Color3.new(1, 1, 1), Color3.fromRGB(255, 160, 70), Color3.fromRGB(240, 70, 50), Color3.fromRGB(255, 240, 220), Color3.fromRGB(255, 120, 40) }
+		for i, color in ipairs(colors) do
+			local fish = P(pond, "Koi", V(0.7, 0.35, 2), c + V(0, -0.5, 0), color, M.SmoothPlastic, { CanCollide = false, CanQuery = false, CanTouch = false })
+			table.insert(refs.koi, { part = fish, radius = 8 + i * 1.6, speed = 0.25 + (i % 3) * 0.08, phase = i * 1.1 })
+		end
+		refs.pondCenter = c
+		refs.dockSpot = c + V(19, -0.5, -10)
+
+		Build.fireflies(pond, V(60, 8, 50), c + V(0, 5, 0), 10)
+		for _, z in ipairs({ -26, 26 }) do
+			P(pond, "BenchSeat", V(6, 0.5, 2), c + V(30, 1.7, z), Color3.fromRGB(150, 100, 72), M.Wood)
+			P(pond, "BenchLegs", V(5, 1.5, 1.6), c + V(30, 0.75, z), Color3.fromRGB(90, 65, 50), M.Wood)
+		end
+	end
+
+	---------------------------------------------------------------------
+	-- The whole lobby
+	---------------------------------------------------------------------
+
+	function Lobby.build(StoryData)
 		local old = workspace:FindFirstChild("SakuraLobby")
 		if old then
 			old:Destroy()
 		end
 		local lobby = Build.make("Model", { Name = "SakuraLobby" }, workspace)
-		buildTerrain()
+		local refs = { snacks = {}, petals = {} }
 
-		-- Spawn: a round stone platform
+		if not buildTerrain() then
+			P(lobby, "Ground", V(420, 2, 420), V(0, -1, 0), Color3.fromRGB(110, 160, 90), M.Grass)
+		end
+
+		-- Spawn plaza
 		Build.cylinder(lobby, "SpawnCircle", 0.6, 30, V(0, -0.3, 95), STONE, M.Slate)
-		Build.cylinder(lobby, "SpawnInner", 0.62, 22, V(0, -0.3, 95), Color3.fromRGB(235, 222, 210), M.Marble)
+		Build.cylinder(lobby, "SpawnInner", 0.62, 22, V(0, -0.3, 95), Color3.fromRGB(232, 220, 208), M.Marble)
+		Build.cylinder(lobby, "SpawnPattern", 0.64, 8, V(0, -0.3, 95), Color3.fromRGB(240, 190, 205), M.Marble)
 		Build.make("SpawnLocation", {
-			Name = "LobbySpawn",
-			Size = V(10, 1, 10),
-			Position = V(0, -0.2, 95),
-			Anchored = true,
-			Neutral = true,
-			Transparency = 1,
-			CanCollide = false,
-			Duration = 0,
+			Name = "LobbySpawn", Size = V(10, 1, 10), Position = V(0, -0.2, 95), Anchored = true,
+			Neutral = true, Transparency = 1, CanCollide = false, Duration = 0,
 		}, lobby)
-
-		local welcome = P(lobby, "WelcomeSign", V(14, 4, 0.5), V(-17, 5, 82), CREAM, M.Wood)
-		Build.sign(welcome, "🌸 Sakura Street 🌸\nwalk into a café to play with friends!", Enum.NormalId.Back, { font = Enum.Font.Kalam, color = TEXT })
-		for _, x in ipairs({ -23.6, -10.4 }) do
-			P(lobby, "SignPost", V(0.6, 7, 0.6), V(x, 3.5, 82), DARK_WOOD, M.Wood)
+		for k = 0, 5 do
+			local angle = k / 6 * math.pi * 2
+			Build.stoneLantern(lobby, V(math.cos(angle) * 17, 0, 95 + math.sin(angle) * 17))
 		end
 
-		-- Stone path north + a path past the cafés
-		local path = Build.make("Model", { Name = "Path" }, lobby)
-		for z = 80, -36, -4.5 do
-			P(path, "Stone", V(8, 0.4, 3.6), V(((z * 3) % 5 - 2) * 0.15, 0.1, z), Color3.fromRGB(200, 192, 185), M.Slate)
-		end
-		for x = -64, 64, 4.5 do
-			P(path, "Stone", V(3.6, 0.4, 8), V(x, 0.1, -34), Color3.fromRGB(200, 192, 185), M.Slate)
+		-- Notice board (read the posters)
+		local boardPos = V(-12, 0, 84)
+		P(lobby, "BoardPostL", V(0.5, 8, 0.5), boardPos + V(0, 4, -5), DARK_WOOD, M.Wood)
+		P(lobby, "BoardPostR", V(0.5, 8, 0.5), boardPos + V(0, 4, 5), DARK_WOOD, M.Wood)
+		P(lobby, "BoardRoof", V(2.4, 0.4, 11.4), boardPos + V(0, 8.2, 0), Color3.fromRGB(70, 50, 42), M.WoodPlanks)
+		local board = P(lobby, "NoticeBoard", V(0.4, 5, 10), boardPos + V(0, 4.8, 0), Color3.fromRGB(190, 150, 110), M.Cardboard)
+		refs.noticePrompt = Build.prompt(board, "Read", "Notice Board")
+		for i, notice in ipairs(StoryData.Notices) do
+			local paper = P(lobby, "Poster", V(0.1, 3.4, 2.8), boardPos + V(0.25, 4.8, -3.3 + (i - 1) * 3.3), Color3.fromRGB(252, 248, 238))
+			paper.CFrame = paper.CFrame * CFrame.Angles(math.rad(({ -3, 2, -1 })[i]), 0, 0)
+			local gui = Build.make("SurfaceGui", { Face = Enum.NormalId.Right, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 60 }, paper)
+			Build.make("TextLabel", { Size = UDim2.fromScale(0.9, 0.22), Position = UDim2.fromScale(0.05, 0.04), BackgroundTransparency = 1, Text = notice.title, TextScaled = true, Font = Build.SERIF, TextColor3 = (notice.title == "MISSING") and Color3.fromRGB(170, 30, 40) or TEXT }, gui)
+			if notice.title == "MISSING" then
+				Build.make("Frame", { Size = UDim2.fromScale(0.5, 0.3), Position = UDim2.fromScale(0.25, 0.27), BackgroundColor3 = Color3.fromRGB(70, 70, 80), BorderSizePixel = 0 }, gui)
+			end
+			Build.make("TextLabel", { Size = UDim2.fromScale(0.9, notice.title == "MISSING" and 0.36 or 0.66), Position = UDim2.fromScale(0.05, notice.title == "MISSING" and 0.6 or 0.28), BackgroundTransparency = 1, Text = notice.body, TextScaled = true, Font = Build.HAND, TextColor3 = Color3.fromRGB(70, 60, 60) }, gui)
+			Build.ball(lobby, "Pin", 0.3, paper.Position + V(0.15, 1.5, 0), LANTERNS[i], M.SmoothPlastic, { CanCollide = false })
 		end
 
-		Build.torii(lobby, V(0, 0, 64), 14, 16)
-		Build.torii(lobby, V(0, 0, 18), 12, 13)
+		-- Welcome sign
+		local welcome = P(lobby, "WelcomeSign", V(0.5, 3.4, 12), V(13, 5, 84), Color3.fromRGB(80, 56, 46), M.Wood)
+		Build.sign(welcome, "Sakura Street\nlantern festival", Enum.NormalId.Left, { color = Color3.fromRGB(255, 232, 214) })
+		for _, z in ipairs({ 78.6, 89.4 }) do
+			P(lobby, "SignPost", V(0.6, 7, 0.6), V(13, 3.5, z), DARK_WOOD, M.Wood)
+		end
 
-		-- Central plaza with a giant sakura tree
-		Build.cylinder(lobby, "Plaza", 0.5, 34, V(0, -0.25, -6), STONE, M.Slate)
+		-- Main festival street
+		local paths = Build.make("Model", { Name = "Paths" }, lobby)
+		stoneRow(paths, V(0, 0, 80), V(0, 0, -36), 8)
+		stoneRow(paths, V(-66, 0, -34), V(66, 0, -34), 8)
+		stoneRow(paths, V(4, 0, 30), V(52, 0, 30), 5) -- to the shrine
+		stoneRow(paths, V(-4, 0, 30), V(-48, 0, 30), 5) -- to the pond
+
+		Build.torii(lobby, V(0, 0, 76), 14, 16)
+		Build.torii(lobby, V(0, 0, -24), 12, 13)
+
+		-- Stalls along the street
+		local function stall(side, z, name, clothA, clothB)
+			local pos = V(13 * side, 0, z)
+			return Build.stall(lobby, CFrame.lookAt(pos, pos + V(side, 0, 0)), 10, name, clothA, clothB)
+		end
+		local pink, white, red, blue = Color3.fromRGB(255, 170, 195), Color3.fromRGB(255, 250, 245), Color3.fromRGB(220, 70, 70), Color3.fromRGB(150, 185, 235)
+
+		local goods, goodsCounter = stall(-1, 58, "Sakura Goods", pink, white)
+		refs.shopPrompt = Build.prompt(goodsCounter, "Browse", "Sakura Goods", 0, 10)
+		Build.cake(goods, (goodsCounter.CFrame * CFrame.new(-2.5, 1.85, 0)).Position, 0.5)
+		Build.paperLantern(goods, (goodsCounter.CFrame * CFrame.new(2.5, 2.7, 0)).Position, LANTERNS[2])
+
+		local premium, premiumCounter = stall(1, 58, "Premium", Color3.fromRGB(200, 170, 255), white)
+		refs.premiumPrompt = Build.prompt(premiumCounter, "Browse", "Premium Passes", 0, 10)
+		Build.ball(premium, "Orb", 1.2, (premiumCounter.CFrame * CFrame.new(0, 2.4, 0)).Position, Color3.fromRGB(230, 210, 255), M.Neon)
+
+		for _, snack in ipairs({
+			{ -1, 38, "Taiyaki", red, white, "Taiyaki" },
+			{ 1, 38, "Dango", pink, Color3.fromRGB(200, 235, 200), "Dango" },
+			{ -1, 16, "Ramune", blue, white, "Ramune" },
+			{ 1, 16, "Kakigori", Color3.fromRGB(170, 215, 255), white, "Shaved Ice" },
+		}) do
+			local _, counter = stall(snack[1], snack[2], snack[3], snack[4], snack[5])
+			table.insert(refs.snacks, { prompt = Build.prompt(counter, "Take one", snack[6], 0, 10), item = snack[6] })
+		end
+
+		-- Lantern strings + banners over the street
+		for _, z in ipairs({ 68, 48, 27, 6 }) do
+			for _, x in ipairs({ -9, 9 }) do
+				P(lobby, "StringPost", V(0.5, 13, 0.5), V(x, 6.5, z), DARK_WOOD, M.Wood)
+			end
+			Build.lanternString(lobby, V(-9, 13, z), V(9, 13, z), 7, LANTERNS)
+		end
+		for i, z in ipairs({ 72, 52, 35, 10, -12 }) do
+			local text = ({ "まつり", "さくら", "だんご", "おちゃ", "カフェ" })[i]
+			Build.nobori(lobby, V(-6.5, 0, z), text, (i % 2 == 0) and Color3.fromRGB(230, 110, 140) or Color3.fromRGB(200, 60, 70))
+			Build.nobori(lobby, V(5.3, 0, z + 2), text, (i % 2 == 0) and Color3.fromRGB(200, 60, 70) or Color3.fromRGB(230, 110, 140))
+		end
+
+		-- Big sakura in the middle of the café row
+		Build.cylinder(lobby, "TreePlaza", 0.5, 30, V(0, -0.25, -6), STONE, M.Slate)
 		Build.sakuraTree(lobby, V(0, 0, -6), 1.9, 7)
 
-		-- Sakura trees everywhere
+		buildShrine(lobby, V(72, 0, 30), refs)
+		buildPond(lobby, V(-78, 0, 30), refs)
+
+		-- Trees all around
 		local treeSpots = {
-			V(-26, 0, 42), V(26, 0, 46), V(-30, 0, 78), V(30, 0, 82), V(-42, 0, 4), V(42, 0, 0),
-			V(-95, 0, -10), V(95, 0, -20), V(-100, 0, 70), V(90, 0, 70), V(-40, 0, -80), V(0, 0, -85),
-			V(40, 0, -80), V(65, 0, 25), V(-48, 0, 58), V(120, 0, 40), V(-125, 0, 20), V(75, 0, -65), V(-80, 0, -60),
+			V(-26, 0, 70), V(26, 0, 74), V(-34, 0, 96), V(34, 0, 100), V(-36, 0, 4), V(36, 0, 2),
+			V(-110, 0, -10), V(110, 0, -15), V(-110, 0, 80), V(100, 0, 75), V(-40, 0, -82), V(0, 0, -88),
+			V(40, 0, -82), V(-120, 0, 40), V(80, 0, -66), V(-82, 0, -62), V(28, 0, 48), V(-28, 0, 50), V(60, 0, 70), V(-60, 0, 80),
 		}
 		for i, pos in ipairs(treeSpots) do
 			Build.sakuraTree(lobby, pos, 1 + (i % 4) * 0.15, i * 17)
 		end
-
-		-- Stone lanterns along the path
-		for _, z in ipairs({ 54, 34, 8, -20 }) do
+		for _, z in ipairs({ 22, -2, -18 }) do
 			Build.stoneLantern(lobby, V(-7.5, 0, z))
 			Build.stoneLantern(lobby, V(7.5, 0, z))
 		end
+		Build.fireflies(lobby, V(180, 12, 140), V(0, 6, 20), 14)
 
-		-- Red bridge over the pond
-		local bridgeColor = Color3.fromRGB(200, 60, 50)
-		P(lobby, "BridgeDeck", V(6, 0.6, 42), V(-75, 0.9, 30), Color3.fromRGB(140, 95, 70), M.WoodPlanks)
-		for _, dx in ipairs({ -3, 3 }) do
-			P(lobby, "BridgeRail", V(0.4, 0.4, 42), V(-75 + dx, 3.2, 30), bridgeColor)
-			for z = 10, 50, 5 do
-				P(lobby, "BridgePost", V(0.5, 2.6, 0.5), V(-75 + dx, 2.1, z), bridgeColor)
+		-- Party cafés
+		refs.huts = {}
+		for i, hut in ipairs(HUTS) do
+			local x = -54 + (i - 1) * 36
+			table.insert(refs.huts, buildHut(lobby, V(x, 0, -52), hut[1], hut[2]))
+		end
+
+		-- Glowing petals to collect
+		local petalFolder = Build.make("Folder", { Name = "Petals" }, lobby)
+		local rng = Random.new(2024)
+		local count = 0
+		while count < 34 do
+			local pos = V(rng:NextNumber(-120, 120), 1.6, rng:NextNumber(-80, 110))
+			local inPond = ((pos.X + 78) / 25) ^ 2 + ((pos.Z - 30) / 20) ^ 2 < 1.1
+			local onStreet = math.abs(pos.X) < 18 and pos.Z > 0 and pos.Z < 75
+			if not inPond and not onStreet then
+				count += 1
+				local petal = P(petalFolder, "Petal", V(1, 0.2, 1.4), CFrame.new(pos) * CFrame.Angles(math.rad(20), rng:NextNumber(0, 6), 0), Color3.fromRGB(255, 160, 200), M.Neon, { CanCollide = false, CastShadow = false })
+				Build.make("ParticleEmitter", { Color = ColorSequence.new(Color3.fromRGB(255, 220, 235)), LightEmission = 1, Size = NumberSequence.new(0.18), Lifetime = NumberRange.new(1, 1.6), Rate = 3, Speed = NumberRange.new(0.6, 1), SpreadAngle = Vector2.new(180, 180) }, petal)
+				table.insert(refs.petals, petal)
 			end
 		end
 
-		-- The party cafés
-		local huts = {}
-		for i, capacity in ipairs(HUT_SIZES) do
-			local x = -54 + (i - 1) * 36
-			table.insert(huts, buildHut(lobby, V(x, 0, -50), capacity))
-		end
+		Build.boundary(lobby, V(340, 60, 1), V(0, 30, 140))
+		Build.boundary(lobby, V(340, 60, 1), V(0, 30, -140))
+		Build.boundary(lobby, V(1, 60, 280), V(-165, 30, 0))
+		Build.boundary(lobby, V(1, 60, 280), V(165, 30, 0))
 
-		-- Invisible walls around the lobby
-		Build.boundary(lobby, V(320, 60, 1), V(0, 30, 140))
-		Build.boundary(lobby, V(320, 60, 1), V(0, 30, -140))
-		Build.boundary(lobby, V(1, 60, 280), V(-160, 30, 0))
-		Build.boundary(lobby, V(1, 60, 280), V(160, 30, 0))
+		lobby:SetAttribute("CameraFocus", V(0, 10, 40))
+		refs.model = lobby
+		refs.spawn = CFrame.lookAt(V(0, 3, 95), V(0, 3, 60))
+		return refs
+	end
 
-		lobby:SetAttribute("CameraFocus", V(0, 12, 10))
-
-		return {
-			model = lobby,
-			huts = huts,
-			spawn = CFrame.lookAt(V(0, 3, 95), V(0, 3, 60)),
-		}
+	-- Koi swim in slow circles. Feeding makes them gather at the dock for a while.
+	function Lobby.animateKoi(refs)
+		task.spawn(function()
+			local t = 0
+			while refs.model.Parent do
+				local dt = task.wait(0.05)
+				t += dt
+				local feeding = refs.feedUntil and os.clock() < refs.feedUntil
+				for _, fish in ipairs(refs.koi) do
+					local angle = t * fish.speed + fish.phase
+					local target
+					if feeding then
+						target = refs.dockSpot + Vector3.new(math.cos(angle * 3) * 2.5, 0, math.sin(angle * 3) * 2.5)
+					else
+						target = refs.pondCenter + Vector3.new(math.cos(angle) * fish.radius, -0.5, math.sin(angle) * fish.radius * 0.7)
+					end
+					local current = fish.part.Position
+					local nextPos = current:Lerp(target, feeding and 0.06 or 0.08)
+					if (nextPos - current).Magnitude > 0.01 then
+						fish.part.CFrame = CFrame.lookAt(nextPos, nextPos + (nextPos - current))
+					end
+				end
+			end
+		end)
 	end
 
 	return Lobby
@@ -1475,7 +1985,8 @@ if not Lighting:FindFirstChildOfClass("Atmosphere") then
 	Build.make("Atmosphere", { Density = 0.3, Offset = 0.2, Color = Color3.fromRGB(255, 215, 225), Decay = Color3.fromRGB(255, 180, 200), Glare = 0.3, Haze = 1.5 }, Lighting)
 end
 
-local LobbyWorld = Lobby.build()
+local LobbyWorld = Lobby.build(StoryData)
+Lobby.animateKoi(LobbyWorld)
 print("[MochiMoon] Lobby built!")
 
 local remotes = Instance.new("Folder")
@@ -1493,6 +2004,7 @@ local EffectRemote = newRemote("Effect") -- S->C: fades, lighting, music, popups
 local LobbyRemote = newRemote("Lobby") -- S->C: party café status
 local MenuRemote = newRemote("Menu") -- C->S: title screen choices
 local ProfileRemote = newRemote("Profile") -- S->C: save info for the title screen
+local ShopRemote = newRemote("Shop") -- C->S: buy things at Sakura Goods
 remotes.Parent = ReplicatedStorage
 
 ---------------------------------------------------------------------
@@ -1513,10 +2025,10 @@ local function newGameData()
 	return { coins = 0, day = 1, theo = 0, milo = 0, upgrades = {}, flags = {} }
 end
 
-local profiles = {} -- player -> { solo = game data or nil, endings = {} }
+local profiles = {} -- player -> { solo, endings, petals, items, passes }
 
 local function loadProfile(player)
-	local profile = { solo = nil, endings = {} }
+	local profile = { solo = nil, endings = {}, petals = 0, items = {}, passes = {} }
 	if store then
 		local ok, saved = pcall(function()
 			return store:GetAsync("player_" .. player.UserId)
@@ -1524,6 +2036,8 @@ local function loadProfile(player)
 		if ok and type(saved) == "table" then
 			profile.solo = saved.solo
 			profile.endings = saved.endings or {}
+			profile.petals = saved.petals or 0
+			profile.items = saved.items or {}
 		elseif not ok then
 			warn("[MochiMoon] Couldn't load save (that's normal in Studio unless API access is on):", saved)
 		end
@@ -1537,7 +2051,7 @@ local function saveProfile(player)
 		return
 	end
 	local ok, err = pcall(function()
-		store:SetAsync("player_" .. player.UserId, { solo = profile.solo, endings = profile.endings })
+		store:SetAsync("player_" .. player.UserId, { solo = profile.solo, endings = profile.endings, petals = profile.petals, items = profile.items })
 	end)
 	if not ok then
 		warn("[MochiMoon] Couldn't save:", err)
@@ -1558,6 +2072,305 @@ local function sendProfile(player)
 		endings = found,
 		totalEndings = #StoryData.EndingOrder,
 	})
+end
+
+---------------------------------------------------------------------
+-- Petals, items, gamepasses
+---------------------------------------------------------------------
+
+local M = Enum.Material
+
+local function whisper(player, text)
+	EffectRemote:FireClient(player, "whisper", text)
+end
+
+local function lobbyTalk(player, lines)
+	-- Lobby dialogue doesn't pause anything, so we don't wait for an answer
+	EffectRemote:FireClient(player, "lobbyDialogue", lines)
+end
+
+local function updateLeaderstats(player)
+	local stats = player:FindFirstChild("leaderstats")
+	local profile = profiles[player]
+	if stats and profile then
+		stats.Petals.Value = profile.petals
+	end
+end
+
+local function addPetals(player, amount, reason)
+	local profile = profiles[player]
+	if not profile then
+		return
+	end
+	if profile.passes.vip then
+		amount *= 2
+	end
+	profile.petals += amount
+	updateLeaderstats(player)
+	EffectRemote:FireClient(player, "popup", "+" .. amount .. " petals" .. (reason and ("  ·  " .. reason) or ""))
+	EffectRemote:FireClient(player, "petals", profile.petals)
+end
+
+local function weldTo(part, target)
+	Build.make("WeldConstraint", { Part0 = part, Part1 = target }, part)
+end
+
+local function toolPart(tool, name, size, cf, color, material, shape)
+	return Build.part(tool, name, size, cf, color, material or M.SmoothPlastic, { Anchored = false, CanCollide = false, Massless = name ~= "Handle", Shape = shape })
+end
+
+local function makeFlashlight()
+	local tool = Build.make("Tool", { Name = "Paper Flashlight", CanBeDropped = false, ToolTip = "Click to turn on and off" })
+	local handle = toolPart(tool, "Handle", Vector3.new(0.45, 0.45, 1.8), CFrame.new(), Color3.fromRGB(255, 205, 220))
+	local head = toolPart(tool, "Head", Vector3.new(0.7, 0.7, 0.5), CFrame.new(0, 0, -1), Color3.fromRGB(255, 240, 245))
+	local lens = toolPart(tool, "Lens", Vector3.new(0.55, 0.55, 0.06), CFrame.new(0, 0, -1.27), Color3.fromRGB(255, 240, 210), M.Glass)
+	weldTo(head, handle)
+	weldTo(lens, handle)
+	local light = Build.make("SpotLight", { Face = Enum.NormalId.Front, Range = 48, Angle = 55, Brightness = 4, Color = Color3.fromRGB(255, 236, 210), Shadows = true, Enabled = false }, lens)
+	tool.Activated:Connect(function()
+		light.Enabled = not light.Enabled
+		lens.Material = light.Enabled and M.Neon or M.Glass
+	end)
+	return tool
+end
+
+local SNACK_LOOKS = {
+	Taiyaki = function(tool)
+		local h = toolPart(tool, "Handle", Vector3.new(0.35, 0.9, 1.6), CFrame.new(), Color3.fromRGB(205, 140, 70))
+		weldTo(toolPart(tool, "Tail", Vector3.new(0.2, 0.8, 0.5), CFrame.new(0, 0, 1), Color3.fromRGB(185, 120, 60)), h)
+		return h
+	end,
+	Dango = function(tool)
+		local h = toolPart(tool, "Handle", Vector3.new(0.12, 0.12, 2.4), CFrame.new(), Color3.fromRGB(170, 120, 80), M.Wood)
+		for i, color in ipairs({ Color3.fromRGB(255, 190, 205), Color3.new(1, 1, 1), Color3.fromRGB(170, 220, 160) }) do
+			weldTo(toolPart(tool, "Ball", Vector3.new(0.55, 0.55, 0.55), CFrame.new(0, 0, -1.3 + i * 0.55), color, M.SmoothPlastic, Enum.PartType.Ball), h)
+		end
+		return h
+	end,
+	Ramune = function(tool)
+		return toolPart(tool, "Handle", Vector3.new(0.5, 1.4, 0.5), CFrame.new(), Color3.fromRGB(150, 210, 240), M.Glass)
+	end,
+	["Shaved Ice"] = function(tool)
+		local h = toolPart(tool, "Handle", Vector3.new(0.7, 0.6, 0.7), CFrame.new(), Color3.new(1, 1, 1))
+		weldTo(toolPart(tool, "Ice", Vector3.new(0.85, 0.85, 0.85), CFrame.new(0, 0.55, 0), Color3.fromRGB(255, 170, 200), M.SmoothPlastic, Enum.PartType.Ball), h)
+		return h
+	end,
+}
+
+local function giveSnack(player, item)
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	if not backpack then
+		return
+	end
+	if backpack:FindFirstChild(item) or (player.Character and player.Character:FindFirstChild(item)) then
+		whisper(player, "You already have one.")
+		return
+	end
+	local tool = Build.make("Tool", { Name = item, CanBeDropped = false, ToolTip = "Click to eat" })
+	SNACK_LOOKS[item](tool)
+	local bites = 3
+	tool.Activated:Connect(function()
+		bites -= 1
+		if bites <= 0 then
+			whisper(player, "That was delicious.")
+			tool:Destroy()
+		else
+			whisper(player, "*nom*")
+		end
+	end)
+	tool.Parent = backpack
+end
+
+local function giveItems(player)
+	local profile = profiles[player]
+	local character = player.Character
+	if not profile or not character then
+		return
+	end
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	if (profile.items.flashlight or profile.passes.flashlight) and backpack
+		and not backpack:FindFirstChild("Paper Flashlight") and not character:FindFirstChild("Paper Flashlight") then
+		makeFlashlight().Parent = backpack
+	end
+
+	local head = character:FindFirstChild("Head")
+	if profile.items.ears and head and not character:FindFirstChild("BunnyEars") then
+		local ears = Build.make("Model", { Name = "BunnyEars" }, character)
+		for _, x in ipairs({ -0.35, 0.35 }) do
+			local ear = Build.part(ears, "Ear", Vector3.new(0.35, 1.2, 0.18), head.CFrame * CFrame.new(x, 1.05, 0) * CFrame.Angles(0, 0, math.rad(x < 0 and 10 or -10)), Color3.fromRGB(255, 225, 235), M.SmoothPlastic, { Anchored = false, CanCollide = false, Massless = true })
+			local inner = Build.part(ears, "Inner", Vector3.new(0.18, 0.85, 0.05), ear.CFrame * CFrame.new(0, 0, -0.08), Color3.fromRGB(255, 170, 195), M.SmoothPlastic, { Anchored = false, CanCollide = false, Massless = true })
+			weldTo(ear, head)
+			weldTo(inner, ear)
+		end
+	end
+
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if profile.items.trail and root and not root:FindFirstChild("PetalTrail") then
+		local a0 = Build.make("Attachment", { Name = "TrailTop", Position = Vector3.new(0, 0.8, 0) }, root)
+		local a1 = Build.make("Attachment", { Name = "TrailBottom", Position = Vector3.new(0, -0.8, 0) }, root)
+		Build.make("Trail", {
+			Name = "PetalTrail", Attachment0 = a0, Attachment1 = a1, Lifetime = 0.7, LightEmission = 0.4,
+			Color = ColorSequence.new(Color3.fromRGB(255, 180, 210), Color3.fromRGB(255, 235, 245)),
+			Transparency = NumberSequence.new(0.3, 1),
+		}, root)
+	end
+
+	if profile.passes.vip then
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			humanoid.DisplayName = player.DisplayName .. " (VIP)"
+		end
+	end
+end
+
+local function shopState(player)
+	local profile = profiles[player]
+	local items = {}
+	for _, item in ipairs(StoryData.ShopItems) do
+		table.insert(items, { id = item.id, name = item.name, price = item.price, desc = item.desc, owned = profile.items[item.id] == true or (item.id == "flashlight" and profile.passes.flashlight == true) })
+	end
+	return { petals = profile.petals, items = items }
+end
+
+ShopRemote.OnServerEvent:Connect(function(player, action, itemId)
+	local profile = profiles[player]
+	if not profile or action ~= "buy" then
+		return
+	end
+	for _, item in ipairs(StoryData.ShopItems) do
+		if item.id == itemId then
+			if profile.items[item.id] then
+				whisper(player, "You already own that.")
+			elseif profile.petals < item.price then
+				whisper(player, "You need " .. (item.price - profile.petals) .. " more petals.")
+			else
+				profile.petals -= item.price
+				profile.items[item.id] = true
+				updateLeaderstats(player)
+				giveItems(player)
+				saveProfile(player)
+				EffectRemote:FireClient(player, "popup", "You got the " .. item.name .. "!")
+			end
+			EffectRemote:FireClient(player, "shop", shopState(player))
+			return
+		end
+	end
+end)
+
+local function checkPasses(player)
+	local profile = profiles[player]
+	for _, pass in ipairs(StoryData.GamePasses) do
+		if pass.id ~= 0 then
+			local ok, owns = pcall(function()
+				return MarketplaceService:UserOwnsGamePassAsync(player.UserId, pass.id)
+			end)
+			if ok and owns then
+				profile.passes[pass.grants] = true
+			end
+		end
+	end
+end
+
+MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, purchased)
+	if not purchased or not profiles[player] then
+		return
+	end
+	for _, pass in ipairs(StoryData.GamePasses) do
+		if pass.id == passId then
+			profiles[player].passes[pass.grants] = true
+			giveItems(player)
+			EffectRemote:FireClient(player, "popup", "Thank you for supporting the café!")
+		end
+	end
+end)
+
+-- Lobby activities
+LobbyWorld.shopPrompt.Triggered:Connect(function(player)
+	if profiles[player] then
+		EffectRemote:FireClient(player, "shop", shopState(player))
+	end
+end)
+
+LobbyWorld.premiumPrompt.Triggered:Connect(function(player)
+	local profile = profiles[player]
+	if not profile then
+		return
+	end
+	local passes = {}
+	for _, pass in ipairs(StoryData.GamePasses) do
+		table.insert(passes, { id = pass.id, name = pass.name, desc = pass.desc, price = pass.price, owned = profile.passes[pass.grants] == true })
+	end
+	EffectRemote:FireClient(player, "premium", passes)
+end)
+
+for _, snack in ipairs(LobbyWorld.snacks) do
+	snack.prompt.Triggered:Connect(function(player)
+		giveSnack(player, snack.item)
+	end)
+end
+
+local fortuneCooldown = {}
+LobbyWorld.fortunePrompt.Triggered:Connect(function(player)
+	if fortuneCooldown[player] and os.clock() - fortuneCooldown[player] < 15 then
+		whisper(player, "Let the spirits rest a moment.")
+		return
+	end
+	fortuneCooldown[player] = os.clock()
+	lobbyTalk(player, {
+		{ text = "You shake the old wooden box. A thin stick slides out, and the shrine keeper hands you a folded paper." },
+		{ speaker = "Note", text = StoryData.Fortunes[math.random(#StoryData.Fortunes)] },
+	})
+end)
+
+local bellBusy = false
+LobbyWorld.bellPrompt.Triggered:Connect(function(player)
+	if bellBusy then
+		return
+	end
+	bellBusy = true
+	local bell = LobbyWorld.bell
+	local start = bell.CFrame
+	for i = 1, 6 do
+		bell.CFrame = start * CFrame.Angles(0, 0, math.rad(((i % 2 == 0) and 1 or -1) * (14 - i * 2)))
+		task.wait(0.12)
+	end
+	bell.CFrame = start
+	whisper(player, "The bell rings softly. You make a wish.")
+	bellBusy = false
+end)
+
+LobbyWorld.koiPrompt.Triggered:Connect(function(player)
+	LobbyWorld.feedUntil = os.clock() + 12
+	whisper(player, "The koi rush over, mouths open.")
+end)
+
+LobbyWorld.noticePrompt.Triggered:Connect(function(player)
+	local lines = {}
+	for _, notice in ipairs(StoryData.Notices) do
+		table.insert(lines, { speaker = "Note", text = notice.title .. ": " .. string.gsub(notice.body, "\n", " ") })
+	end
+	table.insert(lines, { speaker = "You", text = "(The missing poster is new. The tape is still shiny.)" })
+	lobbyTalk(player, lines)
+end)
+
+-- Collecting petals: each one comes back for you after a minute
+local petalTimes = {} -- player -> { [petal] = time collected }
+for _, petal in ipairs(LobbyWorld.petals) do
+	petal.Touched:Connect(function(hit)
+		local character = hit.Parent
+		local player = character and Players:GetPlayerFromCharacter(character)
+		if not player or not profiles[player] then
+			return
+		end
+		petalTimes[player] = petalTimes[player] or {}
+		local last = petalTimes[player][petal]
+		if last and os.clock() - last < 60 then
+			return
+		end
+		petalTimes[player][petal] = os.clock()
+		addPetals(player, 1)
+		EffectRemote:FireClient(player, "hidePetal", petal)
+	end)
 end
 
 ---------------------------------------------------------------------
@@ -1584,10 +2397,6 @@ local function effectAll(session, name, arg)
 	end
 end
 
-local function whisper(player, text)
-	EffectRemote:FireClient(player, "whisper", text)
-end
-
 local function whisperAll(session, text)
 	effectAll(session, "whisper", text)
 end
@@ -1600,8 +2409,8 @@ local function sendHUD(session)
 		HUDRemote:FireClient(player, {
 			coins = d.coins,
 			day = d.day,
-			order = order and (order.emoji .. " " .. order.label) or nil,
-			holding = holding and (holding.emoji .. " " .. holding.label) or nil,
+			order = order and order.label or nil,
+			holding = holding and holding.label or nil,
 			objective = session.objective,
 			timer = session.timer,
 			players = #session.players,
@@ -1802,8 +2611,8 @@ local function applyUpgrades(session)
 	for _, upgrade in ipairs(StoryData.Upgrades) do
 		local shop = world.shop[upgrade.id]
 		local isOwned = owned[upgrade.id] == true
-		shop.prompt.ActionText = isOwned and "Owned ✓" or ("Buy (" .. upgrade.cost .. " coins)")
-		shop.label.Text = isOwned and (upgrade.name .. "\n✓ OWNED") or shop.baseText
+		shop.prompt.ActionText = isOwned and "Owned" or ("Buy for " .. upgrade.cost .. " coins")
+		shop.label.Text = isOwned and shop.ownedText or shop.baseText
 	end
 end
 
@@ -1846,7 +2655,7 @@ local function connectCafe(session)
 			session.served = true
 			sendHUD(session)
 		elseif holding then
-			whisper(player, "Oops! They wanted " .. order.emoji .. " " .. order.label)
+			whisper(player, "Oops, they ordered " .. order.label .. ".")
 		else
 			whisper(player, "Make the order first at a station behind the counter!")
 		end
@@ -1867,7 +2676,7 @@ local function connectCafe(session)
 				d.upgrades[upgrade.id] = true
 				applyUpgrades(session)
 				sendHUD(session)
-				effectAll(session, "popup", "✨ " .. player.DisplayName .. " bought " .. upgrade.name .. "!")
+				effectAll(session, "popup", player.DisplayName .. " bought " .. upgrade.name)
 				saveIfSolo(session)
 			end
 		end)
@@ -1923,11 +2732,11 @@ local function serveCustomer(session)
 	local npc = CafeWorld.makeCharacter(CUSTOMER_NAMES[math.random(#CUSTOMER_NAMES)], "customer", world.customerDoor, Vector3.new(0, 0, -1), world.npcFolder, OUTFITS[math.random(#OUTFITS)])
 	CafeWorld.walkTo(npc, world.customerSpot, 14)
 	CafeWorld.face(npc, Vector3.new(0, 0, -1))
-	CafeWorld.setBubble(npc, info.emoji)
+	CafeWorld.setBubble(npc, info.label)
 
 	session.currentOrder = order
 	session.served = false
-	setObjective(session, "Make " .. info.emoji .. " " .. info.label .. " and serve it at the counter!")
+	setObjective(session, "Make a " .. info.label .. " and serve it at the counter")
 
 	while alive(session) and not session.served do
 		task.wait(0.2)
@@ -1944,10 +2753,10 @@ local function serveCustomer(session)
 	local earned = info.price + tip
 	session.data.coins += earned
 	local server = session.servedBy
-	effectAll(session, "popup", "+" .. earned .. " coins! 🪙" .. ((#session.players > 1 and server) and (" (served by " .. server.DisplayName .. ")") or ""))
-	setObjective(session, "Nice! Waiting for the next customer...")
+	effectAll(session, "popup", "+" .. earned .. " coins" .. ((#session.players > 1 and server) and ("  ·  served by " .. server.DisplayName) or ""))
+	setObjective(session, "Waiting for the next customer...")
 
-	CafeWorld.setBubble(npc, "💖")
+	CafeWorld.setBubble(npc, "thank you!")
 	task.wait(0.8)
 	CafeWorld.walkTo(npc, world.customerDoor, 14)
 	npc:Destroy()
@@ -1985,17 +2794,34 @@ local function runDay(session)
 
 	effectAll(session, "lighting", dayInfo.mood)
 	effectAll(session, "music", d.day >= 4 and "uneasy" or "cafe")
+	for _, emitter in ipairs(session.world.rain) do
+		emitter.Enabled = d.day >= 4
+	end
 	teleportAll(session, session.world.spawn)
 	applyUpgrades(session)
 	session.holding = {}
 	setObjective(session, nil)
 	effectAll(session, "fade", "in")
-	effectAll(session, "title", dayInfo.title)
+	effectAll(session, "title", { dayInfo.title, dayInfo.subtitle })
 	task.wait(3)
 
 	runDialogue(session, dayInfo.intro)
 
 	session.shiftActive = true
+	-- Theo chats while you work
+	task.spawn(function()
+		local index = 1
+		task.wait(12)
+		while alive(session) and session.shiftActive and dayInfo.chatter do
+			if not session.inDialogue then
+				CafeWorld.setBubble(session.world.theo, dayInfo.chatter[index])
+				index = index % #dayInfo.chatter + 1
+				task.wait(5)
+				CafeWorld.setBubble(session.world.theo, nil)
+			end
+			task.wait(18)
+		end
+	end)
 	local customers = dayInfo.customers + math.max(0, #session.players - 1)
 	for i = 1, customers do
 		if not alive(session) then
@@ -2012,7 +2838,7 @@ local function runDay(session)
 		return
 	end
 
-	setObjective(session, "Shift over! 🎉")
+	setObjective(session, "Shift over")
 	runDialogue(session, dayInfo.outro)
 	if dayInfo.outroMood then
 		effectAll(session, "lighting", dayInfo.outroMood)
@@ -2099,7 +2925,7 @@ local function playEnding(session, endingId)
 	local ending = StoryData.Endings[endingId]
 	runDialogue(session, ending.lines)
 	effectAll(session, "music", "ending")
-	effectAll(session, "ending", ending.title)
+	effectAll(session, "ending", { ending.kind, ending.title })
 	for _, player in ipairs(session.players) do
 		local profile = profiles[player]
 		if profile then
@@ -2111,6 +2937,14 @@ local function playEnding(session, endingId)
 		end
 	end
 	session.finished = true
+	for _, player in ipairs(session.players) do
+		local reward = 25 + math.floor(session.data.coins / 5) + ((endingId == "good") and 25 or 0)
+		task.delay(6, function()
+			if player.Parent then
+				addPetals(player, reward, "for finishing the story")
+			end
+		end)
+	end
 	task.wait(5)
 
 	local stillReading = #session.players
@@ -2121,7 +2955,7 @@ local function playEnding(session, endingId)
 		end
 		task.spawn(function()
 			runDialogue(session, {
-				{ text = "Thank you for playing Mochi Moon Café 🌙" },
+				{ text = "Thank you for playing Mochi Moon Café." },
 				{ text = "Endings found: " .. found .. "/" .. #StoryData.EndingOrder .. ". Your choices change the ending... try again?" },
 			}, { player })
 			stillReading -= 1
@@ -2147,8 +2981,11 @@ local function runEscape(session)
 	effectAll(session, "lighting", "bedroom")
 	task.wait(1.5)
 	effectAll(session, "fade", "in")
-	effectAll(session, "title", E.title)
+	effectAll(session, "title", { E.title, E.subtitle })
 	effectAll(session, "music", "cafe")
+	for _, emitter in ipairs(world.rain) do
+		emitter.Enabled = true
+	end
 	task.wait(3)
 
 	runDialogue(session, E.wake)
@@ -2164,6 +3001,14 @@ local function runEscape(session)
 	setBedroomPrompts(session, true)
 	setObjective(session, "ESCAPE before Theo comes down! Search the room.")
 	local timeLeft = (d.flags.necklace and 120 or 180) + (#session.players - 1) * 20
+	for _, player in ipairs(session.players) do
+		if profiles[player] and profiles[player].items.charm then
+			-- Lucky Omamori
+			timeLeft += 30
+			whisperAll(session, player.DisplayName .. "'s lucky charm feels warm. (+30 seconds)")
+			break
+		end
+	end
 	local nextCall, callIndex = 20, 1
 	while alive(session) and not session.escape.out and timeLeft > 0 do
 		task.wait(1)
@@ -2210,9 +3055,9 @@ local function runEscape(session)
 		endingId = "caught"
 		effectAll(session, "lighting", "dark")
 		effectAll(session, "music", "stop")
-		local theo = CafeWorld.makeCharacter("Theo ☕", "theo", world.bedroomDoorSpot, Vector3.new(0, 0, -1), world.npcFolder)
+		local theo = CafeWorld.makeCharacter("Theo", "theo", world.bedroomDoorSpot, Vector3.new(0, 0, -1), world.npcFolder)
 		CafeWorld.anchor(theo, true)
-		CafeWorld.setBubble(theo, "♡")
+		CafeWorld.setBubble(theo, "found you")
 	end
 
 	playEnding(session, endingId)
@@ -2395,7 +3240,7 @@ task.spawn(function()
 			end
 
 			local secondsLeft = hut.countdown and math.max(0, math.ceil(hut.countdown)) or nil
-			hut.status.Text = count .. "/" .. hut.capacity .. " players" .. (secondsLeft and (" · " .. secondsLeft .. "s") or "")
+			hut.status.Text = count .. " / " .. hut.capacity .. (secondsLeft and ("   ·   leaving in " .. secondsLeft) or "")
 			for _, player in ipairs(inside) do
 				seen[player] = true
 				hutOf[player] = hut
@@ -2436,15 +3281,27 @@ local function onPlayerAdded(player)
 	profiles[player] = loadProfile(player)
 	playerArea[player] = LobbyWorld.spawn
 
-	player.CharacterAdded:Connect(function(character)
+	local stats = Build.make("Folder", { Name = "leaderstats" }, player)
+	Build.make("IntValue", { Name = "Petals", Value = profiles[player].petals }, stats)
+	checkPasses(player)
+
+	local function onCharacter(character)
 		local area = playerArea[player]
+		character:WaitForChild("HumanoidRootPart", 5)
+		character:WaitForChild("Head", 5)
 		if area then
-			character:WaitForChild("HumanoidRootPart", 5)
 			task.wait(0.1)
 			character:PivotTo(area)
 		end
-	end)
+		task.wait(0.5) -- let the new Backpack settle first
+		giveItems(player)
+	end
+	player.CharacterAdded:Connect(onCharacter)
+	if player.Character then
+		task.spawn(onCharacter, player.Character)
+	end
 	sendProfile(player)
+	EffectRemote:FireClient(player, "petals", profiles[player].petals)
 end
 
 Players.PlayerAdded:Connect(onPlayerAdded)
@@ -2470,6 +3327,8 @@ Players.PlayerRemoving:Connect(function(player)
 	playerArea[player] = nil
 	hutOf[player] = nil
 	starting[player] = nil
+	petalTimes[player] = nil
+	fortuneCooldown[player] = nil
 end)
 
 game:BindToClose(function()
@@ -2478,4 +3337,4 @@ game:BindToClose(function()
 	end
 end)
 
-print("[MochiMoon] Server ready! 🌙")
+print("[MochiMoon] Server ready!")

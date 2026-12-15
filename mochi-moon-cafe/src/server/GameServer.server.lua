@@ -18,6 +18,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local DataStoreService = game:GetService("DataStoreService")
 local Lighting = game:GetService("Lighting")
+local MarketplaceService = game:GetService("MarketplaceService")
 
 local StoryData = require(script.Parent:WaitForChild("StoryData")) --@inline server/StoryData.lua
 local Build = require(script.Parent:WaitForChild("Build")) --@inline server/Build.lua
@@ -44,7 +45,8 @@ if not Lighting:FindFirstChildOfClass("Atmosphere") then
 	Build.make("Atmosphere", { Density = 0.3, Offset = 0.2, Color = Color3.fromRGB(255, 215, 225), Decay = Color3.fromRGB(255, 180, 200), Glare = 0.3, Haze = 1.5 }, Lighting)
 end
 
-local LobbyWorld = Lobby.build()
+local LobbyWorld = Lobby.build(StoryData)
+Lobby.animateKoi(LobbyWorld)
 print("[MochiMoon] Lobby built!")
 
 local remotes = Instance.new("Folder")
@@ -62,6 +64,7 @@ local EffectRemote = newRemote("Effect") -- S->C: fades, lighting, music, popups
 local LobbyRemote = newRemote("Lobby") -- S->C: party café status
 local MenuRemote = newRemote("Menu") -- C->S: title screen choices
 local ProfileRemote = newRemote("Profile") -- S->C: save info for the title screen
+local ShopRemote = newRemote("Shop") -- C->S: buy things at Sakura Goods
 remotes.Parent = ReplicatedStorage
 
 ---------------------------------------------------------------------
@@ -82,10 +85,10 @@ local function newGameData()
 	return { coins = 0, day = 1, theo = 0, milo = 0, upgrades = {}, flags = {} }
 end
 
-local profiles = {} -- player -> { solo = game data or nil, endings = {} }
+local profiles = {} -- player -> { solo, endings, petals, items, passes }
 
 local function loadProfile(player)
-	local profile = { solo = nil, endings = {} }
+	local profile = { solo = nil, endings = {}, petals = 0, items = {}, passes = {} }
 	if store then
 		local ok, saved = pcall(function()
 			return store:GetAsync("player_" .. player.UserId)
@@ -93,6 +96,8 @@ local function loadProfile(player)
 		if ok and type(saved) == "table" then
 			profile.solo = saved.solo
 			profile.endings = saved.endings or {}
+			profile.petals = saved.petals or 0
+			profile.items = saved.items or {}
 		elseif not ok then
 			warn("[MochiMoon] Couldn't load save (that's normal in Studio unless API access is on):", saved)
 		end
@@ -106,7 +111,7 @@ local function saveProfile(player)
 		return
 	end
 	local ok, err = pcall(function()
-		store:SetAsync("player_" .. player.UserId, { solo = profile.solo, endings = profile.endings })
+		store:SetAsync("player_" .. player.UserId, { solo = profile.solo, endings = profile.endings, petals = profile.petals, items = profile.items })
 	end)
 	if not ok then
 		warn("[MochiMoon] Couldn't save:", err)
@@ -127,6 +132,305 @@ local function sendProfile(player)
 		endings = found,
 		totalEndings = #StoryData.EndingOrder,
 	})
+end
+
+---------------------------------------------------------------------
+-- Petals, items, gamepasses
+---------------------------------------------------------------------
+
+local M = Enum.Material
+
+local function whisper(player, text)
+	EffectRemote:FireClient(player, "whisper", text)
+end
+
+local function lobbyTalk(player, lines)
+	-- Lobby dialogue doesn't pause anything, so we don't wait for an answer
+	EffectRemote:FireClient(player, "lobbyDialogue", lines)
+end
+
+local function updateLeaderstats(player)
+	local stats = player:FindFirstChild("leaderstats")
+	local profile = profiles[player]
+	if stats and profile then
+		stats.Petals.Value = profile.petals
+	end
+end
+
+local function addPetals(player, amount, reason)
+	local profile = profiles[player]
+	if not profile then
+		return
+	end
+	if profile.passes.vip then
+		amount *= 2
+	end
+	profile.petals += amount
+	updateLeaderstats(player)
+	EffectRemote:FireClient(player, "popup", "+" .. amount .. " petals" .. (reason and ("  ·  " .. reason) or ""))
+	EffectRemote:FireClient(player, "petals", profile.petals)
+end
+
+local function weldTo(part, target)
+	Build.make("WeldConstraint", { Part0 = part, Part1 = target }, part)
+end
+
+local function toolPart(tool, name, size, cf, color, material, shape)
+	return Build.part(tool, name, size, cf, color, material or M.SmoothPlastic, { Anchored = false, CanCollide = false, Massless = name ~= "Handle", Shape = shape })
+end
+
+local function makeFlashlight()
+	local tool = Build.make("Tool", { Name = "Paper Flashlight", CanBeDropped = false, ToolTip = "Click to turn on and off" })
+	local handle = toolPart(tool, "Handle", Vector3.new(0.45, 0.45, 1.8), CFrame.new(), Color3.fromRGB(255, 205, 220))
+	local head = toolPart(tool, "Head", Vector3.new(0.7, 0.7, 0.5), CFrame.new(0, 0, -1), Color3.fromRGB(255, 240, 245))
+	local lens = toolPart(tool, "Lens", Vector3.new(0.55, 0.55, 0.06), CFrame.new(0, 0, -1.27), Color3.fromRGB(255, 240, 210), M.Glass)
+	weldTo(head, handle)
+	weldTo(lens, handle)
+	local light = Build.make("SpotLight", { Face = Enum.NormalId.Front, Range = 48, Angle = 55, Brightness = 4, Color = Color3.fromRGB(255, 236, 210), Shadows = true, Enabled = false }, lens)
+	tool.Activated:Connect(function()
+		light.Enabled = not light.Enabled
+		lens.Material = light.Enabled and M.Neon or M.Glass
+	end)
+	return tool
+end
+
+local SNACK_LOOKS = {
+	Taiyaki = function(tool)
+		local h = toolPart(tool, "Handle", Vector3.new(0.35, 0.9, 1.6), CFrame.new(), Color3.fromRGB(205, 140, 70))
+		weldTo(toolPart(tool, "Tail", Vector3.new(0.2, 0.8, 0.5), CFrame.new(0, 0, 1), Color3.fromRGB(185, 120, 60)), h)
+		return h
+	end,
+	Dango = function(tool)
+		local h = toolPart(tool, "Handle", Vector3.new(0.12, 0.12, 2.4), CFrame.new(), Color3.fromRGB(170, 120, 80), M.Wood)
+		for i, color in ipairs({ Color3.fromRGB(255, 190, 205), Color3.new(1, 1, 1), Color3.fromRGB(170, 220, 160) }) do
+			weldTo(toolPart(tool, "Ball", Vector3.new(0.55, 0.55, 0.55), CFrame.new(0, 0, -1.3 + i * 0.55), color, M.SmoothPlastic, Enum.PartType.Ball), h)
+		end
+		return h
+	end,
+	Ramune = function(tool)
+		return toolPart(tool, "Handle", Vector3.new(0.5, 1.4, 0.5), CFrame.new(), Color3.fromRGB(150, 210, 240), M.Glass)
+	end,
+	["Shaved Ice"] = function(tool)
+		local h = toolPart(tool, "Handle", Vector3.new(0.7, 0.6, 0.7), CFrame.new(), Color3.new(1, 1, 1))
+		weldTo(toolPart(tool, "Ice", Vector3.new(0.85, 0.85, 0.85), CFrame.new(0, 0.55, 0), Color3.fromRGB(255, 170, 200), M.SmoothPlastic, Enum.PartType.Ball), h)
+		return h
+	end,
+}
+
+local function giveSnack(player, item)
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	if not backpack then
+		return
+	end
+	if backpack:FindFirstChild(item) or (player.Character and player.Character:FindFirstChild(item)) then
+		whisper(player, "You already have one.")
+		return
+	end
+	local tool = Build.make("Tool", { Name = item, CanBeDropped = false, ToolTip = "Click to eat" })
+	SNACK_LOOKS[item](tool)
+	local bites = 3
+	tool.Activated:Connect(function()
+		bites -= 1
+		if bites <= 0 then
+			whisper(player, "That was delicious.")
+			tool:Destroy()
+		else
+			whisper(player, "*nom*")
+		end
+	end)
+	tool.Parent = backpack
+end
+
+local function giveItems(player)
+	local profile = profiles[player]
+	local character = player.Character
+	if not profile or not character then
+		return
+	end
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	if (profile.items.flashlight or profile.passes.flashlight) and backpack
+		and not backpack:FindFirstChild("Paper Flashlight") and not character:FindFirstChild("Paper Flashlight") then
+		makeFlashlight().Parent = backpack
+	end
+
+	local head = character:FindFirstChild("Head")
+	if profile.items.ears and head and not character:FindFirstChild("BunnyEars") then
+		local ears = Build.make("Model", { Name = "BunnyEars" }, character)
+		for _, x in ipairs({ -0.35, 0.35 }) do
+			local ear = Build.part(ears, "Ear", Vector3.new(0.35, 1.2, 0.18), head.CFrame * CFrame.new(x, 1.05, 0) * CFrame.Angles(0, 0, math.rad(x < 0 and 10 or -10)), Color3.fromRGB(255, 225, 235), M.SmoothPlastic, { Anchored = false, CanCollide = false, Massless = true })
+			local inner = Build.part(ears, "Inner", Vector3.new(0.18, 0.85, 0.05), ear.CFrame * CFrame.new(0, 0, -0.08), Color3.fromRGB(255, 170, 195), M.SmoothPlastic, { Anchored = false, CanCollide = false, Massless = true })
+			weldTo(ear, head)
+			weldTo(inner, ear)
+		end
+	end
+
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if profile.items.trail and root and not root:FindFirstChild("PetalTrail") then
+		local a0 = Build.make("Attachment", { Name = "TrailTop", Position = Vector3.new(0, 0.8, 0) }, root)
+		local a1 = Build.make("Attachment", { Name = "TrailBottom", Position = Vector3.new(0, -0.8, 0) }, root)
+		Build.make("Trail", {
+			Name = "PetalTrail", Attachment0 = a0, Attachment1 = a1, Lifetime = 0.7, LightEmission = 0.4,
+			Color = ColorSequence.new(Color3.fromRGB(255, 180, 210), Color3.fromRGB(255, 235, 245)),
+			Transparency = NumberSequence.new(0.3, 1),
+		}, root)
+	end
+
+	if profile.passes.vip then
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			humanoid.DisplayName = player.DisplayName .. " (VIP)"
+		end
+	end
+end
+
+local function shopState(player)
+	local profile = profiles[player]
+	local items = {}
+	for _, item in ipairs(StoryData.ShopItems) do
+		table.insert(items, { id = item.id, name = item.name, price = item.price, desc = item.desc, owned = profile.items[item.id] == true or (item.id == "flashlight" and profile.passes.flashlight == true) })
+	end
+	return { petals = profile.petals, items = items }
+end
+
+ShopRemote.OnServerEvent:Connect(function(player, action, itemId)
+	local profile = profiles[player]
+	if not profile or action ~= "buy" then
+		return
+	end
+	for _, item in ipairs(StoryData.ShopItems) do
+		if item.id == itemId then
+			if profile.items[item.id] then
+				whisper(player, "You already own that.")
+			elseif profile.petals < item.price then
+				whisper(player, "You need " .. (item.price - profile.petals) .. " more petals.")
+			else
+				profile.petals -= item.price
+				profile.items[item.id] = true
+				updateLeaderstats(player)
+				giveItems(player)
+				saveProfile(player)
+				EffectRemote:FireClient(player, "popup", "You got the " .. item.name .. "!")
+			end
+			EffectRemote:FireClient(player, "shop", shopState(player))
+			return
+		end
+	end
+end)
+
+local function checkPasses(player)
+	local profile = profiles[player]
+	for _, pass in ipairs(StoryData.GamePasses) do
+		if pass.id ~= 0 then
+			local ok, owns = pcall(function()
+				return MarketplaceService:UserOwnsGamePassAsync(player.UserId, pass.id)
+			end)
+			if ok and owns then
+				profile.passes[pass.grants] = true
+			end
+		end
+	end
+end
+
+MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, purchased)
+	if not purchased or not profiles[player] then
+		return
+	end
+	for _, pass in ipairs(StoryData.GamePasses) do
+		if pass.id == passId then
+			profiles[player].passes[pass.grants] = true
+			giveItems(player)
+			EffectRemote:FireClient(player, "popup", "Thank you for supporting the café!")
+		end
+	end
+end)
+
+-- Lobby activities
+LobbyWorld.shopPrompt.Triggered:Connect(function(player)
+	if profiles[player] then
+		EffectRemote:FireClient(player, "shop", shopState(player))
+	end
+end)
+
+LobbyWorld.premiumPrompt.Triggered:Connect(function(player)
+	local profile = profiles[player]
+	if not profile then
+		return
+	end
+	local passes = {}
+	for _, pass in ipairs(StoryData.GamePasses) do
+		table.insert(passes, { id = pass.id, name = pass.name, desc = pass.desc, price = pass.price, owned = profile.passes[pass.grants] == true })
+	end
+	EffectRemote:FireClient(player, "premium", passes)
+end)
+
+for _, snack in ipairs(LobbyWorld.snacks) do
+	snack.prompt.Triggered:Connect(function(player)
+		giveSnack(player, snack.item)
+	end)
+end
+
+local fortuneCooldown = {}
+LobbyWorld.fortunePrompt.Triggered:Connect(function(player)
+	if fortuneCooldown[player] and os.clock() - fortuneCooldown[player] < 15 then
+		whisper(player, "Let the spirits rest a moment.")
+		return
+	end
+	fortuneCooldown[player] = os.clock()
+	lobbyTalk(player, {
+		{ text = "You shake the old wooden box. A thin stick slides out, and the shrine keeper hands you a folded paper." },
+		{ speaker = "Note", text = StoryData.Fortunes[math.random(#StoryData.Fortunes)] },
+	})
+end)
+
+local bellBusy = false
+LobbyWorld.bellPrompt.Triggered:Connect(function(player)
+	if bellBusy then
+		return
+	end
+	bellBusy = true
+	local bell = LobbyWorld.bell
+	local start = bell.CFrame
+	for i = 1, 6 do
+		bell.CFrame = start * CFrame.Angles(0, 0, math.rad(((i % 2 == 0) and 1 or -1) * (14 - i * 2)))
+		task.wait(0.12)
+	end
+	bell.CFrame = start
+	whisper(player, "The bell rings softly. You make a wish.")
+	bellBusy = false
+end)
+
+LobbyWorld.koiPrompt.Triggered:Connect(function(player)
+	LobbyWorld.feedUntil = os.clock() + 12
+	whisper(player, "The koi rush over, mouths open.")
+end)
+
+LobbyWorld.noticePrompt.Triggered:Connect(function(player)
+	local lines = {}
+	for _, notice in ipairs(StoryData.Notices) do
+		table.insert(lines, { speaker = "Note", text = notice.title .. ": " .. string.gsub(notice.body, "\n", " ") })
+	end
+	table.insert(lines, { speaker = "You", text = "(The missing poster is new. The tape is still shiny.)" })
+	lobbyTalk(player, lines)
+end)
+
+-- Collecting petals: each one comes back for you after a minute
+local petalTimes = {} -- player -> { [petal] = time collected }
+for _, petal in ipairs(LobbyWorld.petals) do
+	petal.Touched:Connect(function(hit)
+		local character = hit.Parent
+		local player = character and Players:GetPlayerFromCharacter(character)
+		if not player or not profiles[player] then
+			return
+		end
+		petalTimes[player] = petalTimes[player] or {}
+		local last = petalTimes[player][petal]
+		if last and os.clock() - last < 60 then
+			return
+		end
+		petalTimes[player][petal] = os.clock()
+		addPetals(player, 1)
+		EffectRemote:FireClient(player, "hidePetal", petal)
+	end)
 end
 
 ---------------------------------------------------------------------
@@ -153,10 +457,6 @@ local function effectAll(session, name, arg)
 	end
 end
 
-local function whisper(player, text)
-	EffectRemote:FireClient(player, "whisper", text)
-end
-
 local function whisperAll(session, text)
 	effectAll(session, "whisper", text)
 end
@@ -169,8 +469,8 @@ local function sendHUD(session)
 		HUDRemote:FireClient(player, {
 			coins = d.coins,
 			day = d.day,
-			order = order and (order.emoji .. " " .. order.label) or nil,
-			holding = holding and (holding.emoji .. " " .. holding.label) or nil,
+			order = order and order.label or nil,
+			holding = holding and holding.label or nil,
 			objective = session.objective,
 			timer = session.timer,
 			players = #session.players,
@@ -371,8 +671,8 @@ local function applyUpgrades(session)
 	for _, upgrade in ipairs(StoryData.Upgrades) do
 		local shop = world.shop[upgrade.id]
 		local isOwned = owned[upgrade.id] == true
-		shop.prompt.ActionText = isOwned and "Owned ✓" or ("Buy (" .. upgrade.cost .. " coins)")
-		shop.label.Text = isOwned and (upgrade.name .. "\n✓ OWNED") or shop.baseText
+		shop.prompt.ActionText = isOwned and "Owned" or ("Buy for " .. upgrade.cost .. " coins")
+		shop.label.Text = isOwned and shop.ownedText or shop.baseText
 	end
 end
 
@@ -415,7 +715,7 @@ local function connectCafe(session)
 			session.served = true
 			sendHUD(session)
 		elseif holding then
-			whisper(player, "Oops! They wanted " .. order.emoji .. " " .. order.label)
+			whisper(player, "Oops, they ordered " .. order.label .. ".")
 		else
 			whisper(player, "Make the order first at a station behind the counter!")
 		end
@@ -436,7 +736,7 @@ local function connectCafe(session)
 				d.upgrades[upgrade.id] = true
 				applyUpgrades(session)
 				sendHUD(session)
-				effectAll(session, "popup", "✨ " .. player.DisplayName .. " bought " .. upgrade.name .. "!")
+				effectAll(session, "popup", player.DisplayName .. " bought " .. upgrade.name)
 				saveIfSolo(session)
 			end
 		end)
@@ -492,11 +792,11 @@ local function serveCustomer(session)
 	local npc = CafeWorld.makeCharacter(CUSTOMER_NAMES[math.random(#CUSTOMER_NAMES)], "customer", world.customerDoor, Vector3.new(0, 0, -1), world.npcFolder, OUTFITS[math.random(#OUTFITS)])
 	CafeWorld.walkTo(npc, world.customerSpot, 14)
 	CafeWorld.face(npc, Vector3.new(0, 0, -1))
-	CafeWorld.setBubble(npc, info.emoji)
+	CafeWorld.setBubble(npc, info.label)
 
 	session.currentOrder = order
 	session.served = false
-	setObjective(session, "Make " .. info.emoji .. " " .. info.label .. " and serve it at the counter!")
+	setObjective(session, "Make a " .. info.label .. " and serve it at the counter")
 
 	while alive(session) and not session.served do
 		task.wait(0.2)
@@ -513,10 +813,10 @@ local function serveCustomer(session)
 	local earned = info.price + tip
 	session.data.coins += earned
 	local server = session.servedBy
-	effectAll(session, "popup", "+" .. earned .. " coins! 🪙" .. ((#session.players > 1 and server) and (" (served by " .. server.DisplayName .. ")") or ""))
-	setObjective(session, "Nice! Waiting for the next customer...")
+	effectAll(session, "popup", "+" .. earned .. " coins" .. ((#session.players > 1 and server) and ("  ·  served by " .. server.DisplayName) or ""))
+	setObjective(session, "Waiting for the next customer...")
 
-	CafeWorld.setBubble(npc, "💖")
+	CafeWorld.setBubble(npc, "thank you!")
 	task.wait(0.8)
 	CafeWorld.walkTo(npc, world.customerDoor, 14)
 	npc:Destroy()
@@ -554,17 +854,34 @@ local function runDay(session)
 
 	effectAll(session, "lighting", dayInfo.mood)
 	effectAll(session, "music", d.day >= 4 and "uneasy" or "cafe")
+	for _, emitter in ipairs(session.world.rain) do
+		emitter.Enabled = d.day >= 4
+	end
 	teleportAll(session, session.world.spawn)
 	applyUpgrades(session)
 	session.holding = {}
 	setObjective(session, nil)
 	effectAll(session, "fade", "in")
-	effectAll(session, "title", dayInfo.title)
+	effectAll(session, "title", { dayInfo.title, dayInfo.subtitle })
 	task.wait(3)
 
 	runDialogue(session, dayInfo.intro)
 
 	session.shiftActive = true
+	-- Theo chats while you work
+	task.spawn(function()
+		local index = 1
+		task.wait(12)
+		while alive(session) and session.shiftActive and dayInfo.chatter do
+			if not session.inDialogue then
+				CafeWorld.setBubble(session.world.theo, dayInfo.chatter[index])
+				index = index % #dayInfo.chatter + 1
+				task.wait(5)
+				CafeWorld.setBubble(session.world.theo, nil)
+			end
+			task.wait(18)
+		end
+	end)
 	local customers = dayInfo.customers + math.max(0, #session.players - 1)
 	for i = 1, customers do
 		if not alive(session) then
@@ -581,7 +898,7 @@ local function runDay(session)
 		return
 	end
 
-	setObjective(session, "Shift over! 🎉")
+	setObjective(session, "Shift over")
 	runDialogue(session, dayInfo.outro)
 	if dayInfo.outroMood then
 		effectAll(session, "lighting", dayInfo.outroMood)
@@ -668,7 +985,7 @@ local function playEnding(session, endingId)
 	local ending = StoryData.Endings[endingId]
 	runDialogue(session, ending.lines)
 	effectAll(session, "music", "ending")
-	effectAll(session, "ending", ending.title)
+	effectAll(session, "ending", { ending.kind, ending.title })
 	for _, player in ipairs(session.players) do
 		local profile = profiles[player]
 		if profile then
@@ -680,6 +997,14 @@ local function playEnding(session, endingId)
 		end
 	end
 	session.finished = true
+	for _, player in ipairs(session.players) do
+		local reward = 25 + math.floor(session.data.coins / 5) + ((endingId == "good") and 25 or 0)
+		task.delay(6, function()
+			if player.Parent then
+				addPetals(player, reward, "for finishing the story")
+			end
+		end)
+	end
 	task.wait(5)
 
 	local stillReading = #session.players
@@ -690,7 +1015,7 @@ local function playEnding(session, endingId)
 		end
 		task.spawn(function()
 			runDialogue(session, {
-				{ text = "Thank you for playing Mochi Moon Café 🌙" },
+				{ text = "Thank you for playing Mochi Moon Café." },
 				{ text = "Endings found: " .. found .. "/" .. #StoryData.EndingOrder .. ". Your choices change the ending... try again?" },
 			}, { player })
 			stillReading -= 1
@@ -716,8 +1041,11 @@ local function runEscape(session)
 	effectAll(session, "lighting", "bedroom")
 	task.wait(1.5)
 	effectAll(session, "fade", "in")
-	effectAll(session, "title", E.title)
+	effectAll(session, "title", { E.title, E.subtitle })
 	effectAll(session, "music", "cafe")
+	for _, emitter in ipairs(world.rain) do
+		emitter.Enabled = true
+	end
 	task.wait(3)
 
 	runDialogue(session, E.wake)
@@ -733,6 +1061,14 @@ local function runEscape(session)
 	setBedroomPrompts(session, true)
 	setObjective(session, "ESCAPE before Theo comes down! Search the room.")
 	local timeLeft = (d.flags.necklace and 120 or 180) + (#session.players - 1) * 20
+	for _, player in ipairs(session.players) do
+		if profiles[player] and profiles[player].items.charm then
+			-- Lucky Omamori
+			timeLeft += 30
+			whisperAll(session, player.DisplayName .. "'s lucky charm feels warm. (+30 seconds)")
+			break
+		end
+	end
 	local nextCall, callIndex = 20, 1
 	while alive(session) and not session.escape.out and timeLeft > 0 do
 		task.wait(1)
@@ -779,9 +1115,9 @@ local function runEscape(session)
 		endingId = "caught"
 		effectAll(session, "lighting", "dark")
 		effectAll(session, "music", "stop")
-		local theo = CafeWorld.makeCharacter("Theo ☕", "theo", world.bedroomDoorSpot, Vector3.new(0, 0, -1), world.npcFolder)
+		local theo = CafeWorld.makeCharacter("Theo", "theo", world.bedroomDoorSpot, Vector3.new(0, 0, -1), world.npcFolder)
 		CafeWorld.anchor(theo, true)
-		CafeWorld.setBubble(theo, "♡")
+		CafeWorld.setBubble(theo, "found you")
 	end
 
 	playEnding(session, endingId)
@@ -964,7 +1300,7 @@ task.spawn(function()
 			end
 
 			local secondsLeft = hut.countdown and math.max(0, math.ceil(hut.countdown)) or nil
-			hut.status.Text = count .. "/" .. hut.capacity .. " players" .. (secondsLeft and (" · " .. secondsLeft .. "s") or "")
+			hut.status.Text = count .. " / " .. hut.capacity .. (secondsLeft and ("   ·   leaving in " .. secondsLeft) or "")
 			for _, player in ipairs(inside) do
 				seen[player] = true
 				hutOf[player] = hut
@@ -1005,15 +1341,27 @@ local function onPlayerAdded(player)
 	profiles[player] = loadProfile(player)
 	playerArea[player] = LobbyWorld.spawn
 
-	player.CharacterAdded:Connect(function(character)
+	local stats = Build.make("Folder", { Name = "leaderstats" }, player)
+	Build.make("IntValue", { Name = "Petals", Value = profiles[player].petals }, stats)
+	checkPasses(player)
+
+	local function onCharacter(character)
 		local area = playerArea[player]
+		character:WaitForChild("HumanoidRootPart", 5)
+		character:WaitForChild("Head", 5)
 		if area then
-			character:WaitForChild("HumanoidRootPart", 5)
 			task.wait(0.1)
 			character:PivotTo(area)
 		end
-	end)
+		task.wait(0.5) -- let the new Backpack settle first
+		giveItems(player)
+	end
+	player.CharacterAdded:Connect(onCharacter)
+	if player.Character then
+		task.spawn(onCharacter, player.Character)
+	end
 	sendProfile(player)
+	EffectRemote:FireClient(player, "petals", profiles[player].petals)
 end
 
 Players.PlayerAdded:Connect(onPlayerAdded)
@@ -1039,6 +1387,8 @@ Players.PlayerRemoving:Connect(function(player)
 	playerArea[player] = nil
 	hutOf[player] = nil
 	starting[player] = nil
+	petalTimes[player] = nil
+	fortuneCooldown[player] = nil
 end)
 
 game:BindToClose(function()
@@ -1047,4 +1397,4 @@ game:BindToClose(function()
 	end
 end)
 
-print("[MochiMoon] Server ready! 🌙")
+print("[MochiMoon] Server ready!")

@@ -152,8 +152,8 @@ local function buildInterior(model, refs, StoryData)
 
 	for item, station in pairs(refs.stations) do
 		local info = StoryData.Menu[item]
-		station.prompt = Build.prompt(station.part, "Make " .. info.label, info.emoji, 1.2, 9)
-		Build.label(station.part, info.emoji .. " " .. info.label, station.part.Size.Y / 2 + 2, 200, 40)
+		station.prompt = Build.prompt(station.part, "Make " .. info.label, "Station", 1.2, 9)
+		Build.label(station.part, info.label, station.part.Size.Y / 2 + 2, 200, 34)
 	end
 
 	-- Decorations on the back counter
@@ -172,7 +172,7 @@ local function buildInterior(model, refs, StoryData)
 			P(cafe, "ShelfPost", V(0.5, 8.6, 1.6), V(x + dx, 11.5, -19.2), C.wood, M.Wood)
 		end
 		local board = P(cafe, "ShelfSign", V(7.4, 1.4, 0.3), V(x, 15.2, -19.4), C.darkWood, M.Wood)
-		Build.sign(board, name, Enum.NormalId.Back, { font = Enum.Font.Kalam, color = C.cream })
+		Build.sign(board, name, Enum.NormalId.Back, { font = Build.SERIF, color = C.cream })
 		for _, y in ipairs({ 8.2, 11, 13.8 }) do
 			P(cafe, "Shelf", V(7, 0.3, 1.6), V(x, y, -19.2), C.wood, M.Wood)
 			for k = -1, 1 do
@@ -204,6 +204,9 @@ local function buildInterior(model, refs, StoryData)
 		Build.roundTable(cafe, pos)
 		Build.cup(cafe, pos + V(0.6, 3.6, 0.4), chairColors[i])
 		Build.ball(cafe, "Flower", 0.7, pos + V(-0.6, 4, -0.3), C.pink, M.SmoothPlastic, { CanCollide = false })
+		Build.cylinder(cafe, "Candle", 0.7, 0.45, pos + V(0, 3.6, 0.9), C.cream, M.SmoothPlastic, { CanCollide = false })
+		local flame = Build.ball(cafe, "Flame", 0.3, pos + V(0, 4.45, 0.9), Color3.fromRGB(255, 200, 120), M.Neon, { CanCollide = false, CastShadow = false })
+		Build.light(flame, 0.8, 9, Color3.fromRGB(255, 180, 110))
 		for side = -1, 1, 2 do
 			local chairPos = pos + V(3.6 * side, 0, 0)
 			Build.chair(cafe, CFrame.lookAt(chairPos, pos), chairColors[(i + side) % #chairColors + 1])
@@ -211,18 +214,20 @@ local function buildInterior(model, refs, StoryData)
 	end
 
 	-- Photo wall (clue)
-	local faces = { "🙂", "😊", "🙂", "😄", "🌀" }
-	for i, face in ipairs(faces) do
-		local frame = P(cafe, "PhotoFrame", V(0.3, 2.6, 2.2), V(-29.85, 9, -8 + (i - 1) * 4), Color3.fromRGB(215, 180, 120), M.Wood)
-		Build.sign(frame, face, Enum.NormalId.Right, { bg = Color3.fromRGB(255, 252, 245) })
+	local tints = { Color3.fromRGB(255, 214, 200), Color3.fromRGB(210, 225, 255), Color3.fromRGB(220, 240, 210), Color3.fromRGB(255, 236, 190), Color3.fromRGB(240, 210, 235) }
+	for i, tint in ipairs(tints) do
+		local frame = P(cafe, "Polaroid", V(0.15, 2.8, 2.3), V(-29.92, 9 + ((i % 2 == 0) and 0.25 or -0.2), -8 + (i - 1) * 4), Color3.new(1, 1, 1))
+		frame.CFrame = frame.CFrame * CFrame.Angles(math.rad((i % 2 == 0) and 4 or -3), 0, 0)
+		Build.polaroid(frame, Enum.NormalId.Right, tint, i == #tints)
+		Build.ball(cafe, "Pin", 0.25, frame.Position + V(0.1, 1.25, 0), C.pink, M.SmoothPlastic, { CanCollide = false })
 	end
-	local photoHeader = P(cafe, "PhotoHeader", V(0.2, 1.2, 12), V(-29.9, 11.2, 0), C.cream)
-	Build.sign(photoHeader, "📸 Employee of the Month 📸", Enum.NormalId.Right, { font = Enum.Font.Kalam, color = C.text })
+	local photoHeader = P(cafe, "PhotoHeader", V(0.2, 1.2, 12), V(-29.9, 11.4, 0), C.cream)
+	Build.sign(photoHeader, "Employee of the Month", Enum.NormalId.Right, { font = Build.SERIF, color = C.text })
 	local photoArea = P(cafe, "PhotoArea", V(0.6, 4.5, 21), V(-29.5, 9.5, 0), Color3.new(1, 1, 1), M.SmoothPlastic, { Transparency = 1, CanCollide = false })
 	refs.photosPrompt = Build.prompt(photoArea, "Look", "Photo Wall")
 
 	local nameBoard = P(cafe, "NameBoard", V(0.3, 2.4, 16), V(-29.85, 14, 0), C.cream)
-	Build.sign(nameBoard, "Mochi Moon Café 🌙", Enum.NormalId.Right, { font = Enum.Font.Kalam, color = C.text })
+	Build.sign(nameBoard, "Mochi Moon Café", Enum.NormalId.Right, { font = Build.SERIF, color = C.text })
 
 	-- Your locker + the camera (clues)
 	local locker = P(cafe, "Locker", V(4, 8, 3), V(26, 4, -18), Color3.fromRGB(175, 200, 235), M.Metal)
@@ -239,14 +244,15 @@ local function buildInterior(model, refs, StoryData)
 	for i, upgrade in ipairs(StoryData.Upgrades) do
 		local z = -4 + (i - 1) * 9
 		local rug = P(cafe, "ShopRug_" .. upgrade.id, V(6, 0.15, 6), V(26, 0.08, z), rugColors[i], M.Fabric)
-		local board = P(cafe, "ShopBoard_" .. upgrade.id, V(0.3, 4.5, 5), V(29.85, 7, z), C.cream, M.Wood)
-		local label = Build.sign(board, "", Enum.NormalId.Left, { color = C.text })
+		local pos = V(29.7, 7.5, z)
+		local _, _, body = Build.chalkboard(cafe, V(5, 4.2, 0.2), CFrame.lookAt(pos, pos + V(-1, 0, 0)), upgrade.name, "", Enum.NormalId.Front)
 		refs.shop[upgrade.id] = {
-			prompt = Build.prompt(rug, "Buy (" .. upgrade.cost .. " coins)", upgrade.name),
-			label = label,
-			baseText = upgrade.name .. "\n" .. upgrade.desc .. "\n🪙 " .. upgrade.cost,
+			prompt = Build.prompt(rug, "Buy for " .. upgrade.cost .. " coins", upgrade.name),
+			label = body,
+			baseText = upgrade.desc .. "\n" .. upgrade.cost .. " coins",
+			ownedText = upgrade.desc .. "\nowned",
 		}
-		label.Text = refs.shop[upgrade.id].baseText
+		body.Text = refs.shop[upgrade.id].baseText
 	end
 
 	-- Decor upgrade (hidden until bought)
@@ -265,8 +271,8 @@ local function buildInterior(model, refs, StoryData)
 	for _, pos in ipairs({ V(-27.5, 0, 18), V(27.5, 0, 18), V(-27.5, 0, -12) }) do
 		Build.plant(decor, pos, 1.1)
 	end
-	local heart = P(decor, "HeartSign", V(0.3, 2.6, 7), V(-29.85, 8, 15), C.pink)
-	Build.sign(heart, "💖 thank u for visiting 💖", Enum.NormalId.Right, { font = Enum.Font.Kalam, color = Color3.new(1, 1, 1) })
+	local heart = P(decor, "ThankYouSign", V(0.3, 2.2, 7), V(-29.85, 8, 15), C.pink)
+	Build.sign(heart, "thank you for visiting", Enum.NormalId.Right, { font = Build.SERIF, color = Color3.new(1, 1, 1) })
 	refs.decor = decor
 
 	refs.spawn = CFrame.lookAt(V(-4, 3, 4), V(-4, 3, -10))
@@ -299,7 +305,7 @@ local function buildExterior(model, refs)
 
 	-- Café sign + glowing moon
 	local board = P(ext, "CafeSign", V(16, 3.4, 0.5), V(0, 14.2, 21.3), C.cream, M.Wood)
-	Build.sign(board, "Mochi Moon Café", Enum.NormalId.Back, { font = Enum.Font.Kalam, color = Color3.fromRGB(235, 110, 150) })
+	Build.sign(board, "Mochi Moon Café", Enum.NormalId.Back, { font = Build.SERIF, color = Color3.fromRGB(200, 90, 130) })
 	local moon = Build.ball(ext, "Moon", 2.4, V(9.6, 14.6, 21.8), Color3.fromRGB(255, 240, 190), M.Neon)
 	Build.light(moon, 1, 16, Color3.fromRGB(255, 230, 180))
 	local open = P(ext, "OpenSign", V(3.4, 1.5, 0.2), V(-6.5, 6.5, 21.1), C.pink, M.SmoothPlastic)
@@ -323,7 +329,7 @@ local function buildExterior(model, refs)
 	local vending = P(ext, "VendingMachine", V(4, 7, 3), V(-36, 3.5, 30), Color3.fromRGB(245, 245, 250), M.Metal)
 	vending.CFrame = CFrame.lookAt(vending.Position, vending.Position + V(1, 0, 0))
 	local display = P(ext, "VendingDisplay", V(3.2, 3.5, 0.1), vending.CFrame * CFrame.new(0, 1, -1.55), Color3.fromRGB(150, 205, 255), M.Neon)
-	Build.sign(display, "🥤🧃🍵\n🥤🍓🧋", Enum.NormalId.Front, { lightInfluence = 0 })
+	Build.sign(display, "COLD DRINKS\nつめた〜い", Enum.NormalId.Front, { lightInfluence = 0, font = Build.SOFT, color = Color3.fromRGB(40, 70, 120) })
 	Build.light(display, 0.8, 10, Color3.fromRGB(180, 220, 255))
 	for _, x in ipairs({ -16, 16 }) do
 		P(ext, "LanternPost", V(0.4, 9, 0.4), V(x, 4.5, 26), C.darkWood, M.Wood)
@@ -340,6 +346,23 @@ local function buildExterior(model, refs)
 	Build.boundary(ext, V(170, 40, 1), V(0, 20, -50))
 	Build.boundary(ext, V(1, 40, 150), V(-85, 20, 25))
 	Build.boundary(ext, V(1, 40, 150), V(85, 20, 25))
+
+	-- Lantern strings over the plaza
+	local lanternColors = { Color3.fromRGB(255, 150, 170), Color3.fromRGB(255, 225, 170), Color3.fromRGB(255, 120, 120) }
+	for _, z in ipairs({ 32, 52, 72 }) do
+		Build.lanternString(ext, V(-24, 13, z), V(24, 13, z), 9, lanternColors)
+		for _, x in ipairs({ -24, 24 }) do
+			P(ext, "StringPost", V(0.5, 13, 0.5), V(x, 6.5, z), C.darkWood, M.Wood)
+		end
+	end
+	Build.fireflies(ext, V(150, 10, 60), V(0, 6, 65), 8)
+
+	-- Rain (only switched on for the later days). Four boxes so it doesn't rain inside.
+	refs.rain = {}
+	for _, box in ipairs({ { V(170, 1, 76), V(0, 60, 61) }, { V(170, 1, 26), V(0, 60, -37) }, { V(52, 1, 46), V(-58, 60, 0) }, { V(52, 1, 46), V(58, 60, 0) } }) do
+		local _, emitter = Build.rain(ext, box[1], box[2])
+		table.insert(refs.rain, emitter)
+	end
 
 	refs.outsideSpawn = CFrame.lookAt(V(0, 3, 44), V(0, 3, 0))
 	refs.miloSpot = V(5, 0, 34)
@@ -390,7 +413,15 @@ local function buildBedroom(model, refs)
 	-- The painted "window"
 	P(room, "WindowFrame", V(8.6, 5.6, 0.3), O + V(4, 7, -14.85), C.white, M.Wood)
 	local sky = P(room, "Window", V(8, 5, 0.2), O + V(4, 7, -14.7), Color3.fromRGB(165, 210, 255))
-	Build.sign(sky, "☀️     ☁️\n   ☁️", Enum.NormalId.Back, { bg = Color3.fromRGB(165, 210, 255) })
+	local skyGui = Build.make("SurfaceGui", { Face = Enum.NormalId.Back, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 40 }, sky)
+	local paint = Build.make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(165, 210, 255), BorderSizePixel = 0 }, skyGui)
+	Build.make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(140, 195, 250), Color3.fromRGB(215, 235, 255)) }, paint)
+	local sun = Build.make("Frame", { Size = UDim2.fromScale(0.16, 0.26), Position = UDim2.fromScale(0.72, 0.15), BackgroundColor3 = Color3.fromRGB(255, 236, 150), BorderSizePixel = 0 }, paint)
+	Build.make("UICorner", { CornerRadius = UDim.new(1, 0) }, sun)
+	for _, cloud in ipairs({ { 0.1, 0.25, 0.3 }, { 0.35, 0.55, 0.26 }, { 0.6, 0.62, 0.2 } }) do
+		local puff = Build.make("Frame", { Size = UDim2.fromScale(cloud[3], 0.16), Position = UDim2.fromScale(cloud[1], cloud[2]), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0 }, paint)
+		Build.make("UICorner", { CornerRadius = UDim.new(1, 0) }, puff)
+	end
 	for _, dx in ipairs({ -4.8, 4.8 }) do
 		P(room, "Curtain", V(1.4, 6.2, 0.4), O + V(4 + dx, 7, -14.5), Color3.fromRGB(255, 180, 200), M.Fabric)
 	end
@@ -398,7 +429,7 @@ local function buildBedroom(model, refs)
 
 	-- Calendar
 	local calendar = P(room, "Calendar", V(0.2, 4, 3), O + V(14.85, 7, -6), Color3.new(1, 1, 1))
-	Build.sign(calendar, "📅\nDAY 1 ♡", Enum.NormalId.Left, { bg = Color3.new(1, 1, 1) })
+	Build.sign(calendar, "DECEMBER\n\nDay One ♡", Enum.NormalId.Left, { bg = Color3.new(1, 1, 1), color = Color3.fromRGB(200, 80, 120) })
 	prompts.calendar = Build.prompt(calendar, "Read", "Calendar")
 
 	-- Desk with a locked drawer
@@ -411,8 +442,12 @@ local function buildBedroom(model, refs)
 	prompts.drawer = Build.prompt(drawer, "Open drawer", "Desk")
 
 	-- Wall of polaroids
-	local cork = P(room, "Polaroids", V(0.2, 4.5, 8), O + V(-14.85, 7, 6), Color3.fromRGB(205, 165, 125))
-	Build.sign(cork, "📷 📷 📷\n📷 📷 📷", Enum.NormalId.Right, { bg = Color3.fromRGB(205, 165, 125) })
+	local cork = P(room, "Polaroids", V(0.2, 4.5, 8), O + V(-14.85, 7, 6), Color3.fromRGB(205, 165, 125), M.Cardboard)
+	for k = 0, 5 do
+		local photo = P(room, "Photo", V(0.08, 1.5, 1.25), O + V(-14.72, 6.1 + (k // 3) * 1.9, 3.6 + (k % 3) * 2.4), Color3.new(1, 1, 1))
+		photo.CFrame = photo.CFrame * CFrame.Angles(math.rad((k % 2 == 0) and 6 or -5), 0, 0)
+		Build.polaroid(photo, Enum.NormalId.Right, ({ Color3.fromRGB(80, 90, 120), Color3.fromRGB(255, 220, 200), Color3.fromRGB(60, 60, 80) })[k % 3 + 1], false)
+	end
 	prompts.polaroids = Build.prompt(cork, "Look", "Photos")
 
 	-- Fairy lights
@@ -492,16 +527,19 @@ function CafeWorld.makeCharacter(name, kind, ground, facing, parent, color)
 	end
 
 	if head then
-		local gui = Build.make("BillboardGui", { Name = "Bubble", Size = UDim2.fromOffset(120, 50), StudsOffset = V(0, 3.2, 0), MaxDistance = 60 }, head)
-		Build.make("TextLabel", {
+		local gui = Build.make("BillboardGui", { Name = "Bubble", Size = UDim2.fromOffset(190, 46), StudsOffset = V(0, 3.4, 0), MaxDistance = 60, Enabled = false }, head)
+		local pill = Build.make("TextLabel", {
 			Name = "Text",
 			Size = UDim2.fromScale(1, 1),
-			BackgroundTransparency = 1,
+			BackgroundColor3 = Color3.fromRGB(255, 248, 242),
 			Text = "",
 			TextScaled = true,
-			Font = Enum.Font.FredokaOne,
-			TextColor3 = Color3.new(1, 1, 1),
+			Font = Build.SOFT,
+			TextColor3 = Color3.fromRGB(120, 70, 90),
 		}, gui)
+		Build.make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, pill)
+		Build.make("UIStroke", { Color = Color3.fromRGB(240, 160, 190), Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, pill)
+		Build.make("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12), PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6) }, pill)
 	end
 
 	local start = ground + V(0, 3.2, 0)
@@ -521,6 +559,7 @@ function CafeWorld.setBubble(character, text)
 	local bubble = head and head:FindFirstChild("Bubble")
 	if bubble then
 		bubble.Text.Text = text or ""
+		bubble.Enabled = text ~= nil and text ~= ""
 	end
 end
 
@@ -583,7 +622,7 @@ function CafeWorld.create(StoryData, slot)
 
 	refs.model = model
 	refs.npcFolder = Build.make("Folder", { Name = "NPCs" }, model)
-	refs.theo = CafeWorld.makeCharacter("Theo ☕", "theo", refs.theoSpot, V(0, 0, 1), model)
+	refs.theo = CafeWorld.makeCharacter("Theo", "theo", refs.theoSpot, V(0, 0, 1), model)
 	CafeWorld.anchor(refs.theo, true)
 	return refs
 end

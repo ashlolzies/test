@@ -53,3 +53,52 @@ client = expand((src / "client/ClientUI.client.lua").read_text(), set())
 
 for f in sorted(out.iterdir()):
     print(f"built {f.name}: {len(f.read_text().splitlines())} lines")
+
+
+# ------------------------------------------------------------------
+# A ready-to-open place file: MochiMoonCafe.rbxlx
+# (Studio: File > Open from File... and pick it. Both scripts are already inside.)
+# ------------------------------------------------------------------
+def cdata(code):
+    return "<![CDATA[" + code.replace("]]>", "]]]]><![CDATA[>") + "]]>"
+
+
+ref_counter = [0]
+
+
+def ref():
+    ref_counter[0] += 1
+    return f"RBX{ref_counter[0]:08X}"
+
+
+def script_item(cls, name, code):
+    return (
+        f'<Item class="{cls}" referent="{ref()}"><Properties>'
+        f'<string name="Name">{name}</string>'
+        f'<bool name="Disabled">false</bool>'
+        f'<ProtectedString name="Source">{cdata(code)}</ProtectedString>'
+        "</Properties></Item>"
+    )
+
+
+place = f"""<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">
+<Item class="Workspace" referent="{ref()}"><Properties><string name="Name">Workspace</string></Properties></Item>
+<Item class="Lighting" referent="{ref()}"><Properties>
+<string name="Name">Lighting</string>
+<token name="Technology">4</token>
+<float name="ClockTime">18.2</float>
+<float name="Brightness">1.8</float>
+<bool name="GlobalShadows">true</bool>
+</Properties></Item>
+<Item class="ServerScriptService" referent="{ref()}"><Properties><string name="Name">ServerScriptService</string></Properties>
+{script_item("Script", "GameServer", server)}
+</Item>
+<Item class="StarterPlayer" referent="{ref()}"><Properties><string name="Name">StarterPlayer</string></Properties>
+<Item class="StarterPlayerScripts" referent="{ref()}"><Properties><string name="Name">StarterPlayerScripts</string></Properties>
+{script_item("LocalScript", "ClientUI", client)}
+</Item>
+</Item>
+</roblox>
+"""
+(root / "MochiMoonCafe.rbxlx").write_text(place)
+print(f"built MochiMoonCafe.rbxlx: {len(place) // 1024} KB")
