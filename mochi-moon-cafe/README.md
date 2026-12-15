@@ -34,7 +34,8 @@ Also set **Lighting > Technology** to **Future**.
   the lobby, a sleepy moon, and a bunny barista. Tap the bunny a few times.
 - **Play Alone**: straight into the café, the full story. Progress saves.
 - **With Friends**: you go to **Sakura Street**, the lobby:
-  - Walk into one of the little cafés (Table for Two, Three, Four or Five) at the end of the street.
+  - Walk to one of the little cafés (Table for Two, Three, Four or Five) at the north end, past the big tree.
+    Step inside, or sit on a cushion (walk onto it, or press **E**).
   - A 30-second countdown starts. It restarts when someone new joins, and drops to 5 seconds when the table is full.
   - Everyone at the table goes to their own café together. Story choices are decided by a vote.
 - **The lobby menu** (left side, only in the lobby): Rewards, Endings, Profile, Settings, Invite Friends.
@@ -42,7 +43,7 @@ Also set **Lighting > Technology** to **Future**.
 - **Things to do in the lobby**:
   - Talk to people: Fumiko at Sakura Goods, Pip by the lantern fund box, Mr. Sato and Grandma Ume at the shrine,
     Hina at the koi pond, Daichi in the Break Room, Kenji doing deliveries.
-  - Play **Mochi Catch** on the arcade machines in the Break Room (east of the big tree). Kick the big ball around.
+  - Play **Mochi Catch** on the arcade machines in the Break Room (east path from the big tree). Kick the big ball around.
   - Check the **leaderboards** by the spawn (tap the tabs, or use "Switch board").
   - Buy items at **Sakura Goods**, take free snacks, draw a fortune, ring the shrine bell, feed the koi,
     read the notice board, and pick up glowing petals.
@@ -61,6 +62,47 @@ The place file already has it on. If you use your own place, or it ever looks fl
    **Editor Quality Level** to the highest level. Also check that your Roblox graphics
    quality isn't set very low.
 
+## The lobby map
+
+```
+                 [Table for Two] [Three] [Four] [Five]        <- waiting rooms (north)
+                  |        |        |        |
+            ------------ lawn path ------------
+                              |
+  [Koi pond + bridge] ---- (big tree) ---- [Break Room] ---- [Shrine]
+                              |
+        Ramune       |       Shaved Ice
+        Taiyaki      |       Dango           <- stalls on both sides of Sakura Street
+        Sakura Goods |       Premium
+                              |
+                       "Sakura Street" gate
+  [Leaderboards] ------ (spawn plaza) ------ [Lantern Fund + Pip]   <- you start here (south)
+```
+
+Every building uses the Sakura Goods style: wooden deck, cream plaster wall, slate roof,
+a hanging wooden sign with plain English on it. Colours: soft cream, warm wood, muted pink.
+There is no Japanese writing anywhere (signs, banners and clothes are plain or English).
+
+## Lobby people's outfits (catalog slots)
+
+Each person is dressed from parts by default. To use real catalog items instead, open
+`src/server/Config.lua` and fill in `Config.NPC_LOOKS`. Copy the number from an item's web
+address (`roblox.com/catalog/12345678/...`). Leave a slot at `0` to keep the built version.
+Only use items with **no writing** on them.
+
+| Person | What they wear (built version) | Slots |
+| --- | --- | --- |
+| Fumiko (Sakura Goods) | cream blouse, soft pink apron, low bun with a flower pin | `shirt`, `pants`, `hair`, `face`, `accessories` |
+| Pip (Lantern Fund) | oversized mustard sweater, shorts, messy hair, paper lantern charm on his belt | same |
+| Mr. Sato (shrine) | plain dark jacket, trousers, grey hair, tired kind eyes | same |
+| Grandma Ume (shrine) | plum cardigan, long skirt, white bun, little bell charm, feather duster | same |
+| Hina (koi pond) | light blue hoodie, rolled jeans, ponytail, fishing cap pushed back | same |
+| Daichi (Break Room) | faded tee with a moon print (no words), cargo shorts, headband, sneakers | same |
+| Kenji (walking the street) | delivery cap, carrying a box | same |
+
+`accessories` is a list, e.g. `{ 1234567, 7654321 }`. If an ID won't load, the game warns in
+the Output window and uses the built look instead.
+
 ## Easy spots to edit
 
 | What | Where |
@@ -69,7 +111,8 @@ The place file already has it on. If you use your own place, or it ever looks fl
 | Your pictures (logo, buttons, posters, arcade) | `ART` in `src/server/Config.lua` |
 | Group ID, rewards, donations, arcade petals | `src/server/Config.lua` |
 | Music IDs | `MUSIC` list at the top of `src/client/ClientUI.client.lua` |
-| Sound effect IDs | `SOUNDS` list right under it |
+| Sound effect IDs (and Grandma Ume's humming, `SOUNDS.hum`) | `SOUNDS` list right under it |
+| Lobby people's catalog outfits | `NPC_LOOKS` in `src/server/Config.lua` |
 
 Any line marked **DRAFT** is placeholder writing. Rewrite it however you like.
 After editing, run `python3 tools/build.py` (or ask Claude to) to rebuild the `.rbxlx`.

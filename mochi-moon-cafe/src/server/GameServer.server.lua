@@ -544,6 +544,11 @@ local function teleportPlayer(player, cframe)
 	if character and character:FindFirstChild("HumanoidRootPart") then
 		local humanoid = character:FindFirstChildOfClass("Humanoid")
 		if humanoid and humanoid.SeatPart then
+			-- stand up first, or the seat drags you back
+			local weld = humanoid.SeatPart:FindFirstChild("SeatWeld")
+			if weld then
+				weld:Destroy()
+			end
 			humanoid.Sit = false
 			task.wait()
 		end

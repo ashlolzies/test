@@ -74,12 +74,10 @@ local function buildInterior(model, refs, StoryData)
 	end
 	P(cafe, "AboveDoor", V(8, 6, 1), V(0, 13, 20.5), C.plaster, M.Plaster)
 
-	-- Noren (Japanese door curtain)
-	P(cafe, "NorenRod", V(8.4, 0.25, 0.25), V(0, 9.9, 21.2), C.darkWood, M.Wood)
-	for i, text in ipairs({ "もち", "月" }) do
-		local panel = P(cafe, "Noren", V(3.9, 2.8, 0.08), V(-2 + (i - 1) * 4, 8.5, 21.2), C.pink, M.Fabric, { CanCollide = false })
-		Build.sign(panel, text, Enum.NormalId.Back, { color = Color3.new(1, 1, 1) })
-		Build.sign(panel, text, Enum.NormalId.Front, { color = Color3.new(1, 1, 1) })
+	-- Short door curtain (plain cloth, no writing)
+	P(cafe, "CurtainRod", V(8.4, 0.25, 0.25), V(0, 9.9, 21.2), C.darkWood, M.Wood)
+	for i = 1, 2 do
+		P(cafe, "DoorCurtain", V(3.9, 2.8, 0.08), V(-2 + (i - 1) * 4, 8.5, 21.2), C.pink, M.Fabric, { CanCollide = false })
 	end
 
 	-- Ceiling + wooden beams
@@ -308,8 +306,8 @@ local function buildExterior(model, refs)
 	Build.sign(board, "Mochi Moon Café", Enum.NormalId.Back, { font = Build.SERIF, color = Color3.fromRGB(200, 90, 130) })
 	local moon = Build.ball(ext, "Moon", 2.4, V(9.6, 14.6, 21.8), Color3.fromRGB(255, 240, 190), M.Neon)
 	Build.light(moon, 1, 16, Color3.fromRGB(255, 230, 180))
-	local open = P(ext, "OpenSign", V(3.4, 1.5, 0.2), V(-6.5, 6.5, 21.1), C.pink, M.SmoothPlastic)
-	Build.sign(open, "営業中 OPEN", Enum.NormalId.Back, { color = Color3.new(1, 1, 1) })
+	local open = P(ext, "OpenSign", V(3.4, 1.5, 0.2), V(-6.5, 6.5, 21.1), Color3.fromRGB(150, 104, 74), M.Wood)
+	Build.sign(open, "OPEN", Enum.NormalId.Back, { color = Color3.fromRGB(255, 240, 225) })
 
 	-- Sakura trees, lanterns, benches, a vending machine
 	for i, pos in ipairs({ V(-40, 0, 12), V(40, 0, 10), V(-50, 0, 48), V(50, 0, 52), V(-24, 0, 74), V(24, 0, 76), V(-62, 0, -14), V(62, 0, -16), V(-68, 0, 80), V(68, 0, 30) }) do
@@ -329,7 +327,7 @@ local function buildExterior(model, refs)
 	local vending = P(ext, "VendingMachine", V(4, 7, 3), V(-36, 3.5, 30), Color3.fromRGB(245, 245, 250), M.Metal)
 	vending.CFrame = CFrame.lookAt(vending.Position, vending.Position + V(1, 0, 0))
 	local display = P(ext, "VendingDisplay", V(3.2, 3.5, 0.1), vending.CFrame * CFrame.new(0, 1, -1.55), Color3.fromRGB(150, 205, 255), M.Neon)
-	Build.sign(display, "COLD DRINKS\nつめた〜い", Enum.NormalId.Front, { lightInfluence = 0, font = Build.SOFT, color = Color3.fromRGB(40, 70, 120) })
+	Build.sign(display, "Cold drinks", Enum.NormalId.Front, { lightInfluence = 0, font = Build.SOFT, color = Color3.fromRGB(40, 70, 120) })
 	Build.light(display, 0.8, 10, Color3.fromRGB(180, 220, 255))
 	for _, x in ipairs({ -16, 16 }) do
 		P(ext, "LanternPost", V(0.4, 9, 0.4), V(x, 4.5, 26), C.darkWood, M.Wood)

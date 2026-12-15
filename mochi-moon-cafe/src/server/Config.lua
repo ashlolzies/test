@@ -85,4 +85,24 @@ Config.ART = {
 	arcadeBackdrop = "", -- "Mochi Catch: background" 1024 x 768
 }
 
+---------------------------------------------------------------------
+-- NPC LOOKS: catalog IDs for each lobby person, so you can swap in your own picks.
+-- Find an item on the Roblox Marketplace, copy the number from its web address
+-- (roblox.com/catalog/12345678/...) and paste it in. 0 = use the built look.
+-- Each slot you fill replaces just that part of the built look:
+--   shirt / pants  : classic clothing IDs (no Japanese text on clothes, please)
+--   hair           : one hair accessory ID
+--   face           : a face ID
+--   accessories    : a list of accessory IDs, e.g. { 1234, 5678 }
+---------------------------------------------------------------------
+Config.NPC_LOOKS = {
+	fumiko = { shirt = 0, pants = 0, hair = 0, face = 0, accessories = {} }, -- Sakura Goods shopkeeper
+	pip = { shirt = 0, pants = 0, hair = 0, face = 0, accessories = {} }, -- lantern fund kid
+	sato = { shirt = 0, pants = 0, hair = 0, face = 0, accessories = {} }, -- shrine keeper
+	ume = { shirt = 0, pants = 0, hair = 0, face = 0, accessories = {} }, -- grandma at the shrine
+	hina = { shirt = 0, pants = 0, hair = 0, face = 0, accessories = {} }, -- koi dock
+	daichi = { shirt = 0, pants = 0, hair = 0, face = 0, accessories = {} }, -- Break Room
+	kenji = { shirt = 0, pants = 0, hair = 0, face = 0, accessories = {} }, -- delivery walker
+}
+
 return Config

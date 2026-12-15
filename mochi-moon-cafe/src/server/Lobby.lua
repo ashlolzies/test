@@ -1,13 +1,15 @@
 --[[
-	Lobby: "Sakura Street", a little lantern festival at dusk.
+	Lobby: "Sakura Street", a quiet little lantern festival at dusk.
 
-		- Spawn plaza: notice board, leaderboards, Pip's lantern fund
-		- Festival street: Sakura Goods (Fumiko's trinket stall), Premium,
-		  free snacks, lots of different banners, Kenji doing deliveries
-		- Break Room: arcade machines (Mochi Catch), a ball to kick around
-		- Shrine: Mr. Sato sweeping, Grandma Ume ringing the bell, fortunes
-		- Koi pond: real water, rocky banks, a bridge with a little roof, Hina feeding the koi
-		- Waiting rooms (Table for Two...Five) at the end of the street
+	One place, one palette (soft cream, warm wood, muted pink), and every
+	building is made the same way as Sakura Goods: wooden deck, cream plaster
+	wall, grey slate roof, a hanging wooden sign with plain English on it.
+
+	Layout (spawn is at the south end, you look north up the street):
+		Spawn plaza  (z 110)  leaderboards on the left, Pip's Lantern Fund on the right
+		Market street (z 70 to 22)  Sakura Goods, Premium, four snack stalls
+		Crossroads   (z -10)  big tree; paths west (koi pond) and east (Break Room, shrine)
+		Waiting rooms (z -96) four little cafés on a lawn, each with its own path
 ]]
 
 local Build = require(script.Parent:WaitForChild("Build")) --@inline server/Build.lua
@@ -18,50 +20,115 @@ local Lobby = {}
 local M = Enum.Material
 local P = Build.part
 local V = Vector3.new
+local CF = CFrame.new
 
+-- The palette (everything in the lobby uses these)
 local CREAM = Color3.fromRGB(255, 246, 235)
+local PLASTER = Color3.fromRGB(245, 232, 215)
+local WOOD = Color3.fromRGB(150, 104, 74)
+local DECK = Color3.fromRGB(170, 120, 85)
 local DARK_WOOD = Color3.fromRGB(100, 70, 55)
-local MID_WOOD = Color3.fromRGB(150, 100, 72)
+local SIGN_WOOD = Color3.fromRGB(110, 76, 58)
+local SIGN_TEXT = Color3.fromRGB(255, 236, 214)
+local LIGHT_WOOD = Color3.fromRGB(230, 205, 175)
+local ROOF = Color3.fromRGB(70, 58, 62)
+local RIDGE = Color3.fromRGB(55, 45, 48)
+local ROSE = Color3.fromRGB(230, 156, 174)
+local DUSTY_ROSE = Color3.fromRGB(196, 120, 138)
+local PLUM = Color3.fromRGB(150, 100, 125)
+local SAGE = Color3.fromRGB(170, 192, 150)
+local PEACH = Color3.fromRGB(248, 200, 168)
+local GOLD = Color3.fromRGB(222, 184, 112)
 local STONE = Color3.fromRGB(205, 196, 188)
-local PATH = Color3.fromRGB(196, 188, 180)
-local RED = Color3.fromRGB(200, 55, 45)
-local LANTERNS = { Color3.fromRGB(255, 150, 170), Color3.fromRGB(255, 226, 170), Color3.fromRGB(255, 120, 120), Color3.fromRGB(250, 245, 235) }
+local PATH_STONE = Color3.fromRGB(198, 188, 178)
+local PATH_BED = Color3.fromRGB(214, 196, 170)
+local LANTERNS = { Color3.fromRGB(246, 172, 188), Color3.fromRGB(255, 226, 182), Color3.fromRGB(250, 202, 172), Color3.fromRGB(252, 244, 232) }
 
 local HUTS = { { 2, "Table for Two" }, { 3, "Table for Three" }, { 4, "Table for Four" }, { 5, "Table for Five" } }
 
-local function stoneRow(parent, from, to, width)
-	local dir = to - from
-	local steps = math.floor(dir.Magnitude / 4.5)
-	for i = 0, steps do
-		local pos = from + dir.Unit * (i * 4.5)
-		local jitter = ((i * 37) % 7 - 3) * 0.08
-		local turn = ((i * 53) % 5 - 2) * 1.5
-		P(parent, "PathStone", V(width, 0.4, 3.6), CFrame.lookAt(pos + V(jitter, 0.1, 0), pos + dir + V(0, 0.1, 0)) * CFrame.Angles(0, math.rad(turn), 0), PATH, M.Slate)
-	end
+-- where everything is
+local SPAWN = V(0, 0, 110)
+local CROSS = V(0, 0, -10)
+local POND = V(-100, 0, -10)
+local SHRINE = V(112, 0, -10)
+local BREAK_ROOM = V(52, 0, 22)
+local HUT_Z = -96
+local HUT_XS = { -60, -20, 20, 60 }
+
+-- small parts you can't bump into
+local function box(parent, name, size, where, color, material)
+	return P(parent, name, size, where, color, material or M.SmoothPlastic, { CanCollide = false })
 end
 
--- small helpers for clutter
-local function box(parent, name, size, cf, color, material)
-	return P(parent, name, size, cf, color, material or M.SmoothPlastic, { CanCollide = false })
-end
-local function jar(parent, bottom, height, diameter, color, lidColor)
-	Build.cylinder(parent, "Jar", height, diameter, bottom, color, M.Glass, { CanCollide = false, Transparency = 0.25 })
-	Build.cylinder(parent, "JarLid", 0.12, diameter * 1.05, bottom + V(0, height, 0), lidColor or Color3.fromRGB(230, 200, 160), M.Wood, { CanCollide = false })
-end
-local function books(parent, cf, count, seed)
-	local x = 0
-	for i = 1, count do
-		local w = 0.18 + ((i * seed) % 3) * 0.06
-		local h = 0.8 + ((i * seed * 7) % 4) * 0.1
-		local colors = { Color3.fromRGB(180, 90, 100), Color3.fromRGB(110, 140, 180), Color3.fromRGB(230, 200, 140), Color3.fromRGB(140, 170, 120), Color3.fromRGB(200, 160, 200), Color3.fromRGB(240, 235, 225) }
-		local tilt = (i == count and seed % 2 == 0) and 12 or 0
-		box(parent, "Book", V(w, h, 0.7), cf * CFrame.new(x + w / 2, h / 2, 0) * CFrame.Angles(0, 0, math.rad(tilt)), colors[(i * seed) % #colors + 1])
-		x += w + 0.02
-	end
+-- a point in a building's own space (x right, y up, +z toward the front)
+local function at(cf, x, y, z)
+	return (cf * CF(x, y, z)).Position
 end
 
 ---------------------------------------------------------------------
--- Terrain (grass + far mountains). The pond water is dug in buildPond.
+-- Paths: a soft sandy bed with flat stones on top
+---------------------------------------------------------------------
+
+local function pathLine(parent, from, to, width)
+	local dir = V(to.X - from.X, 0, to.Z - from.Z)
+	local length = dir.Magnitude
+	if length < 0.5 then
+		return
+	end
+	local mid = (from + to) / 2
+	P(parent, "PathBed", V(width + 1.2, 0.3, length + 1.2), CFrame.lookAt(V(mid.X, 0.05, mid.Z), V(to.X, 0.05, to.Z)), PATH_BED, M.Ground)
+	local steps = math.floor(length / 4.2)
+	for i = 0, steps do
+		local pos = from + dir.Unit * (i * length / math.max(steps, 1))
+		local jitter = ((i * 37) % 7 - 3) * 0.08
+		local turn = ((i * 53) % 5 - 2) * 1.5
+		P(parent, "PathStone", V(width, 0.4, 3.4), CFrame.lookAt(V(pos.X + jitter, 0.15, pos.Z), V(pos.X + dir.X, 0.15, pos.Z + dir.Z)) * CFrame.Angles(0, math.rad(turn), 0), PATH_STONE, M.Slate)
+	end
+end
+
+-- a cushion (or bench) you can sit on: walk onto it, or press E
+local function sitSpot(parent, cf, size, label)
+	local seat = Build.make("Seat", { Name = "CushionSeat", Size = size, CFrame = cf, Anchored = true, Transparency = 1, CanCollide = false }, parent)
+	local prompt = Build.prompt(seat, "Sit", label or "Cushion", 0, 7)
+	prompt.Triggered:Connect(function(player)
+		local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if humanoid and humanoid.Health > 0 and not seat.Occupant then
+			seat:Sit(humanoid)
+		end
+	end)
+	return seat
+end
+
+-- a hanging wooden sign with plain English on it (both sides)
+local function hangingSign(parent, cf, width, text)
+	local sign = P(parent, "Sign", V(width, 1.6, 0.3), cf * CFrame.Angles(0, 0, math.rad(-1.5)), SIGN_WOOD, M.Wood, { CanCollide = false })
+	Build.sign(sign, text, Enum.NormalId.Front, { color = SIGN_TEXT, font = Build.SOFT })
+	Build.sign(sign, text, Enum.NormalId.Back, { color = SIGN_TEXT, font = Build.SOFT })
+	for _, x in ipairs({ -width * 0.4, width * 0.4 }) do
+		box(parent, "Cord", V(0.08, 1.4, 0.08), cf * CF(x, 1.5, 0), Color3.fromRGB(60, 40, 35))
+	end
+	return sign
+end
+
+-- a standing wooden sign on two posts (for path ends)
+local function postSign(parent, ground, facing, text)
+	local cf = CFrame.lookAt(ground, V(facing.X, ground.Y, facing.Z))
+	for _, x in ipairs({ -2, 2 }) do
+		P(parent, "SignPost", V(0.4, 4.6, 0.4), cf * CF(x, 2.3, 0), DARK_WOOD, M.Wood)
+	end
+	local board = P(parent, "PathSign", V(5, 1.5, 0.3), cf * CF(0, 3.9, 0) * CFrame.Angles(0, 0, math.rad(1.2)), SIGN_WOOD, M.Wood)
+	Build.sign(board, text, Enum.NormalId.Front, { color = SIGN_TEXT, font = Build.SOFT })
+	Build.sign(board, text, Enum.NormalId.Back, { color = SIGN_TEXT, font = Build.SOFT })
+end
+
+local function jar(parent, bottom, height, diameter, color, lidColor)
+	-- lifted a hair off the surface so the glass never flickers against it
+	Build.cylinder(parent, "Jar", height, diameter, bottom + V(0, 0.02, 0), color, M.Glass, { CanCollide = false, Transparency = 0.15 })
+	Build.cylinder(parent, "JarLid", 0.18, diameter * 1.06, bottom + V(0, height + 0.02, 0), lidColor or LIGHT_WOOD, M.Wood, { CanCollide = false })
+end
+
+---------------------------------------------------------------------
+-- Terrain (grass + far mountains). The pond is dug in buildPond.
 ---------------------------------------------------------------------
 
 local function buildTerrain()
@@ -69,10 +136,10 @@ local function buildTerrain()
 	if not terrain then
 		return nil
 	end
-	terrain:FillBlock(CFrame.new(0, -6, 0), V(420, 12, 420), M.Grass)
+	terrain:FillBlock(CF(0, -6, 0), V(440, 12, 440), M.Grass)
 	for i, x in ipairs({ -170, -40, 90, 200 }) do
 		local radius = 95 + (i % 2) * 25
-		local center = V(x, -40, -300)
+		local center = V(x, -40, -320)
 		terrain:FillBall(center, radius, M.Rock)
 		terrain:FillBall(center + V(0, radius * 0.72, 0), radius * 0.38, M.Snow)
 	end
@@ -80,46 +147,288 @@ local function buildTerrain()
 end
 
 ---------------------------------------------------------------------
--- Waiting rooms (the party cafés)
+-- THE STALL (Sakura Goods is the model for every building here)
+-- cf: where it stands; its front (+z) faces the path.
 ---------------------------------------------------------------------
 
-local HUT_PALETTES = {
-	{ wall = Color3.fromRGB(250, 222, 230), accent = Color3.fromRGB(235, 140, 170), cushion = Color3.fromRGB(255, 225, 150) },
-	{ wall = Color3.fromRGB(232, 228, 250), accent = Color3.fromRGB(160, 140, 220), cushion = Color3.fromRGB(255, 200, 210) },
-	{ wall = Color3.fromRGB(226, 242, 230), accent = Color3.fromRGB(120, 180, 140), cushion = Color3.fromRGB(250, 235, 200) },
-	{ wall = Color3.fromRGB(252, 236, 214), accent = Color3.fromRGB(230, 150, 100), cushion = Color3.fromRGB(200, 220, 255) },
-}
+local function buildStall(parent, cf, options)
+	local w = options.width or 13
+	local shop = Build.make("Model", { Name = options.model or ("Stall_" .. options.sign) }, parent)
+	local half = w / 2
+
+	P(shop, "Deck", V(w, 0.5, 9), cf * CF(0, 0.25, -1), DECK, M.WoodPlanks)
+	P(shop, "BackWall", V(w, 9, 0.6), cf * CF(0, 4.8, -5.2), PLASTER, M.Plaster)
+	P(shop, "Skirting", V(w + 0.1, 0.8, 0.7), cf * CF(0, 0.9, -5.15), DARK_WOOD, M.Wood)
+	for _, x in ipairs({ -half + 0.3, half - 0.3 }) do
+		P(shop, "Post", V(0.6, 10, 0.6), cf * CF(x, 5, 3.2), DARK_WOOD, M.Wood)
+		P(shop, "SideWall", V(0.4, 9, 7.6), cf * CF(x, 4.8, -1.2), PLASTER, M.Plaster)
+		P(shop, "CornerPost", V(0.7, 10, 0.7), cf * CF(x, 5, -5.2), DARK_WOOD, M.Wood)
+	end
+	-- slate roof, two slopes and a ridge
+	P(shop, "RoofFront", V(w + 2, 0.5, 6.4), cf * CF(0, 10.6, 1.6) * CFrame.Angles(math.rad(22), 0, 0), ROOF, M.Slate)
+	P(shop, "RoofBack", V(w + 2, 0.5, 6.4), cf * CF(0, 10.6, -3.6) * CFrame.Angles(math.rad(-22), 0, 0), ROOF, M.Slate)
+	P(shop, "Ridge", V(w + 2.4, 0.6, 0.8), cf * CF(0, 11.9, -1), RIDGE, M.Slate)
+
+	hangingSign(shop, cf * CF(0, 8.3, 3.6), math.min(6.5, w - 3), options.sign)
+	-- short curtain under the roof edge
+	local strips = math.max(3, math.floor(w / 2.6))
+	for i = 0, strips - 1 do
+		local x = -half + 0.6 + (i + 0.5) * ((w - 1.2) / strips)
+		box(shop, "Noren", V((w - 1.2) / strips - 0.1, 1.2, 0.06), cf * CF(x, 9.3, 3.9), (i % 2 == 0) and (options.cloth or ROSE) or CREAM, M.Fabric)
+	end
+
+	-- the counter
+	local counter = P(shop, "Counter", V(w - 3, 3.2, 2.4), cf * CF(0, 2.1, 1.6), WOOD, M.WoodPlanks)
+	P(shop, "CounterTop", V(w - 2.6, 0.25, 2.8), cf * CF(0, 3.8, 1.6), LIGHT_WOOD, M.Wood)
+	box(shop, "Runner", V(w - 2.5, 0.05, 1.2), cf * CF(0, 3.96, 1.6), options.cloth or ROSE, M.Fabric)
+	local topCF = cf * CF(0, 4.0, 1.6) -- the counter's surface (items sit on this)
+
+	-- back shelves
+	local shelves = {}
+	for level = 0, 2 do
+		local shelfCF = cf * CF(0, 2.6 + level * 2, -4.4)
+		box(shop, "Shelf", V(w - 2, 0.2, 1.2), shelfCF, WOOD, M.Wood)
+		table.insert(shelves, shelfCF * CF(0, 0.12, 0)) -- the shelf's surface
+	end
+
+	-- a lantern on each front post
+	Build.paperLantern(shop, at(cf, -half + 0.3, 7.6, 3.7), LANTERNS[2])
+	Build.paperLantern(shop, at(cf, half - 0.3, 7.6, 3.7), LANTERNS[1])
+
+	if options.items then
+		options.items(shop, topCF, w)
+	end
+	if options.shelfItems then
+		options.shelfItems(shop, shelves, w)
+	end
+	return shop, counter, topCF
+end
+
+-- things that sit on shelves (big enough to read from the path)
+local function fillShelves(shop, shelves, w, kinds, colors)
+	for level, shelfCF in ipairs(shelves) do
+		local count = math.floor((w - 3) / 1.3)
+		for k = 0, count - 1 do
+			local x = -(count - 1) * 0.65 + k * 1.3
+			local kind = kinds[(k + level) % #kinds + 1]
+			local color = colors[(k * 3 + level) % #colors + 1]
+			local spot = shelfCF * CF(x, 0, 0)
+			if kind == "jar" then
+				jar(shop, spot.Position, 0.8, 0.7, color)
+			elseif kind == "plush" then
+				Build.ball(shop, "Plush", 0.8, at(spot, 0, 0.42, 0), color, M.Fabric, { CanCollide = false })
+				for _, dx in ipairs({ -0.22, 0.22 }) do
+					box(shop, "PlushEar", V(0.18, 0.26, 0.16), spot * CF(dx, 0.85, 0), color, M.Fabric)
+				end
+			elseif kind == "box" then
+				box(shop, "GiftBox", V(0.8, 0.7, 0.7), spot * CF(0, 0.37, 0) * CFrame.Angles(0, math.rad(k * 13 % 20 - 10), 0), color)
+				box(shop, "GiftRibbon", V(0.82, 0.12, 0.72), spot * CF(0, 0.6, 0) * CFrame.Angles(0, math.rad(k * 13 % 20 - 10), 0), CREAM, M.Fabric)
+			elseif kind == "bowl" then
+				Build.cylinder(shop, "Bowl", 0.45, 0.9, at(spot, 0, 0.02, 0), color, M.SmoothPlastic, { CanCollide = false })
+			elseif kind == "bottle" then
+				Build.cylinder(shop, "Bottle", 0.9, 0.42, at(spot, 0, 0.02, 0), color, M.Glass, { CanCollide = false, Transparency = 0.1 })
+				Build.cylinder(shop, "BottleNeck", 0.3, 0.2, at(spot, 0, 0.92, 0), color, M.Glass, { CanCollide = false, Transparency = 0.1 })
+			end
+		end
+	end
+end
+
+---------------------------------------------------------------------
+-- What sits on each counter
+---------------------------------------------------------------------
+
+local COUNTER_ITEMS = {}
+
+COUNTER_ITEMS.goods = function(shop, top)
+	-- tray of little fabric charms
+	box(shop, "CharmTray", V(2.4, 0.2, 1.3), top * CF(-3.6, 0.1, 0), DARK_WOOD, M.Wood)
+	for k = 0, 4 do
+		box(shop, "Charm", V(0.36, 0.62, 0.1), top * CF(-4.4 + k * 0.42, 0.52, (k % 2) * 0.2 - 0.1) * CFrame.Angles(math.rad(-18), 0, math.rad((k % 3 - 1) * 6)), ({ ROSE, CREAM, SAGE, GOLD, PLUM })[k + 1], M.Fabric)
+	end
+	-- candy jar
+	jar(shop, at(top, -1.6, 0, 0.1), 1.3, 1, Color3.fromRGB(240, 248, 248), DUSTY_ROSE)
+	for k = 0, 6 do
+		Build.ball(shop, "Candy", 0.3, at(top, -1.6 + math.cos(k) * 0.24, 0.25 + (k % 3) * 0.26, 0.1 + math.sin(k) * 0.24), ({ ROSE, PEACH, CREAM })[k % 3 + 1], M.SmoothPlastic, { CanCollide = false })
+	end
+	-- a round wish doll (dusty rose, not bright red)
+	local doll = Build.ball(shop, "WishDoll", 1.1, at(top, 0, 0.56, -0.2), DUSTY_ROSE, M.SmoothPlastic, { CanCollide = false })
+	box(shop, "WishDollFace", V(0.6, 0.5, 0.12), doll.CFrame * CF(0, 0.06, 0.5), CREAM)
+	-- a waving cat
+	local cat = box(shop, "LuckyCat", V(0.8, 0.9, 0.7), top * CF(1.4, 0.47, -0.1), CREAM)
+	box(shop, "LuckyCatHead", V(0.86, 0.68, 0.7), cat.CFrame * CF(0, 0.76, 0), CREAM)
+	for _, dx in ipairs({ -0.26, 0.26 }) do
+		box(shop, "LuckyCatEar", V(0.2, 0.26, 0.2), cat.CFrame * CF(dx, 1.2, 0), CREAM)
+	end
+	box(shop, "LuckyCatPaw", V(0.24, 0.5, 0.24), cat.CFrame * CF(0.48, 0.9, 0.05) * CFrame.Angles(0, 0, math.rad(-15)), CREAM)
+	box(shop, "LuckyCatBib", V(0.6, 0.22, 0.74), cat.CFrame * CF(0, 0.4, 0), ROSE, M.Fabric)
+	-- postcard stand
+	box(shop, "CardStand", V(1.4, 1, 0.5), top * CF(3, 0.5, -0.2) * CFrame.Angles(math.rad(-15), 0, 0), DARK_WOOD, M.Wood)
+	for k = 0, 2 do
+		box(shop, "Postcard", V(0.42, 0.6, 0.05), top * CF(2.58 + k * 0.44, 0.9, 0.05) * CFrame.Angles(math.rad(-15), 0, math.rad((k - 1) * 4)), ({ ROSE, CREAM, PEACH })[k + 1])
+	end
+	Build.ball(shop, "CounterBell", 0.45, at(top, 4.4, 0.23, 0.5), GOLD, M.Metal, { CanCollide = false })
+end
+
+COUNTER_ITEMS.premium = function(shop, top)
+	-- a soft glowing charm under a glass dome, on a little cushion
+	box(shop, "Cushion", V(1.6, 0.35, 1.3), top * CF(0, 0.18, 0), PLUM, M.Fabric)
+	Build.ball(shop, "Charm", 0.8, at(top, 0, 0.8, 0), ROSE, M.Neon, { CanCollide = false })
+	Build.ball(shop, "Dome", 1.7, at(top, 0, 0.95, 0), Color3.fromRGB(250, 250, 255), M.Glass, { CanCollide = false, Transparency = 0.6 })
+	Build.cylinder(shop, "DomeBase", 0.2, 1.9, at(top, 0, 0.36, 0), DARK_WOOD, M.Wood, { CanCollide = false })
+	-- stacked gift boxes
+	for k, info in ipairs({ { -3, 0, 1.1, ROSE }, { -3, 1.1, 0.8, CREAM }, { 3, 0, 1, PLUM } }) do
+		box(shop, "GiftBox", V(info[3], info[3] * 0.8, info[3]), top * CF(info[1], info[2] * 0.8 + info[3] * 0.4, 0) * CFrame.Angles(0, math.rad(k * 9), 0), info[4])
+		box(shop, "GiftRibbon", V(info[3] + 0.02, 0.14, info[3] + 0.02), top * CF(info[1], info[2] * 0.8 + info[3] * 0.65, 0) * CFrame.Angles(0, math.rad(k * 9), 0), GOLD, M.Fabric)
+	end
+	-- a brass key on a tag
+	box(shop, "KeyTag", V(0.5, 0.06, 0.7), top * CF(1.6, 0.04, 0.3) * CFrame.Angles(0, math.rad(20), 0), CREAM)
+	box(shop, "Key", V(1, 0.08, 0.16), top * CF(1.2, 0.05, 0.1) * CFrame.Angles(0, math.rad(20), 0), GOLD, M.Metal)
+end
+
+COUNTER_ITEMS.taiyaki = function(shop, top)
+	local golden = Color3.fromRGB(214, 160, 92)
+	-- the iron mould with three fish cooking
+	box(shop, "Mould", V(3, 0.35, 1.6), top * CF(-2.6, 0.18, 0), Color3.fromRGB(70, 62, 60), M.Metal)
+	-- a board of finished fish cakes
+	box(shop, "Board", V(3.6, 0.2, 1.6), top * CF(2, 0.1, 0), LIGHT_WOOD, M.Wood)
+	local function fish(cf)
+		box(shop, "FishBody", V(1.2, 0.4, 0.7), cf, golden)
+		box(shop, "FishTail", V(0.45, 0.36, 0.45), cf * CF(0.75, 0, 0) * CFrame.Angles(0, math.rad(45), 0), golden)
+		box(shop, "FishEye", V(0.12, 0.12, 0.72), cf * CF(-0.36, 0.08, 0), DARK_WOOD)
+	end
+	for k = 0, 2 do
+		fish(top * CF(-3.6 + k * 1, 0.45, 0) * CFrame.Angles(0, math.rad(90), 0))
+	end
+	for k = 0, 2 do
+		fish(top * CF(1 + k * 1.1, 0.42, (k % 2) * 0.3 - 0.15) * CFrame.Angles(0, math.rad(80 + k * 12), 0))
+	end
+end
+
+COUNTER_ITEMS.dango = function(shop, top)
+	local colors = { ROSE, CREAM, SAGE }
+	Build.cylinder(shop, "Plate", 0.14, 3, at(top, 1.8, 0.02, 0), CREAM, M.SmoothPlastic, { CanCollide = false })
+	for s = 0, 2 do
+		local base = top * CF(1.8, 0.45, -0.6 + s * 0.6) * CFrame.Angles(0, math.rad(s * 6 - 6), 0)
+		box(shop, "Skewer", V(2.4, 0.1, 0.1), base, LIGHT_WOOD, M.Wood)
+		for b = 0, 2 do
+			Build.ball(shop, "Dango", 0.56, (base * CF(-0.6 + b * 0.6, 0, 0)).Position, colors[b + 1], M.SmoothPlastic, { CanCollide = false })
+		end
+	end
+	-- a cup of skewers standing up
+	Build.cylinder(shop, "SkewerCup", 1, 1, at(top, -2.4, 0.02, 0), DARK_WOOD, M.Wood, { CanCollide = false })
+	for s = 0, 3 do
+		local base = top * CF(-2.4 + (s % 2) * 0.3 - 0.15, 1.9, math.floor(s / 2) * 0.3 - 0.15) * CFrame.Angles(0, 0, math.rad((s - 1.5) * 6))
+		box(shop, "Skewer", V(0.1, 2.2, 0.1), base, LIGHT_WOOD, M.Wood)
+		for b = 0, 2 do
+			Build.ball(shop, "Dango", 0.5, (base * CF(0, 0.2 + b * 0.5, 0)).Position, colors[b + 1], M.SmoothPlastic, { CanCollide = false })
+		end
+	end
+end
+
+COUNTER_ITEMS.ramune = function(shop, top)
+	local glass = Color3.fromRGB(196, 226, 216)
+	-- a wooden tub of ice with bottles in it
+	Build.cylinder(shop, "Tub", 1, 2.4, at(top, -2.2, 0.02, 0), WOOD, M.Wood, { CanCollide = false })
+	Build.cylinder(shop, "TubBand", 0.2, 2.46, at(top, -2.2, 0.5, 0), DARK_WOOD, M.Metal, { CanCollide = false })
+	box(shop, "Ice", V(1.6, 0.2, 1.6), top * CF(-2.2, 0.95, 0) * CFrame.Angles(0, math.rad(20), 0), Color3.fromRGB(240, 248, 250), M.Ice)
+	for k = 0, 3 do
+		local pos = at(top, -2.2 + math.cos(k * 1.6) * 0.55, 0.6, math.sin(k * 1.6) * 0.55)
+		Build.cylinder(shop, "Bottle", 1.4, 0.45, pos, glass, M.Glass, { CanCollide = false, Transparency = 0.1 })
+		Build.ball(shop, "Cap", 0.3, pos + V(0, 1.45, 0), ROSE, M.SmoothPlastic, { CanCollide = false })
+	end
+	-- a neat row of bottles
+	for k = 0, 3 do
+		local pos = at(top, 0.8 + k * 0.8, 0.02, 0)
+		Build.cylinder(shop, "Bottle", 1.4, 0.5, pos, glass, M.Glass, { CanCollide = false, Transparency = 0.1 })
+		Build.ball(shop, "Marble", 0.22, pos + V(0, 1.05, 0), CREAM, M.Glass, { CanCollide = false })
+		Build.ball(shop, "Cap", 0.32, pos + V(0, 1.45, 0), (k % 2 == 0) and ROSE or SAGE, M.SmoothPlastic, { CanCollide = false })
+	end
+end
+
+COUNTER_ITEMS.ice = function(shop, top)
+	-- the ice shaver: a box with a wheel on top
+	box(shop, "Shaver", V(1.3, 1.8, 1.3), top * CF(-3, 0.9, -0.1), CREAM)
+	box(shop, "ShaverTop", V(1.5, 0.3, 1.5), top * CF(-3, 1.95, -0.1), DUSTY_ROSE)
+	P(shop, "Wheel", V(0.2, 1.3, 1.3), top * CF(-2.2, 1.5, -0.1), DARK_WOOD, M.Wood, { CanCollide = false, Shape = Enum.PartType.Cylinder })
+	-- three cups of shaved ice with syrup
+	for k, syrup in ipairs({ ROSE, PEACH, SAGE }) do
+		local pos = at(top, -0.8 + k * 1.2, 0.02, 0.1)
+		Build.cylinder(shop, "Cup", 0.7, 0.9, pos, CREAM, M.SmoothPlastic, { CanCollide = false })
+		Build.ball(shop, "Ice", 1.05, pos + V(0, 0.95, 0), Color3.fromRGB(252, 252, 255), M.Snow, { CanCollide = false })
+		Build.ball(shop, "Syrup", 0.75, pos + V(0, 1.3, 0), syrup, M.SmoothPlastic, { CanCollide = false })
+	end
+	-- syrup bottles at the back of the counter
+	for k, syrup in ipairs({ ROSE, PEACH, SAGE }) do
+		Build.cylinder(shop, "SyrupBottle", 1.2, 0.45, at(top, 3.6 + (k - 2) * 0.55, 0.02, -0.7), syrup, M.Glass, { CanCollide = false, Transparency = 0.05 })
+	end
+end
+
+COUNTER_ITEMS.fund = function(shop, top, refs)
+	-- the donation box (a wooden box with a slot) and its little sign
+	local boxPart = P(shop, "DonationBox", V(2.2, 1.6, 1.4), top * CF(-1.4, 0.8, 0), WOOD, M.WoodPlanks)
+	box(shop, "Slot", V(1.2, 0.06, 0.22), top * CF(-1.4, 1.62, 0), Color3.fromRGB(40, 28, 26))
+	box(shop, "BoxTrim", V(2.26, 0.2, 1.46), top * CF(-1.4, 1.4, 0), DARK_WOOD, M.Wood)
+	local plaque = P(shop, "BoxPlaque", V(1.7, 0.6, 0.1), top * CF(-1.4, 0.75, 0.72), CREAM, M.Wood, { CanCollide = false })
+	Build.sign(plaque, "Lantern Fund", Enum.NormalId.Front, { color = DUSTY_ROSE, font = Build.SOFT })
+	-- a jar of coins and a stack of folded paper lanterns
+	jar(shop, at(top, 1, 0, 0.1), 1.1, 0.9, Color3.fromRGB(248, 248, 244), LIGHT_WOOD)
+	for k = 0, 5 do
+		Build.cylinder(shop, "Coin", 0.08, 0.36, at(top, 1 + math.cos(k) * 0.2, 0.12 + k * 0.09, 0.1 + math.sin(k) * 0.2), GOLD, M.Metal, { CanCollide = false })
+	end
+	for k = 0, 2 do
+		Build.cylinder(shop, "FoldedLantern", 0.3, 0.9, at(top, 2.6, 0.02 + k * 0.32, 0), LANTERNS[k + 1], M.Fabric, { CanCollide = false })
+	end
+	refs.donatePrompt = Build.prompt(boxPart, "Donate", "Lantern Fund", 0, 9)
+end
+
+---------------------------------------------------------------------
+-- Waiting rooms (the party cafés), same style as the stalls
+---------------------------------------------------------------------
+
+local HUT_ACCENTS = { ROSE, PEACH, SAGE, PLUM }
 
 local function buildHut(parent, center, capacity, name, index, Config)
 	local hut = Build.make("Model", { Name = "PartyCafe_" .. capacity }, parent)
 	local c = center
-	local pal = HUT_PALETTES[index]
-	local wall = pal.wall
+	local accent = HUT_ACCENTS[index]
 
 	P(hut, "Step", V(14, 0.5, 2), c + V(0, 0.05, 8), STONE, M.Slate)
-	P(hut, "Floor", V(18, 1, 14), c + V(0, 0.1, 0), Color3.fromRGB(196, 146, 112), M.WoodPlanks)
-	P(hut, "BackWall", V(18, 11, 1), c + V(0, 5.6, -6.5), wall, M.Plaster)
-	P(hut, "SideWallL", V(1, 11, 14), c + V(-8.5, 5.6, 0), wall, M.Plaster)
-	P(hut, "SideWallR", V(1, 11, 14), c + V(8.5, 5.6, 0), wall, M.Plaster)
-	P(hut, "Wainscot", V(17, 3, 0.3), c + V(0, 2, -5.9), CREAM, M.Wood)
-	P(hut, "PillarL", V(3, 8, 1), c + V(-7.5, 4.6, 6.5), wall, M.Plaster)
-	P(hut, "PillarR", V(3, 8, 1), c + V(7.5, 4.6, 6.5), wall, M.Plaster)
-	local lintel = P(hut, "Lintel", V(18, 3, 1), c + V(0, 10.1, 6.5), Color3.fromRGB(80, 56, 46), M.Wood)
-	Build.sign(lintel, name, Enum.NormalId.Back, { color = Color3.fromRGB(255, 232, 214) })
+	P(hut, "Floor", V(18, 1, 14), c + V(0, 0.1, 0), DECK, M.WoodPlanks)
+	P(hut, "BackWall", V(18, 11, 1), c + V(0, 5.6, -6.5), PLASTER, M.Plaster)
+	P(hut, "SideWallL", V(1, 11, 14), c + V(-8.5, 5.6, 0), PLASTER, M.Plaster)
+	P(hut, "SideWallR", V(1, 11, 14), c + V(8.5, 5.6, 0), PLASTER, M.Plaster)
+	P(hut, "Wainscot", V(17, 3, 0.3), c + V(0, 2, -5.9), LIGHT_WOOD, M.Wood)
+	for _, x in ipairs({ -8.5, 8.5 }) do
+		for _, z in ipairs({ -6.5, 6.5 }) do
+			P(hut, "CornerPost", V(1.3, 11.2, 1.3), c + V(x, 5.6, z), DARK_WOOD, M.Wood)
+		end
+	end
+	P(hut, "PillarL", V(3, 8, 1), c + V(-7.2, 4.6, 6.5), PLASTER, M.Plaster)
+	P(hut, "PillarR", V(3, 8, 1), c + V(7.2, 4.6, 6.5), PLASTER, M.Plaster)
+	local lintel = P(hut, "Lintel", V(18, 3, 1), c + V(0, 10.1, 6.5), PLASTER, M.Plaster)
 
-	P(hut, "Roof", V(21, 1, 17), c + V(0, 12, 0), DARK_WOOD, M.WoodPlanks)
-	P(hut, "RoofTop", V(15, 1, 11), c + V(0, 13, 0), DARK_WOOD, M.WoodPlanks)
-	P(hut, "Ridge", V(16, 0.6, 1.2), c + V(0, 13.8, 0), Color3.fromRGB(70, 50, 40), M.Wood)
-
-	-- curtain strips over the door (plain cloth, slightly uneven)
-	for i = -1, 1 do
-		P(hut, "Noren", V(3.9, 2.4 + (i == 0 and 0.15 or 0), 0.08), c + V(i * 4, 7.4, 7.05), pal.accent, M.Fabric, { CanCollide = false })
+	-- slate roof, two slopes and a ridge (like the stalls)
+	P(hut, "RoofFront", V(21, 0.5, 9.4), CFrame.new(c + V(0, 12.7, 3.5)) * CFrame.Angles(math.rad(20), 0, 0), ROOF, M.Slate)
+	P(hut, "RoofBack", V(21, 0.5, 9.4), CFrame.new(c + V(0, 12.7, -3.5)) * CFrame.Angles(math.rad(-20), 0, 0), ROOF, M.Slate)
+	P(hut, "Ridge", V(21.4, 0.7, 1), c + V(0, 14.3, 0), RIDGE, M.Slate)
+	for _, x in ipairs({ -8.5, 8.5 }) do -- fill the triangle under the roof
+		local gable = Build.make("WedgePart", { Name = "Gable", Size = V(0.8, 2.6, 7), Anchored = true, Color = PLASTER, Material = M.Plaster }, hut)
+		gable.CFrame = CFrame.new(c + V(x, 12.4, 3.4)) * CFrame.Angles(0, math.rad(180), 0)
+		local gable2 = gable:Clone()
+		gable2.CFrame = CFrame.new(c + V(x, 12.4, -3.4))
+		gable2.Parent = hut
 	end
 
-	-- Inside: low table, cushions, tea set
-	P(hut, "Rug", V(12, 0.1, 8), c + V(0, 0.65, -0.5), Color3.fromRGB(255, 240, 232), M.Fabric)
-	P(hut, "RugBorder", V(12.4, 0.08, 8.4), c + V(0, 0.62, -0.5), pal.accent, M.Fabric)
-	P(hut, "LowTable", V(5, 0.4, 3.2), c + V(0, 2, -1), Color3.fromRGB(150, 100, 72), M.Wood)
+	hangingSign(hut, CFrame.new(c + V(0, 10.1, 7.4)), 8, name)
+	-- curtain strips over the door
+	for i = -1, 1 do
+		box(hut, "Noren", V(3.6, 2.4 + (i == 0 and 0.15 or 0), 0.08), c + V(i * 3.8, 7.4, 7.1), (i == 0) and CREAM or accent, M.Fabric)
+	end
+
+	-- Inside: low table, cushions you can sit on, a tea set
+	P(hut, "Rug", V(12, 0.1, 8), c + V(0, 0.66, -0.5), CREAM, M.Fabric)
+	P(hut, "RugBorder", V(12.4, 0.08, 8.4), c + V(0, 0.63, -0.5), accent, M.Fabric)
+	P(hut, "LowTable", V(5, 0.4, 3.2), c + V(0, 2, -1), WOOD, M.Wood)
 	for _, x in ipairs({ -2.2, 2.2 }) do
 		for _, z in ipairs({ -2.3, 0.3 }) do
 			P(hut, "TableLeg", V(0.4, 1.3, 0.4), c + V(x, 1.15, z), DARK_WOOD, M.Wood)
@@ -127,64 +436,62 @@ local function buildHut(parent, center, capacity, name, index, Config)
 	end
 	for k = 1, capacity do
 		local angle = (k / capacity) * math.pi * 2 + 0.3
-		local pos = c + V(math.cos(angle) * 4.2, 0.85, -1 + math.sin(angle) * 3.2)
-		local cushion = P(hut, "Cushion", V(2.2, 0.5, 2.2), CFrame.new(pos) * CFrame.Angles(0, angle + k * 0.2, 0), (k % 2 == 0) and pal.cushion or CREAM, M.Fabric)
-		Build.make("Seat", { Name = "CushionSeat", Size = V(2, 0.2, 2), CFrame = cushion.CFrame * CFrame.new(0, 0.2, 0), Anchored = true, Transparency = 1, CanCollide = false }, hut)
+		local pos = c + V(math.cos(angle) * 4.4, 0.97, -1 + math.sin(angle) * 3.4)
+		local cushion = P(hut, "Cushion", V(2.2, 0.5, 2.2), CFrame.new(pos) * CFrame.Angles(0, angle + k * 0.2, 0), (k % 2 == 0) and accent or CREAM, M.Fabric)
+		local facing = CFrame.lookAt(cushion.Position, V(c.X, cushion.Position.Y, c.Z - 1))
+		sitSpot(hut, facing * CF(0, 0.3, 0), V(2, 0.2, 2), "Cushion")
 	end
-	-- teapot + cups + a plate of dango on the table
-	local top = c + V(0, 2.2, -1)
-	Build.ball(hut, "Teapot", 0.9, top + V(-1, 0.4, 0), Color3.fromRGB(120, 150, 130), M.SmoothPlastic, { CanCollide = false })
-	box(hut, "TeapotSpout", V(0.5, 0.15, 0.15), CFrame.new(top + V(-0.4, 0.5, 0)) * CFrame.Angles(0, 0, math.rad(30)), Color3.fromRGB(120, 150, 130))
-	box(hut, "TeapotLid", V(0.35, 0.12, 0.35), CFrame.new(top + V(-1, 0.9, 0)), Color3.fromRGB(100, 130, 110))
+	local top = c + V(0, 2.22, -1)
+	Build.ball(hut, "Teapot", 0.9, top + V(-1, 0.45, 0), SAGE, M.SmoothPlastic, { CanCollide = false })
+	box(hut, "TeapotSpout", V(0.5, 0.15, 0.15), CFrame.new(top + V(-0.4, 0.55, 0)) * CFrame.Angles(0, 0, math.rad(30)), SAGE)
+	box(hut, "TeapotLid", V(0.35, 0.12, 0.35), CFrame.new(top + V(-1, 0.95, 0)), DARK_WOOD)
 	for k = 1, math.min(capacity, 4) do
-		Build.cylinder(hut, "TeaCup", 0.35, 0.4, top + V(0.4 + (k % 2) * 0.7, 0, -0.8 + math.floor((k - 1) / 2) * 1.4), CREAM, M.SmoothPlastic, { CanCollide = false })
+		Build.cylinder(hut, "TeaCup", 0.35, 0.42, top + V(0.4 + (k % 2) * 0.7, 0.01, -0.8 + math.floor((k - 1) / 2) * 1.4), CREAM, M.SmoothPlastic, { CanCollide = false })
 	end
-	Build.cylinder(hut, "Plate", 0.08, 1.1, top + V(1.5, 0, 0.6), Color3.new(1, 1, 1), M.SmoothPlastic, { CanCollide = false })
+	Build.cylinder(hut, "Plate", 0.08, 1.2, top + V(1.5, 0.01, 0.6), CREAM, M.SmoothPlastic, { CanCollide = false })
 	for k = 0, 2 do
-		Build.ball(hut, "Dango", 0.3, top + V(1.2 + k * 0.3, 0.2, 0.6), ({ Color3.fromRGB(255, 190, 205), Color3.fromRGB(255, 250, 240), Color3.fromRGB(170, 210, 150) })[k + 1], M.SmoothPlastic, { CanCollide = false })
+		Build.ball(hut, "Dango", 0.34, top + V(1.15 + k * 0.34, 0.27, 0.6), ({ ROSE, CREAM, SAGE })[k + 1], M.SmoothPlastic, { CanCollide = false })
 	end
 
-	-- Back wall: hanging scroll (your art), shelf with books and jars, clock
-	local scroll = P(hut, "Scroll", V(2.2, 5.4, 0.1), c + V(-4.5, 6.4, -5.9), Color3.fromRGB(245, 238, 225), M.Fabric, { CanCollide = false })
+	-- Back wall: hanging scroll (your art), shelves, a clock
+	local scroll = P(hut, "Scroll", V(2.2, 5.4, 0.1), c + V(-4.5, 6.4, -5.7), CREAM, M.Fabric, { CanCollide = false })
 	Build.artSurface(scroll, Enum.NormalId.Front, Config.ART.hutScroll, "Waiting room scroll")
-	box(hut, "ScrollRod", V(2.6, 0.2, 0.2), CFrame.new(c + V(-4.5, 9.2, -5.85)), DARK_WOOD, M.Wood)
-	box(hut, "ScrollWeight", V(2.4, 0.18, 0.18), CFrame.new(c + V(-4.5, 3.6, -5.85)), DARK_WOOD, M.Wood)
-	local shelfCF = CFrame.new(c + V(3.2, 6.2, -5.6))
-	box(hut, "Shelf", V(6, 0.2, 1), shelfCF, MID_WOOD, M.Wood)
-	box(hut, "Shelf2", V(6, 0.2, 1), shelfCF * CFrame.new(0, 1.8, 0), MID_WOOD, M.Wood)
-	books(hut, shelfCF * CFrame.new(-2.8, 0.1, 0), 6, index + 2)
-	jar(hut, (shelfCF * CFrame.new(0.9, 0.1, 0)).Position, 0.7, 0.55, Color3.fromRGB(255, 220, 230))
-	jar(hut, (shelfCF * CFrame.new(1.8, 0.1, 0)).Position, 0.5, 0.45, Color3.fromRGB(220, 240, 255), Color3.fromRGB(200, 120, 140))
-	Build.plant(hut, (shelfCF * CFrame.new(-1.8, 1.9, 0)).Position, 0.6)
-	books(hut, shelfCF * CFrame.new(0, 1.9, 0), 4, index + 5)
-	-- a little cat plush on the top shelf, looking slightly the wrong way
-	local cat = Build.ball(hut, "CatPlush", 0.8, (shelfCF * CFrame.new(2.4, 2.35, 0)).Position, Color3.fromRGB(250, 245, 240), M.Fabric, { CanCollide = false })
-	for _, dx in ipairs({ -0.22, 0.22 }) do
-		box(hut, "CatEar", V(0.2, 0.25, 0.2), cat.CFrame * CFrame.new(dx, 0.4, 0) * CFrame.Angles(0, math.rad(60), 0), Color3.fromRGB(250, 245, 240), M.Fabric)
+	box(hut, "ScrollRod", V(2.6, 0.2, 0.2), CFrame.new(c + V(-4.5, 9.2, -5.65)), DARK_WOOD, M.Wood)
+	local shelfCF = CFrame.new(c + V(3.4, 6.2, -5.4))
+	box(hut, "Shelf", V(6, 0.2, 1), shelfCF, WOOD, M.Wood)
+	box(hut, "Shelf2", V(6, 0.2, 1), shelfCF * CF(0, 1.8, 0), WOOD, M.Wood)
+	for k = 0, 3 do
+		box(hut, "Book", V(0.3, 0.9 + (k % 2) * 0.15, 0.7), shelfCF * CF(-2.6 + k * 0.34, 0.57 + (k % 2) * 0.07, 0), ({ ROSE, CREAM, SAGE, PLUM })[k + 1])
 	end
-	box(hut, "Clock", V(1.3, 1.3, 0.15), CFrame.new(c + V(0, 8.5, -5.9)), CREAM, M.Wood)
-	box(hut, "ClockHand", V(0.06, 0.5, 0.05), CFrame.new(c + V(0, 8.7, -5.8)) * CFrame.Angles(0, 0, math.rad(-35)), Color3.fromRGB(60, 40, 40))
+	jar(hut, at(shelfCF, 0.6, 0.1, 0), 0.8, 0.6, Color3.fromRGB(250, 236, 238))
+	Build.plant(hut, at(shelfCF, 2, 0.1, 0), 0.45)
+	-- a cat plush on the top shelf, looking slightly the wrong way
+	local cat = Build.ball(hut, "CatPlush", 0.9, at(shelfCF, 1.6, 2.36, 0), CREAM, M.Fabric, { CanCollide = false })
+	for _, dx in ipairs({ -0.24, 0.24 }) do
+		box(hut, "CatEar", V(0.2, 0.26, 0.2), cat.CFrame * CF(dx, 0.45, 0) * CFrame.Angles(0, math.rad(60), 0), CREAM, M.Fabric)
+	end
+	box(hut, "Clock", V(1.4, 1.4, 0.15), CFrame.new(c + V(0, 8.6, -5.7)), LIGHT_WOOD, M.Wood)
+	box(hut, "ClockHand", V(0.07, 0.55, 0.05), CFrame.new(c + V(0, 8.8, -5.6)) * CFrame.Angles(0, 0, math.rad(-35)), DARK_WOOD)
 
-	-- side walls: window with curtains, coat hooks, a lamp
+	-- side walls: a warm window with curtains, coat hooks, a lamp
 	box(hut, "Window", V(0.2, 3.2, 4), CFrame.new(c + V(-7.95, 6, -1)), Color3.fromRGB(255, 225, 190), M.Neon)
-	box(hut, "WindowFrame", V(0.25, 0.25, 4.4), CFrame.new(c + V(-7.9, 6, -1)), DARK_WOOD, M.Wood)
-	for _, z in ipairs({ -3.3, 1.3 }) do
-		box(hut, "Curtain", V(0.15, 3.8, 1.2), CFrame.new(c + V(-7.85, 6, z)), pal.accent, M.Fabric)
+	box(hut, "WindowFrame", V(0.3, 0.3, 4.4), CFrame.new(c + V(-7.88, 6, -1)), DARK_WOOD, M.Wood)
+	for _, z in ipairs({ -3.4, 1.4 }) do
+		box(hut, "Curtain", V(0.15, 3.8, 1.2), CFrame.new(c + V(-7.82, 6, z)), accent, M.Fabric)
 	end
 	for k = 0, 2 do
 		box(hut, "Hook", V(0.4, 0.15, 0.15), CFrame.new(c + V(7.85, 7, -3 + k * 1.5)), DARK_WOOD, M.Wood)
 	end
-	box(hut, "Scarf", V(0.15, 2.2, 0.8), CFrame.new(c + V(7.8, 5.9, -1.5)) * CFrame.Angles(math.rad(6), 0, 0), pal.cushion, M.Fabric)
+	box(hut, "Scarf", V(0.15, 2.2, 0.8), CFrame.new(c + V(7.78, 5.9, -1.5)) * CFrame.Angles(math.rad(6), 0, 0), accent, M.Fabric)
 	Build.cylinder(hut, "LampPole", 4, 0.2, c + V(6.3, 0.6, -4.6), DARK_WOOD, M.Wood, { CanCollide = false })
-	local shade = Build.cylinder(hut, "LampShade", 1.1, 1.5, c + V(6.3, 4.4, -4.6), Color3.fromRGB(255, 240, 220), M.Fabric, { CanCollide = false })
+	local shade = Build.cylinder(hut, "LampShade", 1.1, 1.5, c + V(6.3, 4.6, -4.6), CREAM, M.Fabric, { CanCollide = false })
 	Build.light(shade, 0.9, 14, Color3.fromRGB(255, 205, 160), true)
 	Build.plant(hut, c + V(-6.6, 0.6, 4.6), 1)
-	-- a stack of board games in the corner
 	for k = 0, 2 do
-		box(hut, "BoardGame", V(1.8 - k * 0.15, 0.3, 1.2), CFrame.new(c + V(6.2, 0.8 + k * 0.32, 4.4)) * CFrame.Angles(0, math.rad(k * 9 - 6), 0), ({ pal.accent, CREAM, pal.cushion })[k + 1])
+		box(hut, "BoardGame", V(1.8 - k * 0.15, 0.3, 1.2), CFrame.new(c + V(6.2, 0.76 + k * 0.32, 4.4)) * CFrame.Angles(0, math.rad(k * 9 - 6), 0), ({ accent, CREAM, ROSE })[k + 1])
 	end
-	Build.paperLantern(hut, c + V(-9.6, 8.6, 7.6), LANTERNS[1])
-	Build.paperLantern(hut, c + V(9.6, 8.6, 7.6), LANTERNS[2])
+	Build.paperLantern(hut, c + V(-9.6, 8.6, 7.8), LANTERNS[1])
+	Build.paperLantern(hut, c + V(9.6, 8.6, 7.8), LANTERNS[2])
 	local lamp = Build.ball(hut, "CeilingLamp", 1.2, c + V(0, 9.5, -1), Color3.fromRGB(255, 235, 205), M.Neon, { CanCollide = false })
 	Build.light(lamp, 1, 18, Color3.fromRGB(255, 214, 170), true)
 
@@ -195,355 +502,283 @@ local function buildHut(parent, center, capacity, name, index, Config)
 end
 
 ---------------------------------------------------------------------
--- Sakura Goods: Fumiko's trinket stall
----------------------------------------------------------------------
-
-local function buildGoods(parent, cf, refs)
-	local shop = Build.make("Model", { Name = "SakuraGoods" }, parent)
-	local wood = Color3.fromRGB(150, 104, 74)
-	local rose = Color3.fromRGB(236, 150, 172)
-
-	P(shop, "Deck", V(13, 0.5, 9), cf * CFrame.new(0, 0.25, -1), Color3.fromRGB(170, 120, 85), M.WoodPlanks)
-	P(shop, "BackWall", V(13, 9, 0.6), cf * CFrame.new(0, 4.8, -5.2), Color3.fromRGB(245, 232, 215), M.Plaster)
-	for _, x in ipairs({ -6.2, 6.2 }) do
-		P(shop, "Post", V(0.6, 10, 0.6), cf * CFrame.new(x, 5, 3.2), DARK_WOOD, M.Wood)
-		P(shop, "SideWall", V(0.4, 9, 8), cf * CFrame.new(x, 4.8, -1), Color3.fromRGB(245, 232, 215), M.Plaster)
-	end
-	-- tiled roof, two slopes and a ridge
-	P(shop, "RoofFront", V(15, 0.5, 6.4), cf * CFrame.new(0, 10.6, 1.6) * CFrame.Angles(math.rad(22), 0, 0), Color3.fromRGB(70, 58, 62), M.Slate)
-	P(shop, "RoofBack", V(15, 0.5, 6.4), cf * CFrame.new(0, 10.6, -3.6) * CFrame.Angles(math.rad(-22), 0, 0), Color3.fromRGB(70, 58, 62), M.Slate)
-	P(shop, "Ridge", V(15.4, 0.6, 0.8), cf * CFrame.new(0, 11.9, -1), Color3.fromRGB(55, 45, 48), M.Slate)
-
-	-- hanging wooden sign on two cords
-	local sign = P(shop, "Sign", V(6.5, 1.6, 0.3), cf * CFrame.new(0, 8.3, 3.6) * CFrame.Angles(0, 0, math.rad(-1.5)), Color3.fromRGB(110, 76, 58), M.Wood)
-	Build.sign(sign, "Sakura Goods", Enum.NormalId.Front, { color = Color3.fromRGB(255, 236, 214) })
-	for _, x in ipairs({ -2.6, 2.6 }) do
-		box(shop, "Cord", V(0.08, 1.4, 0.08), cf * CFrame.new(x, 9.7, 3.6), Color3.fromRGB(60, 40, 35))
-	end
-	-- short noren curtain under the roof edge
-	for i = -2, 2 do
-		box(shop, "Noren", V(2.4, 1.2, 0.06), cf * CFrame.new(i * 2.5, 9.3, 3.9), (i % 2 == 0) and rose or CREAM, M.Fabric)
-	end
-
-	-- the counter, covered in trinkets
-	local counter = P(shop, "Counter", V(10, 3.2, 2.4), cf * CFrame.new(0, 2.1, 1.6), wood, M.WoodPlanks)
-	P(shop, "CounterTop", V(10.4, 0.25, 2.8), cf * CFrame.new(0, 3.8, 1.6), Color3.fromRGB(230, 205, 175), M.Wood)
-	box(shop, "Runner", V(10.5, 0.05, 1.2), cf * CFrame.new(0, 3.95, 1.6), rose, M.Fabric)
-	local topCF = cf * CFrame.new(0, 3.93, 1.6)
-	-- tray of omamori charms
-	box(shop, "CharmTray", V(2.2, 0.15, 1.2), topCF * CFrame.new(-3.6, 0.08, 0), Color3.fromRGB(120, 80, 60), M.Wood)
-	for k = 0, 5 do
-		box(shop, "Omamori", V(0.28, 0.5, 0.08), topCF * CFrame.new(-4.4 + k * 0.32, 0.4, (k % 2) * 0.2 - 0.1) * CFrame.Angles(math.rad(-20), 0, math.rad((k % 3 - 1) * 6)), ({ RED, rose, Color3.fromRGB(120, 160, 220), Color3.fromRGB(240, 200, 90) })[k % 4 + 1], M.Fabric)
-	end
-	-- candy jar
-	jar(shop, (topCF * CFrame.new(-1.6, 0, 0.1)).Position, 1.1, 0.9, Color3.fromRGB(230, 245, 255), Color3.fromRGB(230, 120, 150))
-	for k = 0, 7 do
-		Build.ball(shop, "Candy", 0.22, (topCF * CFrame.new(-1.6 + math.cos(k) * 0.22, 0.2 + (k % 3) * 0.2, 0.1 + math.sin(k) * 0.22)).Position, ({ Color3.fromRGB(255, 160, 190), Color3.fromRGB(255, 230, 140), Color3.fromRGB(170, 220, 255) })[k % 3 + 1], M.SmoothPlastic, { CanCollide = false })
-	end
-	-- daruma doll
-	local daruma = Build.ball(shop, "Daruma", 0.9, (topCF * CFrame.new(0, 0.42, -0.2)).Position, RED, M.SmoothPlastic, { CanCollide = false })
-	box(shop, "DarumaFace", V(0.5, 0.42, 0.1), daruma.CFrame * CFrame.new(0, 0.05, 0.4), Color3.fromRGB(255, 240, 225))
-	-- lucky cat
-	local catBody = box(shop, "LuckyCat", V(0.7, 0.8, 0.6), topCF * CFrame.new(1.3, 0.4, -0.1), Color3.new(1, 1, 1))
-	box(shop, "LuckyCatHead", V(0.75, 0.6, 0.6), catBody.CFrame * CFrame.new(0, 0.65, 0), Color3.new(1, 1, 1))
-	box(shop, "LuckyCatPaw", V(0.2, 0.45, 0.2), catBody.CFrame * CFrame.new(0.4, 0.75, 0.05) * CFrame.Angles(0, 0, math.rad(-15)), Color3.new(1, 1, 1))
-	box(shop, "LuckyCatBib", V(0.5, 0.2, 0.62), catBody.CFrame * CFrame.new(0, 0.35, 0), RED, M.Fabric)
-	-- postcard stand
-	box(shop, "CardStand", V(1.2, 0.9, 0.5), topCF * CFrame.new(2.8, 0.45, -0.2) * CFrame.Angles(math.rad(-15), 0, 0), Color3.fromRGB(120, 80, 60), M.Wood)
-	for k = 0, 2 do
-		box(shop, "Postcard", V(0.35, 0.5, 0.04), topCF * CFrame.new(2.45 + k * 0.38, 0.75, 0) * CFrame.Angles(math.rad(-15), 0, math.rad((k - 1) * 4)), ({ Color3.fromRGB(255, 210, 220), Color3.fromRGB(200, 230, 250), Color3.fromRGB(250, 240, 200) })[k + 1])
-	end
-	-- tiny shop bell and a cash box
-	Build.ball(shop, "CounterBell", 0.35, (topCF * CFrame.new(4.3, 0.18, 0.5)).Position, Color3.fromRGB(220, 180, 90), M.Metal, { CanCollide = false })
-	box(shop, "CashBox", V(0.9, 0.5, 0.6), topCF * CFrame.new(4.2, 0.25, -0.4), Color3.fromRGB(150, 160, 170), M.Metal)
-
-	-- back shelves full of little things
-	for level = 0, 2 do
-		local shelfCF = cf * CFrame.new(0, 2.6 + level * 2, -4.5)
-		box(shop, "Shelf", V(11, 0.2, 1.2), shelfCF, MID_WOOD, M.Wood)
-		for k = 0, 9 do
-			local x = -5 + k * 1.1 + ((k * level) % 3) * 0.08
-			local kind = (k + level) % 4
-			local color = ({ rose, CREAM, Color3.fromRGB(170, 210, 240), Color3.fromRGB(250, 220, 140), Color3.fromRGB(190, 220, 170) })[(k * 3 + level) % 5 + 1]
-			if kind == 0 then
-				jar(shop, (shelfCF * CFrame.new(x, 0.1, 0)).Position, 0.6, 0.5, color)
-			elseif kind == 1 then
-				Build.ball(shop, "Plush", 0.6, (shelfCF * CFrame.new(x, 0.4, 0)).Position, color, M.Fabric, { CanCollide = false })
-			elseif kind == 2 then
-				box(shop, "GiftBox", V(0.6, 0.5, 0.6), shelfCF * CFrame.new(x, 0.35, 0) * CFrame.Angles(0, math.rad(k * 13), 0), color)
-			else
-				Build.ball(shop, "MiniDaruma", 0.5, (shelfCF * CFrame.new(x, 0.35, 0)).Position, RED, M.SmoothPlastic, { CanCollide = false })
-			end
-		end
-	end
-
-	-- wind chimes along the front
-	for k = 0, 3 do
-		local pos = cf * CFrame.new(-4.5 + k * 3, 8.6, 3.2)
-		box(shop, "ChimeString", V(0.04, 1, 0.04), pos * CFrame.new(0, -0.5, 0), Color3.fromRGB(240, 240, 240))
-		Build.ball(shop, "Chime", 0.45, (pos * CFrame.new(0, -1.2, 0)).Position, ({ Color3.fromRGB(200, 230, 255), rose, Color3.fromRGB(255, 240, 200), Color3.fromRGB(200, 240, 210) })[k + 1], M.Glass, { CanCollide = false, Transparency = 0.2 })
-	end
-	-- crates, a potted plant and lanterns outside
-	for k = 0, 2 do
-		box(shop, "Crate", V(1.6, 1.2, 1.6), cf * CFrame.new(7.4, 0.6 + (k == 2 and 1.2 or 0), 1 + (k == 1 and 1.7 or 0)) * CFrame.Angles(0, math.rad(k * 11), 0), Color3.fromRGB(190, 150, 105), M.WoodPlanks)
-	end
-	Build.plant(shop, (cf * CFrame.new(-7.4, 0, 2.2)).Position, 1.2)
-	Build.paperLantern(shop, (cf * CFrame.new(-6.2, 7.6, 3.6)).Position, LANTERNS[2])
-	Build.paperLantern(shop, (cf * CFrame.new(6.2, 7.6, 3.6)).Position, LANTERNS[1])
-
-	refs.shopPrompt = Build.prompt(counter, "Browse", "Sakura Goods", 0, 10)
-	refs.shopkeeperSpot = { ground = (cf * CFrame.new(0, 0.5, -1.2)).Position, facing = (cf * CFrame.new(0, 0.5, 6)).Position }
-	return shop
-end
-
----------------------------------------------------------------------
 -- Break Room: arcade machines, a ball, snacks, places to sit
+-- cf: centre of the room, front (+z) faces the path.
 ---------------------------------------------------------------------
 
-local function buildArcade(parent, center, refs, Config)
+local function buildBreakRoom(parent, cf, refs, Config)
 	local room = Build.make("Model", { Name = "BreakRoom" }, parent)
-	local c = center
-	P(room, "Deck", V(26, 0.6, 18), c + V(0, 0.3, 0), Color3.fromRGB(176, 128, 92), M.WoodPlanks)
-	for _, x in ipairs({ -12.5, 0, 12.5 }) do
-		for _, z in ipairs({ -8.5, 8.5 }) do
-			P(room, "Post", V(0.7, 10, 0.7), c + V(x, 5.3, z), DARK_WOOD, M.Wood)
+	local W, D = 34, 24 -- width, depth
+	local hw, hd = W / 2, D / 2
+
+	P(room, "Deck", V(W, 0.6, D), cf * CF(0, 0.3, 0), DECK, M.WoodPlanks)
+	P(room, "Step", V(10, 0.3, 2), cf * CF(0, 0.15, hd + 1), STONE, M.Slate)
+	P(room, "BackWall", V(W, 9, 0.6), cf * CF(0, 5.1, -hd + 0.3), PLASTER, M.Plaster)
+	P(room, "Skirting", V(W + 0.1, 0.8, 0.7), cf * CF(0, 1, -hd + 0.3), DARK_WOOD, M.Wood)
+	for _, x in ipairs({ -hw + 0.3, hw - 0.3 }) do
+		P(room, "SideWall", V(0.6, 4, D - 2), cf * CF(x, 2.6, -1), PLASTER, M.Plaster) -- low half walls
+		P(room, "SideRail", V(0.8, 0.3, D - 2), cf * CF(x, 4.7, -1), WOOD, M.Wood)
+	end
+	for _, x in ipairs({ -hw + 0.3, 0, hw - 0.3 }) do
+		for _, z in ipairs({ -hd + 0.3, hd - 0.4 }) do
+			P(room, "Post", V(0.8, 10, 0.8), cf * CF(x, 5.5, z), DARK_WOOD, M.Wood)
 		end
 	end
-	P(room, "RoofL", V(28, 0.5, 10.5), CFrame.new(c + V(0, 11.4, -4.6)) * CFrame.Angles(math.rad(-16), 0, 0), Color3.fromRGB(80, 62, 66), M.Slate)
-	P(room, "RoofR", V(28, 0.5, 10.5), CFrame.new(c + V(0, 11.4, 4.6)) * CFrame.Angles(math.rad(16), 0, 0), Color3.fromRGB(80, 62, 66), M.Slate)
-	P(room, "Ridge", V(28.4, 0.6, 0.9), c + V(0, 12.9, 0), Color3.fromRGB(60, 46, 50), M.Slate)
-	P(room, "BackWall", V(26, 8, 0.4), c + V(0, 4.6, -8.8), Color3.fromRGB(245, 230, 215), M.Plaster)
-	Build.lanternString(room, c + V(-12.5, 9.6, -8.5), c + V(12.5, 9.6, -8.5), 9, LANTERNS)
-	Build.lanternString(room, c + V(-12.5, 9.6, 8.5), c + V(12.5, 9.6, 8.5), 9, LANTERNS)
-	local sign = P(room, "Sign", V(6, 1.4, 0.3), c + V(0, 9, 8.9), Color3.fromRGB(110, 76, 58), M.Wood)
-	Build.sign(sign, "Break Room", Enum.NormalId.Back, { color = Color3.fromRGB(255, 236, 214) })
-	Build.sign(sign, "Break Room", Enum.NormalId.Front, { color = Color3.fromRGB(255, 236, 214) })
+	P(room, "RoofFront", V(W + 3, 0.5, 14), cf * CF(0, 12.6, 6.2) * CFrame.Angles(math.rad(18), 0, 0), ROOF, M.Slate)
+	P(room, "RoofBack", V(W + 3, 0.5, 14), cf * CF(0, 12.6, -6.2) * CFrame.Angles(math.rad(-18), 0, 0), ROOF, M.Slate)
+	P(room, "Ridge", V(W + 3.4, 0.7, 1), cf * CF(0, 14.8, 0), RIDGE, M.Slate)
 
-	-- two arcade machines against the back wall
+	hangingSign(room, cf * CF(0, 8.6, hd + 0.2), 7, "Break Room")
+	for i = 0, 7 do
+		box(room, "Noren", V(3.9, 1.2, 0.06), cf * CF(-14 + i * 4, 9.9, hd + 0.1), (i % 2 == 0) and ROSE or CREAM, M.Fabric)
+	end
+	Build.lanternString(room, at(cf, -hw + 0.3, 10.6, -hd + 1.2), at(cf, hw - 0.3, 10.6, -hd + 1.2), 10, LANTERNS)
+
+	-- two arcade machines against the back wall (rose and warm wood)
 	refs.arcade = {}
-	for i, x in ipairs({ -8, -3.5 }) do
-		local base = c + V(x, 0.6, -7)
-		local body = (i == 1) and Color3.fromRGB(236, 150, 172) or Color3.fromRGB(150, 140, 220)
-		P(room, "Cabinet", V(3.4, 6.4, 2.6), base + V(0, 3.2, 0), body, M.SmoothPlastic)
-		local screen = P(room, "Screen", V(2.6, 2, 0.1), CFrame.new(base + V(0, 4.3, 1.2)) * CFrame.Angles(math.rad(-10), 0, 0), Color3.fromRGB(20, 16, 24), M.SmoothPlastic, { CanCollide = false })
+	local backZ = -hd + 2.2
+	for i, x in ipairs({ -11, -6 }) do
+		local base = cf * CF(x, 0.6, backZ)
+		local body = (i == 1) and ROSE or Color3.fromRGB(196, 150, 112)
+		P(room, "Cabinet", V(3.4, 6.4, 2.6), base * CF(0, 3.2, 0), body, M.SmoothPlastic)
+		P(room, "CabinetSide", V(3.5, 6.5, 0.3), base * CF(0, 3.2, -1.2), CREAM, M.SmoothPlastic)
+		local screen = P(room, "Screen", V(2.6, 2, 0.1), base * CF(0, 4.3, 1.32) * CFrame.Angles(math.rad(-10), 0, 0), Color3.fromRGB(32, 24, 34), M.SmoothPlastic, { CanCollide = false })
 		local screenGui = Build.artSurface(screen, Enum.NormalId.Back, Config.ART.arcadeScreen, "Arcade attract screen")
-		local best = Build.make("TextLabel", { Name = "Best", Size = UDim2.fromScale(1, 0.22), Position = UDim2.fromScale(0, 0.78), BackgroundTransparency = 0.3, BackgroundColor3 = Color3.fromRGB(30, 20, 34), BorderSizePixel = 0, Text = "best: nobody yet", TextScaled = true, FontFace = Build.SOFT, TextColor3 = Color3.fromRGB(255, 230, 240) }, screenGui)
-		local marquee = P(room, "Marquee", V(3.4, 0.9, 0.2), base + V(0, 6.1, 1.3), Color3.fromRGB(255, 240, 230), M.SmoothPlastic, { CanCollide = false })
+		local best = Build.make("TextLabel", { Name = "Best", Size = UDim2.fromScale(1, 0.22), Position = UDim2.fromScale(0, 0.78), BackgroundTransparency = 0.3, BackgroundColor3 = Color3.fromRGB(40, 28, 40), BorderSizePixel = 0, Text = "best: nobody yet", TextScaled = true, FontFace = Build.SOFT, TextColor3 = SIGN_TEXT }, screenGui)
+		local marquee = P(room, "Marquee", V(3.4, 0.9, 0.2), base * CF(0, 6.1, 1.4), CREAM, M.SmoothPlastic, { CanCollide = false })
 		Build.artSurface(marquee, Enum.NormalId.Back, Config.ART.arcadeMarquee, "Arcade sign")
-		local panel = P(room, "Controls", V(3.2, 0.3, 1.2), CFrame.new(base + V(0, 3.1, 1.8)) * CFrame.Angles(math.rad(15), 0, 0), Color3.fromRGB(40, 32, 46), M.SmoothPlastic)
+		local panel = P(room, "Controls", V(3.2, 0.3, 1.2), base * CF(0, 3.1, 1.9) * CFrame.Angles(math.rad(15), 0, 0), Color3.fromRGB(60, 46, 50), M.SmoothPlastic)
 		for b = 0, 2 do
-			Build.cylinder(room, "Button", 0.15, 0.35, (panel.CFrame * CFrame.new(0.2 + b * 0.5, 0.12, 0)).Position, ({ RED, Color3.fromRGB(255, 220, 90), Color3.fromRGB(110, 180, 240) })[b + 1], M.SmoothPlastic, { CanCollide = false })
+			Build.cylinder(room, "Button", 0.16, 0.38, at(panel.CFrame, 0.2 + b * 0.55, 0.14, 0), ({ ROSE, GOLD, SAGE })[b + 1], M.SmoothPlastic, { CanCollide = false })
 		end
-		box(room, "Joystick", V(0.12, 0.5, 0.12), panel.CFrame * CFrame.new(-0.8, 0.3, 0), Color3.fromRGB(30, 30, 30))
-		Build.ball(room, "JoystickTop", 0.3, (panel.CFrame * CFrame.new(-0.8, 0.6, 0)).Position, RED, M.SmoothPlastic, { CanCollide = false })
-		Build.light(screen, 0.6, 8, Color3.fromRGB(255, 180, 220))
+		box(room, "Joystick", V(0.12, 0.5, 0.12), panel.CFrame * CF(-0.8, 0.38, 0), Color3.fromRGB(40, 32, 34))
+		Build.ball(room, "JoystickTop", 0.34, at(panel.CFrame, -0.8, 0.68, 0), DUSTY_ROSE, M.SmoothPlastic, { CanCollide = false })
+		Build.light(screen, 0.6, 8, Color3.fromRGB(255, 196, 214))
 		table.insert(refs.arcade, { prompt = Build.prompt(panel, "Play Mochi Catch", "Arcade", 0, 8), best = best })
 	end
-	refs.arcadeSpot = { ground = c + V(-8, 0.6, -4.2), facing = c + V(-8, 0.6, -8) }
+	-- Daichi leans on the side of the first machine
+	refs.arcadeSpot = { ground = at(cf, -13.6, 0.6, backZ + 1.6), facing = at(cf, -9, 0.6, backZ + 7) }
 
 	-- capsule toy machine
-	Build.cylinder(room, "GachaBase", 2.2, 1.8, c + V(1, 0.6, -7.4), RED, M.SmoothPlastic)
-	Build.ball(room, "GachaGlobe", 1.9, c + V(1, 3.7, -7.4), Color3.fromRGB(230, 245, 255), M.Glass, { Transparency = 0.3, CanCollide = false })
+	Build.cylinder(room, "GachaBase", 2.2, 1.8, at(cf, -1, 0.6, backZ), DUSTY_ROSE, M.SmoothPlastic)
+	Build.ball(room, "GachaGlobe", 1.9, at(cf, -1, 3.7, backZ), Color3.fromRGB(245, 250, 250), M.Glass, { Transparency = 0.35, CanCollide = false })
 	for k = 0, 5 do
-		Build.ball(room, "Capsule", 0.45, c + V(1 + math.cos(k) * 0.45, 3.2 + (k % 2) * 0.4, -7.4 + math.sin(k) * 0.45), LANTERNS[k % 4 + 1], M.SmoothPlastic, { CanCollide = false })
+		Build.ball(room, "Capsule", 0.5, at(cf, -1 + math.cos(k) * 0.45, 3.25 + (k % 2) * 0.4, backZ + math.sin(k) * 0.45), LANTERNS[k % 4 + 1], M.SmoothPlastic, { CanCollide = false })
 	end
 
-	-- vending machine (glowing front, rows of drinks)
-	local vend = P(room, "VendingMachine", V(3.6, 6.6, 2.6), c + V(5.6, 3.9, -7.2), Color3.fromRGB(220, 230, 240), M.SmoothPlastic)
-	box(room, "VendGlass", V(3, 4, 0.1), CFrame.new(c + V(5.6, 4.8, -5.85)), Color3.fromRGB(255, 250, 240), M.Neon).Transparency = 0.3
+	-- vending machine in cream and wood (rows of drinks behind glass)
+	local vb = cf * CF(4, 0, backZ)
+	P(room, "VendingMachine", V(3.6, 6.6, 1.6), vb * CF(0, 3.9, -0.5), CREAM, M.SmoothPlastic)
+	P(room, "VendBase", V(3.6, 2, 1.1), vb * CF(0, 1.6, 0.8), CREAM, M.SmoothPlastic)
+	P(room, "VendTop", V(3.6, 0.6, 1.1), vb * CF(0, 6.9, 0.8), CREAM, M.SmoothPlastic)
+	for _, x in ipairs({ -1.65, 1.65 }) do
+		P(room, "VendSide", V(0.3, 4, 1.1), vb * CF(x, 4.6, 0.8), CREAM, M.SmoothPlastic)
+	end
+	P(room, "VendTrim", V(3.8, 0.5, 2.9), vb * CF(0, 7.3, 0), WOOD, M.Wood)
+	box(room, "VendGlass", V(3, 4, 0.1), vb * CF(0, 4.6, 1.3), Color3.fromRGB(255, 248, 236), M.Glass).Transparency = 0.5
+	local glow = box(room, "VendBack", V(3, 4, 0.1), vb * CF(0, 4.6, 0.38), Color3.fromRGB(255, 236, 214), M.Neon)
 	for row = 0, 2 do
 		for col = 0, 3 do
-			Build.cylinder(room, "Can", 0.6, 0.4, c + V(4.5 + col * 0.72, 3.3 + row * 1.25, -5.95), ({ RED, Color3.fromRGB(120, 180, 240), Color3.fromRGB(255, 200, 90), Color3.fromRGB(150, 210, 150) })[(row + col) % 4 + 1], M.SmoothPlastic, { CanCollide = false })
+			Build.cylinder(room, "Can", 0.7, 0.45, at(vb, -1.08 + col * 0.72, 2.75 + row * 1.25, 0.8), ({ ROSE, PEACH, SAGE, CREAM })[(row + col) % 4 + 1], M.SmoothPlastic, { CanCollide = false })
 		end
 	end
-	Build.light(vend, 0.7, 10, Color3.fromRGB(230, 240, 255))
+	local vendSign = P(room, "VendSign", V(3, 0.45, 0.1), vb * CF(0, 7.3, 1.5), SIGN_WOOD, M.Wood, { CanCollide = false })
+	Build.sign(vendSign, "Cold drinks", Enum.NormalId.Front, { color = SIGN_TEXT, font = Build.SOFT })
+	Build.light(glow, 0.6, 10, Color3.fromRGB(255, 230, 200))
 
-	-- seating: low table with a board game, cushions, a bench
-	P(room, "LowTable", V(4, 0.4, 3), c + V(6, 1.8, 2), MID_WOOD, M.Wood)
-	P(room, "TableBase", V(3, 1, 2), c + V(6, 1.1, 2), DARK_WOOD, M.Wood)
+	-- snack shelf
+	local snackShelf = cf * CF(11, 0, backZ)
+	for level = 0, 2 do
+		box(room, "SnackShelf", V(5, 0.2, 1.4), snackShelf * CF(0, 1.6 + level * 1.6, 0), WOOD, M.Wood)
+		for k = 0, 3 do
+			box(room, "SnackBag", V(0.8, 1, 0.5), snackShelf * CF(-1.8 + k * 1.2, 2.22 + level * 1.6, 0) * CFrame.Angles(0, 0, math.rad((k % 2) * 6 - 3)), ({ ROSE, PEACH, CREAM, SAGE })[(k + level) % 4 + 1])
+		end
+	end
+
+	-- seating: a low table with a board game, cushions you can sit on, two chairs
+	local tableCF = cf * CF(8, 0.6, 3)
+	P(room, "LowTable", V(4.4, 0.4, 3.2), tableCF * CF(0, 1.2, 0), WOOD, M.Wood)
+	P(room, "TableBase", V(3, 1, 2), tableCF * CF(0, 0.5, 0), DARK_WOOD, M.Wood)
 	for gx = 0, 3 do
 		for gz = 0, 3 do
-			box(room, "BoardSquare", V(0.6, 0.05, 0.6), CFrame.new(c + V(5.1 + gx * 0.6, 2.03, 1.1 + gz * 0.6)), ((gx + gz) % 2 == 0) and CREAM or Color3.fromRGB(90, 70, 70))
+			box(room, "BoardSquare", V(0.6, 0.06, 0.6), tableCF * CF(-0.9 + gx * 0.6, 1.43, -0.9 + gz * 0.6), ((gx + gz) % 2 == 0) and CREAM or DARK_WOOD)
 		end
 	end
-	for k, off in ipairs({ V(3.3, 0, 2), V(8.7, 0, 2), V(6, 0, 4.6) }) do
-		local cushion = P(room, "Cushion", V(2, 0.5, 2), c + off + V(0, 0.85, 0), ({ Color3.fromRGB(255, 205, 215), Color3.fromRGB(200, 220, 255), Color3.fromRGB(255, 235, 180) })[k], M.Fabric)
-		Build.make("Seat", { Name = "CushionSeat", Size = V(1.8, 0.2, 1.8), CFrame = cushion.CFrame * CFrame.new(0, 0.2, 0), Anchored = true, Transparency = 1, CanCollide = false }, room)
+	for k, off in ipairs({ V(-3.4, 0, 0), V(3.4, 0, 0), V(0, 0, 2.8) }) do
+		local spot = tableCF * CF(off)
+		P(room, "Cushion", V(2, 0.5, 2), spot * CF(0, 0.25, 0), ({ ROSE, CREAM, SAGE })[k], M.Fabric)
+		sitSpot(room, CFrame.lookAt(spot.Position + V(0, 0.55, 0), tableCF.Position + V(0, 0.55, 0)), V(1.8, 0.2, 1.8), "Cushion")
 	end
-	Build.chair(room, CFrame.lookAt(c + V(-10, 0.6, 5), c + V(-6, 0.6, 2)), Color3.fromRGB(255, 220, 160))
-	Build.chair(room, CFrame.lookAt(c + V(-7.5, 0.6, 6.4), c + V(-6, 0.6, 2)), Color3.fromRGB(200, 230, 210))
-	Build.plant(room, c + V(11.5, 0.6, -7.5), 1.2)
-	Build.plant(room, c + V(-11.5, 0.6, 7.5), 1)
-	Build.cylinder(room, "Bin", 1.4, 1, c + V(10.8, 0.6, 7.4), Color3.fromRGB(150, 160, 150), M.Metal)
+	local chairColor = { PEACH, CREAM }
+	for k, off in ipairs({ V(-10, 0, 6), V(-6.5, 0, 7.6) }) do
+		Build.chair(room, CFrame.lookAt(at(cf, off.X, 0.6, off.Z), at(cf, -8, 0.6, 2)), chairColor[k])
+	end
+	Build.plant(room, at(cf, hw - 2, 0.6, hd - 2), 1.2)
+	Build.plant(room, at(cf, -hw + 2, 0.6, hd - 2), 1)
+	Build.cylinder(room, "Bin", 1.4, 1, at(cf, hw - 2, 0.6, -hd + 5), WOOD, M.Wood)
 
-	-- a temari ball to kick around together (real physics)
-	local ball = Build.ball(room, "TemariBall", 2.2, c + V(-4, 2.5, 3), Color3.fromRGB(255, 120, 150), M.Fabric, { Anchored = false })
+	-- a soft ball to kick around together (real physics)
+	local ball = Build.ball(room, "TemariBall", 2.2, at(cf, -3, 2.6, 4), ROSE, M.Fabric, { Anchored = false })
 	ball.CustomPhysicalProperties = PhysicalProperties.new(0.2, 0.4, 0.6)
 	refs.ball = { part = ball, home = ball.Position }
 	return room
 end
 
 ---------------------------------------------------------------------
--- Leaderboard board + donation box near the spawn
+-- Leaderboard board
 ---------------------------------------------------------------------
 
 local function buildLeaderboard(parent, ground, facing)
 	local model = Build.make("Model", { Name = "Leaderboards" }, parent)
 	local cf = CFrame.lookAt(ground, V(facing.X, ground.Y, facing.Z))
+	P(model, "Deck", V(18, 0.4, 4), cf * CF(0, 0.2, 0), DECK, M.WoodPlanks)
 	for _, x in ipairs({ -7.6, 7.6 }) do
-		P(model, "Post", V(0.8, 13, 0.8), cf * CFrame.new(x, 6.5, 0), DARK_WOOD, M.Wood)
+		P(model, "Post", V(0.8, 13, 0.8), cf * CF(x, 6.5, 0), DARK_WOOD, M.Wood)
 	end
-	P(model, "Roof", V(18, 0.6, 3), cf * CFrame.new(0, 13.2, 0.3), Color3.fromRGB(70, 58, 62), M.Slate)
-	P(model, "Backing", V(15, 10, 0.5), cf * CFrame.new(0, 7.4, 0), Color3.fromRGB(120, 84, 62), M.Wood)
-	local screen = P(model, "LeaderboardScreen", V(14, 9, 0.2), cf * CFrame.new(0, 7.4, -0.35), Color3.fromRGB(46, 32, 48), M.SmoothPlastic)
+	P(model, "RoofFront", V(19, 0.5, 2.4), cf * CF(0, 13.3, -1) * CFrame.Angles(math.rad(-20), 0, 0), ROOF, M.Slate)
+	P(model, "RoofBack", V(19, 0.5, 2.4), cf * CF(0, 13.3, 1) * CFrame.Angles(math.rad(20), 0, 0), ROOF, M.Slate)
+	P(model, "Ridge", V(19.4, 0.5, 0.6), cf * CF(0, 13.8, 0), RIDGE, M.Slate)
+	P(model, "Backing", V(15, 10, 0.5), cf * CF(0, 7.4, 0), PLASTER, M.Plaster)
+	local screen = P(model, "LeaderboardScreen", V(14, 9, 0.2), cf * CF(0, 7.4, -0.35), Color3.fromRGB(56, 40, 50), M.SmoothPlastic)
 	screen:SetAttribute("Leaderboard", true)
-	Build.light(screen, 0.4, 12, Color3.fromRGB(255, 210, 220))
-	Build.paperLantern(model, (cf * CFrame.new(-8.6, 11, -0.8)).Position, LANTERNS[1])
-	Build.paperLantern(model, (cf * CFrame.new(8.6, 11, -0.8)).Position, LANTERNS[2])
+	Build.light(screen, 0.4, 12, Color3.fromRGB(255, 214, 220))
+	Build.paperLantern(model, at(cf, -8.6, 11, -0.8), LANTERNS[1])
+	Build.paperLantern(model, at(cf, 8.6, 11, -0.8), LANTERNS[2])
 	return screen
 end
 
-local function buildDonationBox(parent, ground, refs)
-	local model = Build.make("Model", { Name = "LanternFund" }, parent)
-	local boxPart = P(model, "DonationBox", V(2.6, 2.4, 2), ground + V(0, 1.2, 0), Color3.fromRGB(150, 100, 72), M.WoodPlanks)
-	box(model, "Slot", V(1.4, 0.05, 0.2), CFrame.new(ground + V(0, 2.42, 0)), Color3.fromRGB(30, 20, 20))
-	local sign = P(model, "FundSign", V(3.2, 1.2, 0.2), ground + V(0, 3.5, -0.2), CREAM, M.Wood, { CanCollide = false })
-	Build.sign(sign, "lantern fund", Enum.NormalId.Front, { color = Color3.fromRGB(150, 70, 100), font = Build.HAND })
-	Build.sign(sign, "lantern fund", Enum.NormalId.Back, { color = Color3.fromRGB(150, 70, 100), font = Build.HAND })
-	for k = 0, 2 do
-		Build.paperLantern(model, ground + V(-2 + k * 2, 0.8, 1.8), LANTERNS[k + 1])
-	end
-	refs.donatePrompt = Build.prompt(boxPart, "Donate", "Lantern Fund", 0, 9)
-end
-
 ---------------------------------------------------------------------
--- Shrine
+-- Shrine (warm wood, no bright red, plain English signs)
+-- cf: centre of the platform, front (+z) faces the path.
 ---------------------------------------------------------------------
 
-local function foxStatue(parent, ground, facing)
-	local cf = CFrame.lookAt(ground, V(facing.X, ground.Y, facing.Z))
-	P(parent, "Pedestal", V(2.2, 2.4, 2.2), cf * CFrame.new(0, 1.2, 0), STONE, M.Slate)
+local function foxStatue(parent, cf)
+	P(parent, "Pedestal", V(2.2, 2.4, 2.2), cf * CF(0, 1.2, 0), STONE, M.Slate)
 	local stone = Color3.fromRGB(225, 220, 212)
-	box(parent, "FoxBody", V(1, 1.6, 1.4), cf * CFrame.new(0, 3.2, 0.1), stone, M.Slate)
-	local head = box(parent, "FoxHead", V(0.9, 0.8, 0.9), cf * CFrame.new(0, 4.3, -0.3) * CFrame.Angles(0, math.rad(8), 0), stone, M.Slate)
-	box(parent, "FoxSnout", V(0.4, 0.35, 0.5), head.CFrame * CFrame.new(0, -0.1, -0.6), stone, M.Slate)
+	box(parent, "FoxBody", V(1, 1.6, 1.4), cf * CF(0, 3.2, -0.1), stone, M.Slate)
+	local head = box(parent, "FoxHead", V(0.9, 0.8, 0.9), cf * CF(0, 4.3, 0.3) * CFrame.Angles(0, math.rad(8), 0), stone, M.Slate)
+	box(parent, "FoxSnout", V(0.4, 0.35, 0.5), head.CFrame * CF(0, -0.1, 0.6), stone, M.Slate)
 	for _, x in ipairs({ -0.28, 0.28 }) do
-		box(parent, "FoxEar", V(0.25, 0.5, 0.15), head.CFrame * CFrame.new(x, 0.55, 0), stone, M.Slate)
+		box(parent, "FoxEar", V(0.25, 0.5, 0.15), head.CFrame * CF(x, 0.55, 0), stone, M.Slate)
 	end
-	box(parent, "FoxBib", V(1.05, 0.5, 0.2), cf * CFrame.new(0, 3.7, -0.62), RED, M.Fabric)
-	box(parent, "FoxTail", V(0.5, 1.4, 0.5), cf * CFrame.new(0.35, 3.4, 0.95) * CFrame.Angles(math.rad(-25), 0, math.rad(-15)), stone, M.Slate)
+	box(parent, "FoxBib", V(1.05, 0.5, 0.2), cf * CF(0, 3.7, 0.62), DUSTY_ROSE, M.Fabric)
+	box(parent, "FoxTail", V(0.5, 1.4, 0.5), cf * CF(0.35, 3.4, -0.95) * CFrame.Angles(math.rad(25), 0, math.rad(-15)), stone, M.Slate)
 end
 
-local function buildShrine(parent, center, refs)
+local function buildShrine(parent, cf, refs)
 	local shrine = Build.make("Model", { Name = "Shrine" }, parent)
-	local c = center
 
-	P(shrine, "Platform", V(30, 1.2, 26), c + V(0, 0.6, 0), STONE, M.Slate)
+	P(shrine, "Platform", V(26, 1.2, 30), cf * CF(0, 0.6, 0), STONE, M.Slate)
 	for i = 0, 2 do
-		P(shrine, "Step", V(10, 0.4, 1.6), c + V(-16 - i * 1.6, 1.0 - i * 0.4, 0), STONE, M.Slate)
+		P(shrine, "Step", V(10, 0.4, 1.6), cf * CF(0, 1.0 - i * 0.4, 15.8 + i * 1.6), STONE, M.Slate)
 	end
 
-	-- the shrine building (faces west, toward the festival)
-	local base = c + V(6, 1.2, 0)
-	P(shrine, "Floor", V(12, 1, 14), base + V(0, 0.5, 0), Color3.fromRGB(140, 100, 75), M.WoodPlanks)
-	for _, x in ipairs({ -5.5, 5.5 }) do
-		for _, z in ipairs({ -6.5, 6.5 }) do
-			Build.cylinder(shrine, "Pillar", 9, 0.9, base + V(x, 1, z), RED, M.SmoothPlastic)
+	-- the shrine building, at the back of the platform
+	local base = cf * CF(0, 1.2, -6)
+	P(shrine, "Floor", V(14, 1, 12), base * CF(0, 0.5, 0), DECK, M.WoodPlanks)
+	for _, x in ipairs({ -6.5, 6.5 }) do
+		for _, z in ipairs({ -5.5, 5.5 }) do
+			Build.cylinder(shrine, "Pillar", 9, 0.9, at(base, x, 1, z), WOOD, M.Wood)
 		end
 	end
-	P(shrine, "BackWall", V(0.6, 8, 13), base + V(5.5, 5, 0), Color3.fromRGB(240, 230, 215), M.Plaster)
-	P(shrine, "Roof", V(16, 1.2, 18), base + V(0, 10.6, 0), Color3.fromRGB(55, 45, 45), M.Slate)
-	P(shrine, "Roof2", V(12, 1, 14), base + V(0, 11.6, 0), Color3.fromRGB(55, 45, 45), M.Slate)
-	P(shrine, "Beam", V(0.8, 0.8, 14), base + V(-5.5, 9.4, 0), RED)
+	P(shrine, "BackWall", V(13, 8, 0.6), base * CF(0, 5, -5.5), PLASTER, M.Plaster)
+	P(shrine, "RoofFront", V(18, 0.6, 9), base * CF(0, 11.3, 3.4) * CFrame.Angles(math.rad(24), 0, 0), ROOF, M.Slate)
+	P(shrine, "RoofBack", V(18, 0.6, 9), base * CF(0, 11.3, -3.4) * CFrame.Angles(math.rad(-24), 0, 0), ROOF, M.Slate)
+	P(shrine, "Ridge", V(18.4, 0.8, 1), base * CF(0, 13.2, 0), RIDGE, M.Slate)
+	P(shrine, "Beam", V(14, 0.8, 0.8), base * CF(0, 9.4, 5.5), DARK_WOOD, M.Wood)
 	-- thick rope across the front with paper streamers
-	P(shrine, "Shimenawa", V(13, 0.7, 0.7), CFrame.new(base + V(-5.9, 8.6, 0)) * CFrame.Angles(0, math.rad(90), 0), Color3.fromRGB(215, 190, 140), M.Fabric, { Shape = Enum.PartType.Cylinder, CanCollide = false })
+	P(shrine, "Rope", V(13, 0.7, 0.7), base * CF(0, 8.6, 5.9), Color3.fromRGB(215, 190, 140), M.Fabric, { Shape = Enum.PartType.Cylinder, CanCollide = false })
 	for k = 0, 4 do
-		local z = -4.8 + k * 2.4
+		local x = -4.8 + k * 2.4
 		for seg = 0, 2 do
-			box(shrine, "Shide", V(0.05, 0.5, 0.35), CFrame.new(base + V(-5.95, 8 - seg * 0.45, z + ((seg % 2) * 0.2 - 0.1))), Color3.new(1, 1, 1))
+			box(shrine, "Streamer", V(0.35, 0.5, 0.05), base * CF(x + ((seg % 2) * 0.2 - 0.1), 8 - seg * 0.45, 5.95), CREAM)
 		end
 	end
 
 	-- bell + rope + offering box
-	local bell = Build.ball(shrine, "Bell", 1.6, base + V(-5.2, 8.2, 0), Color3.fromRGB(215, 175, 90), M.Metal)
-	P(shrine, "BellRope", V(0.35, 5.5, 0.35), base + V(-5.6, 4.6, 0), Color3.fromRGB(230, 70, 60), M.Fabric, { CanCollide = false })
-	local offering = P(shrine, "OfferingBox", V(2.4, 2, 4), base + V(-4, 2, 0), Color3.fromRGB(120, 80, 55), M.Wood)
+	local bell = Build.ball(shrine, "Bell", 1.6, at(base, 0, 8.2, 5.2), GOLD, M.Metal)
+	P(shrine, "BellRope", V(0.35, 5.5, 0.35), base * CF(0, 4.6, 5.6), DUSTY_ROSE, M.Fabric, { CanCollide = false })
+	local offering = P(shrine, "OfferingBox", V(4, 2, 2.4), base * CF(0, 2, 4), WOOD, M.Wood)
 	for k = 0, 4 do
-		box(shrine, "Slat", V(2.42, 0.1, 0.2), CFrame.new(base + V(-4, 3.02, -1.6 + k * 0.8)), DARK_WOOD, M.Wood)
+		box(shrine, "Slat", V(0.2, 0.1, 2.42), base * CF(-1.6 + k * 0.8, 3.02, 4), DARK_WOOD, M.Wood)
 	end
 	refs.bell = bell
 	refs.bellPrompt = Build.prompt(offering, "Ring the bell", "Shrine", 0, 10)
 	-- fruit offering on a little stand inside
-	P(shrine, "OfferingStand", V(1.6, 1.4, 1.6), base + V(3.5, 1.7, 0), Color3.fromRGB(230, 220, 200), M.Wood)
+	P(shrine, "OfferingStand", V(1.6, 1.4, 1.6), base * CF(0, 1.7, -3.5), LIGHT_WOOD, M.Wood)
 	for k = 0, 3 do
-		Build.ball(shrine, "Orange", 0.55, base + V(3.5 + (k % 2) * 0.4 - 0.2, 2.7 + math.floor(k / 3) * 0.4, (k % 3) * 0.4 - 0.4), Color3.fromRGB(255, 160, 60), M.SmoothPlastic, { CanCollide = false })
+		Build.ball(shrine, "Orange", 0.55, at(base, (k % 3) * 0.4 - 0.4, 2.7 + math.floor(k / 3) * 0.4, -3.5 + (k % 2) * 0.4 - 0.2), PEACH, M.SmoothPlastic, { CanCollide = false })
 	end
-	-- sake barrels stacked by the wall
+	-- barrels stacked by the wall
 	for k = 0, 2 do
-		local pos = base + V(4, (k == 2 and 1.6 or 0), 8.6 + (k == 1 and 1.7 or 0) - (k == 2 and 0.85 or 0))
-		Build.cylinder(shrine, "Barrel", 1.6, 1.6, pos, Color3.fromRGB(250, 248, 240), M.SmoothPlastic)
-		Build.cylinder(shrine, "BarrelBand", 0.3, 1.65, pos + V(0, 0.6, 0), RED, M.Fabric)
+		local pos = at(base, 8.6 + (k == 1 and 1.7 or 0) - (k == 2 and 0.85 or 0), (k == 2 and 1.6 or 0), -4)
+		Build.cylinder(shrine, "Barrel", 1.6, 1.6, pos, CREAM, M.SmoothPlastic)
+		Build.cylinder(shrine, "BarrelBand", 0.3, 1.66, pos + V(0, 0.6, 0), DUSTY_ROSE, M.Fabric)
 	end
 
-	-- omikuji (the lucky box) + fortune rack
-	local omikuji = P(shrine, "OmikujiBox", V(2, 3, 2), c + V(-6, 2.7, 9), RED, M.Wood)
-	local sign = P(shrine, "OmikujiSign", V(2.6, 1, 0.2), c + V(-6, 4.8, 9), CREAM, M.Wood)
-	sign.CFrame = CFrame.lookAt(sign.Position, sign.Position + V(-1, 0, 0))
-	Build.sign(sign, "おみくじ", Enum.NormalId.Front, { color = RED })
-	refs.fortunePrompt = Build.prompt(omikuji, "Draw a fortune", "Omikuji", 0.5, 10)
-	P(shrine, "RackTop", V(0.3, 0.3, 8), c + V(-8, 5, -9), DARK_WOOD, M.Wood)
-	P(shrine, "RackPost", V(0.4, 4.5, 0.4), c + V(-8, 3.5, -12.8), DARK_WOOD, M.Wood)
-	P(shrine, "RackPost", V(0.4, 4.5, 0.4), c + V(-8, 3.5, -5.2), DARK_WOOD, M.Wood)
-	for k = 0, 13 do
-		box(shrine, "Paper", V(0.1, 0.9, 0.3), CFrame.new(c + V(-8, 4.4, -12.4 + k * 0.55)) * CFrame.Angles(math.rad((k % 3 - 1) * 8), 0, 0), Color3.new(1, 1, 1))
+	-- fortunes box + paper rack
+	local fortune = P(shrine, "FortuneBox", V(2, 3, 2), cf * CF(-9, 2.7, 6), WOOD, M.Wood)
+	local sign = P(shrine, "FortuneSign", V(3, 1, 0.2), cf * CF(-9, 4.7, 6), SIGN_WOOD, M.Wood)
+	Build.sign(sign, "Fortunes", Enum.NormalId.Back, { color = SIGN_TEXT, font = Build.SOFT })
+	Build.sign(sign, "Fortunes", Enum.NormalId.Front, { color = SIGN_TEXT, font = Build.SOFT })
+	refs.fortunePrompt = Build.prompt(fortune, "Draw a fortune", "Fortunes", 0.5, 10)
+	P(shrine, "RackTop", V(8, 0.3, 0.3), cf * CF(9, 5, 8), DARK_WOOD, M.Wood)
+	for _, x in ipairs({ 5.2, 12.8 }) do
+		P(shrine, "RackPost", V(0.4, 4.5, 0.4), cf * CF(x, 3.5, 8), DARK_WOOD, M.Wood)
+	end
+	for k = 0, 11 do
+		box(shrine, "Paper", V(0.35, 0.9, 0.1), cf * CF(5.8 + k * 0.6, 4.4, 8) * CFrame.Angles(0, 0, math.rad((k % 3 - 1) * 8)), CREAM)
 	end
 
-	-- ema: wooden wish plaques hanging on a frame
-	P(shrine, "EmaFrame", V(0.4, 0.4, 6.6), c + V(-3, 5.4, -9.5), DARK_WOOD, M.Wood)
-	for _, z in ipairs({ -12.6, -6.4 }) do
-		P(shrine, "EmaPost", V(0.4, 4.2, 0.4), c + V(-3, 3.3, z), DARK_WOOD, M.Wood)
+	-- wish plaques hanging on a frame
+	P(shrine, "PlaqueFrame", V(6.6, 0.4, 0.4), cf * CF(9, 5.4, 2), DARK_WOOD, M.Wood)
+	for _, x in ipairs({ 5.9, 12.1 }) do
+		P(shrine, "PlaquePost", V(0.4, 4.2, 0.4), cf * CF(x, 3.3, 2), DARK_WOOD, M.Wood)
 	end
-	P(shrine, "EmaRoof", V(1.6, 0.25, 7.2), c + V(-3, 5.8, -9.5), Color3.fromRGB(70, 58, 62), M.Slate)
+	P(shrine, "PlaqueRoof", V(7.2, 0.25, 1.6), cf * CF(9, 5.8, 2), ROOF, M.Slate)
 	for k = 0, 9 do
 		local row = k % 2
-		box(shrine, "Ema", V(0.08, 0.7, 0.9), CFrame.new(c + V(-3 + row * 0.12, 4.7 - row * 0.8, -12 + math.floor(k / 2) * 1.2 + row * 0.5)) * CFrame.Angles(math.rad((k % 3 - 1) * 7), 0, 0), Color3.fromRGB(225, 190, 140), M.Wood)
+		box(shrine, "WishPlaque", V(0.9, 0.7, 0.08), cf * CF(6.5 + math.floor(k / 2) * 1.2 + row * 0.5, 4.7 - row * 0.8, 2 + row * 0.12) * CFrame.Angles(0, 0, math.rad((k % 3 - 1) * 7)), LIGHT_WOOD, M.Wood)
 	end
 
 	-- water basin with ladles
-	P(shrine, "BasinStone", V(4, 2, 2.4), c + V(-9, 2.2, 3.6), STONE, M.Slate)
-	box(shrine, "BasinWater", V(3.4, 0.1, 1.8), CFrame.new(c + V(-9, 3.2, 3.6)), Color3.fromRGB(120, 170, 200), M.Glass).Transparency = 0.3
+	P(shrine, "BasinStone", V(2.4, 2, 4), cf * CF(-9, 2.2, -1), STONE, M.Slate)
+	box(shrine, "BasinWater", V(1.8, 0.1, 3.4), cf * CF(-9, 3.22, -1), Color3.fromRGB(140, 180, 196), M.Glass).Transparency = 0.25
 	for k = 0, 1 do
-		box(shrine, "LadleHandle", V(0.08, 0.08, 1.8), CFrame.new(c + V(-9.6 + k * 1.1, 3.35, 3.6)) * CFrame.Angles(math.rad(-10), math.rad(20 - k * 30), 0), Color3.fromRGB(200, 170, 120), M.Wood)
+		box(shrine, "LadleHandle", V(1.8, 0.08, 0.08), cf * CF(-9, 3.38, -1.6 + k * 1.1) * CFrame.Angles(0, math.rad(20 - k * 30), math.rad(10)), LIGHT_WOOD, M.Wood)
 	end
 
 	-- incense burner with smoke
-	Build.cylinder(shrine, "IncenseBurner", 1.4, 1.6, c + V(-11, 1.2, -3), Color3.fromRGB(120, 95, 60), M.Metal)
-	local smoke = box(shrine, "IncenseTop", V(1.2, 0.1, 1.2), CFrame.new(c + V(-11, 2.65, -3)), Color3.fromRGB(80, 70, 60))
-	Build.make("ParticleEmitter", { Texture = "rbxasset://textures/particles/smoke_main.dds", Color = ColorSequence.new(Color3.fromRGB(230, 225, 235)), Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 1) }), Size = NumberSequence.new(0.4, 2), Lifetime = NumberRange.new(3, 5), Rate = 4, Speed = NumberRange.new(1, 1.6), SpreadAngle = Vector2.new(10, 10), Acceleration = V(0.3, 0.2, 0) }, smoke)
+	Build.cylinder(shrine, "IncenseBurner", 1.4, 1.6, at(cf, 3, 1.2, 10.5), Color3.fromRGB(120, 95, 70), M.Metal)
+	local smoke = box(shrine, "IncenseTop", V(1.2, 0.1, 1.2), cf * CF(3, 2.65, 10.5), Color3.fromRGB(80, 70, 60))
+	Build.make("ParticleEmitter", { Texture = "rbxasset://textures/particles/smoke_main.dds", Color = ColorSequence.new(Color3.fromRGB(235, 228, 232)), Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 1) }), Size = NumberSequence.new(0.4, 2), Lifetime = NumberRange.new(3, 5), Rate = 4, Speed = NumberRange.new(1, 1.6), SpreadAngle = Vector2.new(10, 10), Acceleration = V(0.3, 0.2, 0) }, smoke)
 
-	foxStatue(shrine, c + V(-14, 1.2, -5), c + V(-30, 1.2, -5))
-	foxStatue(shrine, c + V(-14, 1.2, 5), c + V(-30, 1.2, 5))
-	Build.stoneLantern(shrine, c + V(-12, 1.2, -8))
-	Build.stoneLantern(shrine, c + V(-12, 1.2, 8))
-	Build.sakuraTree(shrine, c + V(4, 1.2, -16), 1.3, 99)
-	Build.sakuraTree(shrine, c + V(4, 1.2, 16), 1.2, 98)
+	foxStatue(shrine, cf * CF(-4.5, 1.2, 13))
+	foxStatue(shrine, cf * CF(4.5, 1.2, 13))
+	Build.stoneLantern(shrine, at(cf, -10, 1.2, 12))
+	Build.stoneLantern(shrine, at(cf, 10, 1.2, 12))
+	Build.sakuraTree(shrine, at(cf, -17, 0, -10), 1.3, 99)
+	Build.sakuraTree(shrine, at(cf, 17, 0, -10), 1.2, 98)
 	-- a broom leaning on a pillar and a bucket
-	box(shrine, "LeaningBroom", V(0.2, 4.5, 0.2), CFrame.new(base + V(-4.9, 2.2, 7.2)) * CFrame.Angles(math.rad(14), 0, 0), Color3.fromRGB(170, 130, 90), M.Wood)
-	Build.cylinder(shrine, "Bucket", 1, 1, base + V(-3.5, 0, 7.8), Color3.fromRGB(150, 110, 75), M.Wood)
+	box(shrine, "LeaningBroom", V(0.2, 4.5, 0.2), base * CF(7.2, 2.2, 4.9) * CFrame.Angles(0, 0, math.rad(-14)), LIGHT_WOOD, M.Wood)
+	Build.cylinder(shrine, "Bucket", 1, 1, at(base, 7.8, 0, 3.5), WOOD, M.Wood)
 
-	local torii = Build.torii(shrine, c + V(-22, 0, 0), 10, 13)
-	torii.WorldPivot = CFrame.new(c + V(-22, 0, 0))
-	torii:PivotTo(CFrame.new(c + V(-22, 0, 0)) * CFrame.Angles(0, math.rad(90), 0))
+	-- the wooden gate in front, with a plain English plaque
+	local gate = Build.torii(shrine, V(0, 0, 0), 10, 13, "Shrine")
+	gate.WorldPivot = CFrame.new()
+	gate:PivotTo(cf * CF(0, 0, 21))
 
-	refs.keeperSpot = { ground = c + V(-19, 0, -4), facing = c + V(-19, 0, 4) }
-	refs.bellSpot = { ground = c + V(-2.6, 1.2, 0), facing = base + V(-4, 1.2, 0) }
+	refs.keeperSpot = { ground = at(cf, -4, 1.2, 9), facing = at(cf, 0, 1.2, 16) }
+	refs.bellSpot = { ground = at(base, 2.6, 1, 5.2), facing = at(base, 0, 1, 3) }
 end
 
 ---------------------------------------------------------------------
--- Koi pond: real water, rocky banks, a bridge with a little roof
+-- Koi pond: real water dug below the grass, a rocky bank, a bridge with
+-- a little roof, and Hina's dock. Everything here is relative to its centre.
 ---------------------------------------------------------------------
 
-local POND_BLOBS = { { V(-10, 0, 0), 13 }, { V(6, 0, -2), 12 }, { V(15, 0, 3), 9 } }
+local POND_BLOBS = { { V(-8, 0, 0), 16 }, { V(8, 0, -4), 14 }, { V(6, 0, 9), 10 } }
+local WATER_LEVEL = -0.9 -- the water sits a little below the grass, so the bank shows
 
 local function inPond(c, pos, margin)
 	for _, blob in ipairs(POND_BLOBS) do
@@ -555,203 +790,225 @@ local function inPond(c, pos, margin)
 	return false
 end
 
-local function buildPond(parent, center, refs, terrain)
+local function buildPond(parent, c, refs, terrain)
 	local pond = Build.make("Model", { Name = "Pond" }, parent)
-	local c = center
-	local rockColors = { Color3.fromRGB(150, 145, 140), Color3.fromRGB(125, 122, 118), Color3.fromRGB(170, 162, 150) }
+	local rockColors = { Color3.fromRGB(150, 145, 140), Color3.fromRGB(128, 124, 120), Color3.fromRGB(172, 164, 152) }
 
 	if terrain then
 		for _, blob in ipairs(POND_BLOBS) do
-			terrain:FillCylinder(CFrame.new(c + blob[1] + V(0, -2, 0)), 4, blob[2], M.Water)
-			terrain:FillCylinder(CFrame.new(c + blob[1] + V(0, -4.6, 0)), 1.2, blob[2], M.Mud)
+			local centre = c + blob[1]
+			-- 1) dig the hole, 2) mud floor, 3) fill with water up to WATER_LEVEL
+			terrain:FillCylinder(CFrame.new(centre + V(0, -3, 0)), 8, blob[2], M.Air)
+			terrain:FillCylinder(CFrame.new(centre + V(0, -6.5, 0)), 1.4, blob[2], M.Mud)
+		end
+		for _, blob in ipairs(POND_BLOBS) do
+			local centre = c + blob[1]
+			local bottom, top = -5.8, WATER_LEVEL
+			terrain:FillCylinder(CFrame.new(centre + V(0, (bottom + top) / 2, 0)), top - bottom, blob[2], M.Water)
 		end
 		-- rocky bank: terrain rock all around the edge
 		for _, blob in ipairs(POND_BLOBS) do
-			for k = 0, 27 do
-				local angle = k / 28 * math.pi * 2
-				local pos = c + blob[1] + V(math.cos(angle) * blob[2], -0.6, math.sin(angle) * blob[2])
-				if not inPond(c, pos, 1.5) then
-					terrain:FillBall(pos, 1.3 + (k % 3) * 0.5, M.Rock)
+			for k = 0, 31 do
+				local angle = k / 32 * math.pi * 2
+				local pos = c + blob[1] + V(math.cos(angle) * (blob[2] + 0.4), -1, math.sin(angle) * (blob[2] + 0.4))
+				if not inPond(c, pos, 1.2) then
+					terrain:FillBall(pos, 1.4 + (k % 3) * 0.5, M.Rock)
 				end
 			end
 		end
 	else
-		P(pond, "Water", V(46, 0.3, 26), c + V(2, 0.1, 0), Color3.fromRGB(110, 160, 190), M.Glass, { Transparency = 0.3, CanCollide = false })
+		for _, blob in ipairs(POND_BLOBS) do
+			P(pond, "Water", V(0.3, blob[2] * 2, blob[2] * 2), CFrame.new(c + blob[1] + V(0, WATER_LEVEL, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(110, 160, 180), M.Glass, { Transparency = 0.3, CanCollide = false, Shape = Enum.PartType.Cylinder })
+		end
 	end
 
-	-- big rocks along the bank, half sunk, all different
-	for _, blob in ipairs(POND_BLOBS) do
-		for k = 0, 9 do
-			local angle = k / 10 * math.pi * 2 + blob[2]
-			local pos = c + blob[1] + V(math.cos(angle) * (blob[2] + 0.5), 0.1, math.sin(angle) * (blob[2] + 0.5))
-			if not inPond(c, pos, 0.5) and math.abs(pos.X - c.X) > 4 then
-				local size = 1.6 + ((k * 7) % 5) * 0.4
-				P(pond, "BankRock", V(size * 1.3, size * 0.8, size), CFrame.new(pos) * CFrame.Angles(math.rad((k * 31) % 20 - 10), math.rad(k * 47), math.rad((k * 13) % 16 - 8)), rockColors[k % 3 + 1], M.Rock)
+	-- big rocks along the bank, half sunk, all different (not where the bridge and dock land)
+	local function clear(pos)
+		local lx, lz = pos.X - c.X, pos.Z - c.Z
+		local onBridge = math.abs(lx) < 5 and math.abs(lz) > 14
+		local onDock = lx > 15 and math.abs(lz + 3) < 4
+		local onPath = lx > 20 and math.abs(lz) < 5
+		return not onBridge and not onDock and not onPath
+	end
+	for b, blob in ipairs(POND_BLOBS) do
+		for k = 0, 13 do
+			local angle = k / 14 * math.pi * 2 + b
+			local pos = c + blob[1] + V(math.cos(angle) * (blob[2] + 0.6), 0, math.sin(angle) * (blob[2] + 0.6))
+			if not inPond(c, pos, 0.6) and clear(pos) then
+				local size = 1.8 + ((k * 7) % 5) * 0.45
+				P(pond, "BankRock", V(size * 1.3, size * 0.8, size), CFrame.new(pos + V(0, -0.1, 0)) * CFrame.Angles(math.rad((k * 31) % 20 - 10), math.rad(k * 47), math.rad((k * 13) % 16 - 8)), rockColors[k % 3 + 1], M.Rock)
 			end
 		end
 	end
 
-	-- arched bridge across the middle (runs north-south)
-	local bridgeWood = Color3.fromRGB(150, 100, 72)
-	local railRed = Color3.fromRGB(200, 60, 50)
-	local function bridgeY(i)
-		return 1.6 + math.cos(i / 5 * math.pi / 2) * 2.2
+	-- arched bridge across the middle (runs north-south), a smooth ramp you can walk up
+	local function point(i)
+		return c + V(0, 0.3 + math.cos(i / 5 * math.pi / 2) * 2.4, i * 3.9)
 	end
-	for i = -5, 5 do
-		local z = i * 3.6
-		P(pond, "BridgeDeck", V(6, 0.5, 3.8), c + V(0, bridgeY(i), z), bridgeWood, M.WoodPlanks)
-		for _, dx in ipairs({ -3, 3 }) do
-			P(pond, "BridgePost", V(0.4, 2.4, 0.4), c + V(dx, bridgeY(i) + 1.2, z), railRed)
-		end
+	for i = -5, 4 do
+		local a, b = point(i), point(i + 1)
+		P(pond, "BridgeDeck", V(6, 0.5, (b - a).Magnitude + 0.3), CFrame.lookAt((a + b) / 2, b), WOOD, M.WoodPlanks)
 	end
 	for _, dx in ipairs({ -3, 3 }) do
+		for i = -5, 5 do
+			local p = point(i)
+			if math.abs(i) ~= 1 then
+				P(pond, "BridgePost", V(0.4, 2.6, 0.4), p + V(dx, 1.2, 0), DARK_WOOD, M.Wood)
+			end
+			-- posts reach down into the water too
+			P(pond, "BridgeLeg", V(0.5, 4, 0.5), p + V(dx, -2, 0), DARK_WOOD, M.Wood)
+		end
 		for i = -5, 4 do
-			local a, b = c + V(dx, bridgeY(i) + 2.3, i * 3.6), c + V(dx, bridgeY(i + 1) + 2.3, (i + 1) * 3.6)
-			P(pond, "BridgeRail", V(0.3, 0.3, (b - a).Magnitude), CFrame.lookAt((a + b) / 2, b), railRed)
+			local a, b = point(i) + V(dx, 2.5, 0), point(i + 1) + V(dx, 2.5, 0)
+			P(pond, "BridgeRail", V(0.3, 0.3, (b - a).Magnitude), CFrame.lookAt((a + b) / 2, b), WOOD, M.Wood)
 		end
 	end
-	-- the little canopy over the top of the bridge
-	local topY = bridgeY(0)
+	-- the little roof over the top of the bridge
+	local topY = point(0).Y
 	for _, dx in ipairs({ -3, 3 }) do
-		for _, z in ipairs({ -3.6, 3.6 }) do
-			P(pond, "CanopyPost", V(0.45, 6, 0.45), c + V(dx, topY + 3.2, z), railRed)
+		for _, z in ipairs({ -3.9, 3.9 }) do
+			P(pond, "CanopyPost", V(0.45, 6.2, 0.45), V(c.X + dx, topY + 3, c.Z + z), DARK_WOOD, M.Wood)
 		end
 	end
-	P(pond, "CanopyL", V(4.4, 0.35, 10), CFrame.new(c + V(-1.9, topY + 6.8, 0)) * CFrame.Angles(0, 0, math.rad(24)), Color3.fromRGB(70, 58, 62), M.Slate)
-	P(pond, "CanopyR", V(4.4, 0.35, 10), CFrame.new(c + V(1.9, topY + 6.8, 0)) * CFrame.Angles(0, 0, math.rad(-24)), Color3.fromRGB(70, 58, 62), M.Slate)
-	P(pond, "CanopyRidge", V(0.6, 0.5, 10.4), c + V(0, topY + 7.7, 0), Color3.fromRGB(55, 45, 48), M.Slate)
-	Build.paperLantern(pond, c + V(0, topY + 5.2, -3.6), LANTERNS[2])
-	Build.paperLantern(pond, c + V(0, topY + 5.2, 3.6), LANTERNS[1])
+	P(pond, "CanopyL", V(4.4, 0.35, 10.4), CFrame.new(c + V(-1.9, topY + 6.8, 0)) * CFrame.Angles(0, 0, math.rad(24)), ROOF, M.Slate)
+	P(pond, "CanopyR", V(4.4, 0.35, 10.4), CFrame.new(c + V(1.9, topY + 6.8, 0)) * CFrame.Angles(0, 0, math.rad(-24)), ROOF, M.Slate)
+	P(pond, "CanopyRidge", V(0.6, 0.5, 10.8), c + V(0, topY + 7.7, 0), RIDGE, M.Slate)
+	Build.paperLantern(pond, V(c.X, topY + 5.2, c.Z - 3.9), LANTERNS[2])
+	Build.paperLantern(pond, V(c.X, topY + 5.2, c.Z + 3.9), LANTERNS[1])
 
-	-- lily pads, lotus, reeds
-	for k = 1, 16 do
-		local pos = c + V(((k * 53) % 44) - 22, 0.05, ((k * 29) % 22) - 11)
-		if inPond(c, pos, 2) and math.abs(pos.X - c.X) > 4 then
-			Build.cylinder(pond, "LilyPad", 0.08, 2 + (k % 3) * 0.5, pos, Color3.fromRGB(110, 170, 100), M.SmoothPlastic, { CanCollide = false })
+	-- lily pads, lotus flowers, reeds
+	for k = 1, 22 do
+		local pos = c + V(((k * 53) % 44) - 22, WATER_LEVEL + 0.02, ((k * 29) % 30) - 15)
+		if inPond(c, pos, 2) and math.abs(pos.X - c.X) > 4.5 then
+			Build.cylinder(pond, "LilyPad", 0.08, 2 + (k % 3) * 0.5, pos, Color3.fromRGB(120, 168, 104), M.SmoothPlastic, { CanCollide = false })
 			if k % 3 == 0 then
-				Build.ball(pond, "Lotus", 0.8, pos + V(0, 0.35, 0), Color3.fromRGB(255, 190, 210), M.SmoothPlastic, { CanCollide = false })
+				Build.ball(pond, "Lotus", 0.8, pos + V(0, 0.35, 0), Color3.fromRGB(250, 200, 214), M.SmoothPlastic, { CanCollide = false })
 			end
 		end
 	end
-	for _, blob in ipairs(POND_BLOBS) do
+	for b, blob in ipairs(POND_BLOBS) do
 		for k = 0, 3 do
-			local angle = k * 1.7 + blob[2]
-			local pos = c + blob[1] + V(math.cos(angle) * (blob[2] - 1), -1, math.sin(angle) * (blob[2] - 1))
-			if math.abs(pos.X - c.X) > 4 then
+			local angle = k * 1.7 + b
+			local pos = c + blob[1] + V(math.cos(angle) * (blob[2] - 1.2), WATER_LEVEL - 0.6, math.sin(angle) * (blob[2] - 1.2))
+			if clear(pos) and math.abs(pos.X - c.X) > 4.5 then
 				for r = 0, 4 do
-					box(pond, "Reed", V(0.12, 3 + (r % 3) * 0.6, 0.12), CFrame.new(pos + V((r % 3) * 0.3 - 0.3, 1.5, math.floor(r / 3) * 0.3)) * CFrame.Angles(math.rad((r - 2) * 5), 0, math.rad((r % 2) * 6 - 3)), Color3.fromRGB(110, 150, 80), M.Grass)
+					box(pond, "Reed", V(0.14, 3 + (r % 3) * 0.6, 0.14), CFrame.new(pos + V((r % 3) * 0.3 - 0.3, 1.5, math.floor(r / 3) * 0.3)) * CFrame.Angles(math.rad((r - 2) * 5), 0, math.rad((r % 2) * 6 - 3)), Color3.fromRGB(118, 150, 88), M.Grass)
 				end
 			end
 		end
 	end
 
-	-- the dock where Hina feeds the koi
-	local dockCenter = c + V(22, 0.7, 3)
-	local dock = P(pond, "Dock", V(7, 0.5, 4), dockCenter, MID_WOOD, M.WoodPlanks)
-	for _, dx in ipairs({ -3, 3 }) do
-		for _, dz in ipairs({ -1.7, 1.7 }) do
-			P(pond, "DockPost", V(0.5, 3, 0.5), dockCenter + V(dx, -1.2, dz), DARK_WOOD, M.Wood)
+	-- the dock where Hina feeds the koi (sticks out over the water from the east bank)
+	local dockCenter = c + V(19.5, 0.7, -3)
+	local dock = P(pond, "Dock", V(9, 0.5, 4.4), dockCenter, DECK, M.WoodPlanks)
+	for _, dx in ipairs({ -4, 0, 4 }) do
+		for _, dz in ipairs({ -1.9, 1.9 }) do
+			P(pond, "DockPost", V(0.5, 5, 0.5), dockCenter + V(dx, -2.2, dz), DARK_WOOD, M.Wood)
 		end
 	end
 	refs.koiPrompt = Build.prompt(dock, "Feed the koi", "Koi Pond", 0.5, 10)
-	refs.feederSpot = { ground = dockCenter + V(-1.5, 0.25, -1), facing = dockCenter + V(-8, 0.25, -1) }
-	refs.dockSpot = c + V(16, -0.6, 3)
+	refs.feederSpot = { ground = dockCenter + V(-2.5, 0.25, -0.6), facing = dockCenter + V(-10, 0.25, -0.6) }
+	refs.dockSpot = c + V(13, WATER_LEVEL - 0.7, -3)
 
-	-- stepping stones from the path
-	for k = 0, 4 do
-		Build.cylinder(pond, "SteppingStone", 0.4, 2.2 - (k % 2) * 0.3, c + V(30 - k * 2.6, -0.1, 0 + math.sin(k) * 1.5), STONE, M.Slate)
-	end
-
-	-- koi fish
+	-- koi fish (they swim just under the surface)
 	refs.koi = {}
-	local colors = { Color3.fromRGB(255, 130, 50), Color3.new(1, 1, 1), Color3.fromRGB(255, 160, 70), Color3.fromRGB(240, 70, 50), Color3.fromRGB(255, 240, 220), Color3.fromRGB(255, 120, 40), Color3.fromRGB(255, 200, 120) }
+	local colors = { Color3.fromRGB(250, 140, 70), CREAM, Color3.fromRGB(250, 170, 90), Color3.fromRGB(230, 100, 80), Color3.fromRGB(255, 236, 220), Color3.fromRGB(245, 130, 60), Color3.fromRGB(250, 200, 130) }
 	for i, color in ipairs(colors) do
-		local fish = P(pond, "Koi", V(0.7, 0.35, 2), c + V(0, -0.6, 0), color, M.SmoothPlastic, { CanCollide = false, CanQuery = false, CanTouch = false })
+		local fish = P(pond, "Koi", V(0.7, 0.35, 2), c + V(0, WATER_LEVEL - 0.7, 0), color, M.SmoothPlastic, { CanCollide = false, CanQuery = false, CanTouch = false })
 		table.insert(refs.koi, { part = fish, radius = 4 + i * 1.1, speed = 0.22 + (i % 3) * 0.07, phase = i * 1.1 })
 	end
-	refs.pondCenter = c + V(2, 0, 0)
+	refs.pondCenter = c + V(0, WATER_LEVEL - 0.7, -1)
 
-	Build.stoneLantern(pond, c + V(-8, 0, 15))
-	Build.stoneLantern(pond, c + V(12, 0, -13))
-	Build.fireflies(pond, V(60, 8, 40), c + V(0, 5, 0), 10)
-	for _, z in ipairs({ -18, 18 }) do
-		P(pond, "BenchSeat", V(6, 0.5, 2), c + V(30, 1.7, z), MID_WOOD, M.Wood)
-		P(pond, "BenchLegs", V(5, 1.5, 1.6), c + V(30, 0.75, z), Color3.fromRGB(90, 65, 50), M.Wood)
-	end
+	-- a bench on the bank to sit and watch
+	local benchCF = CFrame.lookAt(c + V(31, 0, 14), c + V(10, 0, 0))
+	P(pond, "BenchSeat", V(5, 0.4, 1.8), benchCF * CF(0, 1.7, 0), WOOD, M.Wood)
+	P(pond, "BenchLegs", V(4.4, 1.5, 1.4), benchCF * CF(0, 0.75, 0), DARK_WOOD, M.Wood)
+	sitSpot(pond, benchCF * CF(-1.2, 2, 0), V(2, 0.2, 1.6), "Bench")
+	sitSpot(pond, benchCF * CF(1.2, 2, 0), V(2, 0.2, 1.6), "Bench")
+
+	Build.stoneLantern(pond, c + V(-14, 0, 19))
+	Build.stoneLantern(pond, c + V(29, 0, -16))
+	Build.fireflies(pond, V(60, 8, 44), c + V(0, 4, 0), 10)
 end
 
 ---------------------------------------------------------------------
--- Banners: every one different
+-- The people
 ---------------------------------------------------------------------
 
-local BANNERS = {
-	{ "甘味処", Color3.fromRGB(250, 240, 225), Color3.fromRGB(120, 60, 80), Color3.fromRGB(236, 150, 172) },
-	{ "だんご", Color3.fromRGB(240, 150, 175), Color3.new(1, 1, 1), Color3.fromRGB(150, 200, 140) },
-	{ "かき氷", Color3.fromRGB(170, 215, 245), Color3.fromRGB(200, 50, 60), Color3.new(1, 1, 1) },
-	{ "お茶", Color3.fromRGB(120, 160, 110), Color3.fromRGB(255, 248, 235), Color3.fromRGB(220, 200, 150) },
-	{ "祭", Color3.fromRGB(200, 55, 50), Color3.new(1, 1, 1), Color3.fromRGB(250, 210, 90) },
-	{ "たい焼き", Color3.fromRGB(70, 70, 120), Color3.fromRGB(255, 236, 200), Color3.fromRGB(230, 150, 90) },
-	{ "縁日", Color3.fromRGB(240, 150, 80), Color3.new(1, 1, 1), Color3.fromRGB(120, 60, 50) },
-	{ "ラムネ", Color3.fromRGB(200, 235, 245), Color3.fromRGB(40, 80, 140), Color3.fromRGB(110, 180, 220) },
-	{ "福", Color3.fromRGB(255, 252, 245), Color3.fromRGB(200, 40, 50), Color3.fromRGB(200, 40, 50) },
-	{ "花見", Color3.fromRGB(200, 180, 235), Color3.new(1, 1, 1), Color3.fromRGB(255, 200, 220) },
-}
+local function spawnPeople(lobby, refs, StoryData, Config)
+	local people = {}
+	local looks = Config.NPC_LOOKS or {}
+	local function add(id, spec)
+		spec.id = id
+		spec.name = StoryData.LobbyPeople[id] and StoryData.LobbyPeople[id].name or id
+		spec.catalog = looks[id]
+		local ok, person = pcall(People.spawn, lobby, spec)
+		if ok and person then
+			people[id] = person
+			return person
+		end
+		warn("[MochiMoon] Couldn't add " .. id .. ":", person)
+		return nil
+	end
+
+	-- Fumiko: cream blouse, soft pink apron, low bun with a flower pin. Her smile stays a little too long.
+	add("fumiko", {
+		ground = refs.shopkeeperSpot.ground, facing = refs.shopkeeperSpot.facing,
+		look = { skin = Color3.fromRGB(240, 208, 184), top = Color3.fromRGB(252, 242, 226), bottom = Color3.fromRGB(120, 96, 104), shoes = Color3.fromRGB(90, 66, 60), apron = Color3.fromRGB(240, 186, 200) },
+		hair = { "lowBun", Color3.fromRGB(70, 50, 46), Color3.fromRGB(246, 176, 196) },
+		face = "gentle", pieces = { "apron" }, prop = "cloth", action = "wipe",
+	})
+	-- Pip: small, oversized mustard sweater, shorts, messy hair, a paper lantern charm on his belt
+	add("pip", {
+		ground = refs.pipSpot.ground, facing = refs.pipSpot.facing, small = true,
+		look = { skin = Color3.fromRGB(214, 164, 132), top = Color3.fromRGB(214, 172, 80), bottom = Color3.fromRGB(110, 96, 82), legs = "shorts", socks = CREAM, shoes = Color3.fromRGB(150, 100, 80), sole = CREAM },
+		hair = { "messy", Color3.fromRGB(60, 42, 36) },
+		face = "bright", pieces = { "sweater", "lanternCharm", "sneakers" }, prop = "jar", action = "jar",
+	})
+	-- Mr. Sato: older, calm. Plain dark jacket, simple trousers, grey hair, kind tired eyes
+	add("sato", {
+		ground = refs.keeperSpot.ground, facing = refs.keeperSpot.facing,
+		look = { skin = Color3.fromRGB(226, 188, 156), top = Color3.fromRGB(66, 62, 70), inner = Color3.fromRGB(236, 230, 220), bottom = Color3.fromRGB(84, 78, 80), shoes = Color3.fromRGB(50, 42, 40) },
+		hair = { "short", Color3.fromRGB(170, 168, 166) },
+		face = "tired", pieces = { "jacket" }, prop = "broom", action = "sweep",
+	})
+	-- Grandma Ume: muted plum cardigan, long skirt, white bun, a little bell charm. Hums while she works.
+	add("ume", {
+		ground = refs.bellSpot.ground, facing = refs.bellSpot.facing,
+		look = { skin = Color3.fromRGB(236, 204, 180), top = PLUM, inner = Color3.fromRGB(246, 236, 226), skirt = Color3.fromRGB(150, 130, 120), shoes = Color3.fromRGB(80, 60, 58) },
+		hair = { "topBun", Color3.fromRGB(244, 242, 238) },
+		face = "cozy", pieces = { "cardigan", "longSkirt" }, prop = "duster", action = "ring",
+	})
+	-- Hina: relaxed teen. Light blue hoodie, rolled jeans, loose ponytail, fishing cap pushed back
+	add("hina", {
+		ground = refs.feederSpot.ground, facing = refs.feederSpot.facing,
+		look = { skin = Color3.fromRGB(244, 214, 194), top = Color3.fromRGB(176, 204, 228), bottom = Color3.fromRGB(96, 118, 150), shoes = CREAM, sole = Color3.fromRGB(200, 190, 180), cap = Color3.fromRGB(226, 214, 186) },
+		hair = { "ponytail", Color3.fromRGB(88, 60, 48) },
+		face = "relaxed", pieces = { "hoodie", "rolledJeans", "fishingCap", "sneakers" }, prop = "foodBag", action = "feed",
+	})
+	-- Daichi: friendly gamer. Faded tee (no words), cargo shorts, headband, sneakers, leaning on the arcade
+	add("daichi", {
+		ground = refs.arcadeSpot.ground, facing = refs.arcadeSpot.facing,
+		look = { skin = Color3.fromRGB(206, 160, 128), top = Color3.fromRGB(150, 160, 170), print = CREAM, print2 = SAGE, sleeves = "short", bottom = Color3.fromRGB(150, 140, 110), legs = "shorts", socks = CREAM, shoes = Color3.fromRGB(240, 236, 230), sole = DUSTY_ROSE, headband = DUSTY_ROSE },
+		hair = { "short", Color3.fromRGB(40, 32, 30) },
+		face = "grin", pieces = { "graphicTee", "cargoShorts", "headband", "sneakers" }, action = "lean",
+	})
+	-- Kenji: the delivery guy, walking up and down the street
+	local kenji = add("kenji", {
+		ground = V(2.5, 0, 80), facing = V(2.5, 0, 0), walker = true,
+		look = { skin = Color3.fromRGB(230, 190, 160), top = Color3.fromRGB(196, 150, 112), bottom = Color3.fromRGB(80, 76, 84), shoes = Color3.fromRGB(60, 50, 48), cap = DARK_WOOD },
+		hair = { "short", Color3.fromRGB(50, 38, 34) },
+		face = "plain", pieces = { "deliveryCap" }, carry = true, action = "carry",
+	})
+	if kenji then
+		People.wander(kenji, { V(2.5, 0, 24), V(-2.5, 0, 0), V(-2.5, 0, 50), V(2.5, 0, 82) }, 3)
+	end
+	refs.people = people
+end
 
 ---------------------------------------------------------------------
 -- The whole lobby
 ---------------------------------------------------------------------
-
-local function spawnPeople(lobby, refs, StoryData)
-	local people = {}
-	local function add(id, spec)
-		spec.id = id
-		spec.name = StoryData.LobbyPeople[id] and StoryData.LobbyPeople[id].name or id
-		local person = People.spawn(lobby, spec)
-		if person then
-			people[id] = person
-		end
-		return person
-	end
-	add("fumiko", {
-		ground = refs.shopkeeperSpot.ground, facing = refs.shopkeeperSpot.facing,
-		skin = Color3.fromRGB(240, 205, 180), shirt = Color3.fromRGB(90, 100, 150), pants = Color3.fromRGB(70, 60, 70),
-		apron = Color3.fromRGB(236, 150, 172), hat = { "bun", Color3.fromRGB(190, 185, 185) }, prop = "cloth", action = "wipe",
-	})
-	add("pip", {
-		ground = V(26.5, 0, 101.5), facing = V(0, 0, 95), small = true,
-		skin = Color3.fromRGB(200, 150, 120), shirt = Color3.fromRGB(255, 215, 100), pants = Color3.fromRGB(90, 130, 200),
-		hat = { "cap", Color3.fromRGB(220, 80, 90) }, prop = "jar", action = "jar",
-	})
-	add("sato", {
-		ground = refs.keeperSpot.ground, facing = refs.keeperSpot.facing,
-		skin = Color3.fromRGB(225, 185, 150), shirt = Color3.fromRGB(250, 248, 242), pants = Color3.fromRGB(110, 80, 130),
-		hat = { "strawHat", Color3.fromRGB(225, 200, 140) }, prop = "broom", action = "sweep",
-	})
-	add("ume", {
-		ground = refs.bellSpot.ground, facing = refs.bellSpot.facing,
-		skin = Color3.fromRGB(235, 200, 175), shirt = Color3.fromRGB(150, 100, 140), pants = Color3.fromRGB(80, 60, 80),
-		scarf = Color3.fromRGB(200, 180, 230), hat = { "bun", Color3.fromRGB(240, 240, 240) }, action = "ring",
-	})
-	add("hina", {
-		ground = refs.feederSpot.ground, facing = refs.feederSpot.facing,
-		skin = Color3.fromRGB(245, 215, 195), shirt = Color3.fromRGB(170, 225, 200), pants = Color3.fromRGB(60, 70, 110),
-		hat = { "headband", Color3.fromRGB(255, 170, 190) }, prop = "foodBag", action = "feed",
-	})
-	add("daichi", {
-		ground = refs.arcadeSpot.ground, facing = refs.arcadeSpot.facing,
-		skin = Color3.fromRGB(215, 170, 140), shirt = Color3.fromRGB(210, 80, 80), pants = Color3.fromRGB(60, 60, 70),
-		hat = { "beanie", Color3.fromRGB(110, 170, 120) }, action = "play",
-	})
-	local kenji = add("kenji", {
-		ground = V(2.5, 0, 70), facing = V(2.5, 0, 0), walker = true,
-		skin = Color3.fromRGB(230, 190, 160), shirt = Color3.fromRGB(240, 150, 80), pants = Color3.fromRGB(70, 70, 90),
-		hat = { "cap", Color3.fromRGB(60, 70, 120) }, carry = true, action = "carry",
-	})
-	if kenji then
-		People.wander(kenji, { V(2.5, 0, 20), V(-2.5, 0, -20), V(-2.5, 0, 40), V(2.5, 0, 70) }, 3)
-	end
-	refs.people = people
-end
 
 function Lobby.build(StoryData, Config)
 	local old = workspace:FindFirstChild("SakuraLobby")
@@ -763,177 +1020,228 @@ function Lobby.build(StoryData, Config)
 
 	local terrain = buildTerrain()
 	if not terrain then
-		P(lobby, "Ground", V(420, 2, 420), V(0, -1, 0), Color3.fromRGB(110, 160, 90), M.Grass)
+		P(lobby, "Ground", V(440, 2, 440), V(0, -1, 0), Color3.fromRGB(110, 160, 90), M.Grass)
 	end
+	local paths = Build.make("Model", { Name = "Paths" }, lobby)
 
+	-----------------------------------------------------------------
 	-- Spawn plaza
-	Build.cylinder(lobby, "SpawnCircle", 0.6, 30, V(0, -0.3, 95), STONE, M.Slate)
-	Build.cylinder(lobby, "SpawnInner", 0.62, 22, V(0, -0.3, 95), Color3.fromRGB(232, 220, 208), M.Marble)
-	Build.cylinder(lobby, "SpawnPattern", 0.64, 8, V(0, -0.3, 95), Color3.fromRGB(240, 190, 205), M.Marble)
+	-----------------------------------------------------------------
+	Build.cylinder(lobby, "SpawnCircle", 0.6, 30, SPAWN + V(0, -0.3, 0), STONE, M.Slate)
+	Build.cylinder(lobby, "SpawnInner", 0.62, 22, SPAWN + V(0, -0.3, 0), Color3.fromRGB(234, 222, 210), M.Marble)
+	Build.cylinder(lobby, "SpawnPattern", 0.64, 8, SPAWN + V(0, -0.3, 0), Color3.fromRGB(236, 200, 208), M.Marble)
 	Build.make("SpawnLocation", {
-		Name = "LobbySpawn", Size = V(10, 1, 10), Position = V(0, -0.2, 95), Anchored = true,
+		Name = "LobbySpawn", Size = V(10, 1, 10), Position = SPAWN + V(0, -0.2, 0), Anchored = true,
 		Neutral = true, Transparency = 1, CanCollide = false, Duration = 0,
 	}, lobby)
-	for k = 0, 5 do
-		local angle = k / 6 * math.pi * 2
-		Build.stoneLantern(lobby, V(math.cos(angle) * 17, 0, 95 + math.sin(angle) * 17))
+	for _, degrees in ipairs({ 45, 90, 135, 225, 315 }) do -- not on the paths (0, 180, 270)
+		local angle = math.rad(degrees)
+		Build.stoneLantern(lobby, SPAWN + V(math.cos(angle) * 17, 0, math.sin(angle) * 17))
 	end
-	-- flower planters around the plaza edge
+	-- flower planters around the plaza (gaps left for the paths)
 	for k = 0, 7 do
-		local angle = k / 8 * math.pi * 2 + 0.4
-		local pos = V(math.cos(angle) * 21, 0, 95 + math.sin(angle) * 21)
-		if not (pos.Z < 90 and math.abs(pos.X) < 12) then
-			P(lobby, "Planter", V(3, 1.2, 1.6), CFrame.lookAt(pos + V(0, 0.6, 0), V(0, 0.6, 95)), MID_WOOD, M.WoodPlanks)
-			for f = 0, 3 do
-				Build.ball(lobby, "Flower", 0.6, pos + V(math.cos(angle + f) * 0.6, 1.5, math.sin(angle + f) * 0.4), LANTERNS[(k + f) % 4 + 1], M.SmoothPlastic, { CanCollide = false })
-			end
+		local angle = k / 8 * math.pi * 2 + math.pi / 8
+		local pos = SPAWN + V(math.cos(angle) * 21, 0, math.sin(angle) * 21)
+		P(lobby, "Planter", V(3, 1.2, 1.6), CFrame.lookAt(pos + V(0, 0.6, 0), SPAWN + V(0, 0.6, 0)), WOOD, M.WoodPlanks)
+		for f = 0, 3 do
+			Build.ball(lobby, "Flower", 0.6, pos + V(math.cos(angle + f) * 0.6, 1.5, math.sin(angle + f) * 0.4), LANTERNS[(k + f) % 4 + 1], M.SmoothPlastic, { CanCollide = false })
 		end
 	end
 
-	-- Notice board (read the posters)
-	local boardPos = V(-12, 0, 84)
+	-- Leaderboards (left) and Pip's Lantern Fund stall (right), each on a short path
+	refs.leaderboard = buildLeaderboard(lobby, V(-32, 0, 112), SPAWN)
+	pathLine(paths, SPAWN + V(-14, 0, 0.5), V(-28, 0, 111.5), 4)
+	local fundCF = CFrame.lookAt(V(32, 0, 110), V(33, 0, 110))
+	buildStall(lobby, fundCF, { sign = "Lantern Fund", model = "LanternFund", width = 10, items = function(shop, top)
+		COUNTER_ITEMS.fund(shop, top, refs)
+	end, shelfItems = function(shop, shelves, w)
+		fillShelves(shop, shelves, w, { "jar", "box", "bowl" }, LANTERNS)
+	end })
+	refs.pipSpot = { ground = at(fundCF, 3.2, 0, 5.4), facing = at(fundCF, 1, 0, 12) }
+	pathLine(paths, SPAWN + V(14, 0, 0), V(27, 0, 110), 4)
+
+	-- Notice board (read the posters) and the welcome sign, either side of the street
+	local boardPos = V(-12, 0, 92)
 	P(lobby, "BoardPostL", V(0.5, 8, 0.5), boardPos + V(0, 4, -5), DARK_WOOD, M.Wood)
 	P(lobby, "BoardPostR", V(0.5, 8, 0.5), boardPos + V(0, 4, 5), DARK_WOOD, M.Wood)
-	P(lobby, "BoardRoof", V(2.4, 0.4, 11.4), boardPos + V(0, 8.2, 0), Color3.fromRGB(70, 50, 42), M.WoodPlanks)
-	local board = P(lobby, "NoticeBoard", V(0.4, 5, 10), boardPos + V(0, 4.8, 0), Color3.fromRGB(190, 150, 110), M.Cardboard)
+	P(lobby, "BoardRoof", V(2.4, 0.4, 11.4), boardPos + V(0, 8.2, 0), ROOF, M.Slate)
+	local board = P(lobby, "NoticeBoard", V(0.4, 5, 10), boardPos + V(0, 4.8, 0), Color3.fromRGB(196, 160, 120), M.Cardboard)
 	refs.noticePrompt = Build.prompt(board, "Read", "Notice Board")
 	for i, notice in ipairs(StoryData.Notices) do
 		local paper = P(lobby, "Poster", V(0.1, 3.4, 2.8), boardPos + V(0.25, 4.8, -3.3 + (i - 1) * 3.3), Color3.fromRGB(252, 248, 238))
-		paper.CFrame = paper.CFrame * CFrame.Angles(math.rad(({ -3, 2, -1 })[i]), 0, 0)
+		paper.CFrame = paper.CFrame * CFrame.Angles(math.rad(({ -3, 2, -1 })[i] or 0), 0, 0)
 		local missing = notice.title == "MISSING"
 		local gui = Build.make("SurfaceGui", { Face = Enum.NormalId.Right, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 60 }, paper)
-		Build.make("TextLabel", { Size = UDim2.fromScale(0.9, 0.2), Position = UDim2.fromScale(0.05, 0.04), BackgroundTransparency = 1, Text = notice.title, TextScaled = true, FontFace = Build.SERIF, TextColor3 = missing and Color3.fromRGB(170, 30, 40) or Color3.fromRGB(150, 70, 100) }, gui)
+		Build.make("TextLabel", { Size = UDim2.fromScale(0.9, 0.2), Position = UDim2.fromScale(0.05, 0.04), BackgroundTransparency = 1, Text = notice.title, TextScaled = true, FontFace = Build.SOFT, TextColor3 = missing and Color3.fromRGB(150, 40, 60) or DUSTY_ROSE }, gui)
 		Build.make("TextLabel", { Size = UDim2.fromScale(0.9, missing and 0.34 or 0.66), Position = UDim2.fromScale(0.05, missing and 0.62 or 0.28), BackgroundTransparency = 1, Text = notice.body, TextScaled = true, FontFace = Build.HAND, TextColor3 = Color3.fromRGB(70, 60, 60) }, gui)
 		if missing then
-			local photo = P(lobby, "MissingPhoto", V(0.05, 1.1, 1.1), paper.CFrame * CFrame.new(0.06, 0.25, 0), Color3.fromRGB(150, 150, 150), M.SmoothPlastic, { CanCollide = false })
+			local photo = P(lobby, "MissingPhoto", V(0.05, 1.1, 1.1), paper.CFrame * CF(0.06, 0.25, 0), Color3.fromRGB(150, 150, 150), M.SmoothPlastic, { CanCollide = false })
 			Build.artSurface(photo, Enum.NormalId.Right, Config.ART.miloPoster, "Milo poster photo")
 		end
-		Build.ball(lobby, "Pin", 0.3, paper.Position + V(0.15, 1.5, 0), LANTERNS[i], M.SmoothPlastic, { CanCollide = false })
+		Build.ball(lobby, "Pin", 0.3, paper.Position + V(0.15, 1.5, 0), LANTERNS[i] or ROSE, M.SmoothPlastic, { CanCollide = false })
+	end
+	local welcome = P(lobby, "WelcomeSign", V(0.5, 3.4, 12), V(12, 5, 92), SIGN_WOOD, M.Wood)
+	Build.sign(welcome, "Sakura Street\nlantern festival", Enum.NormalId.Left, { color = SIGN_TEXT, font = Build.SOFT })
+	for _, z in ipairs({ 86.6, 97.4 }) do
+		P(lobby, "SignPost", V(0.6, 7, 0.6), V(12, 3.5, z), DARK_WOOD, M.Wood)
+	end
+	Build.torii(lobby, V(0, 0, 86), 14, 15, "Sakura Street")
+
+	-----------------------------------------------------------------
+	-- Main street + the paths to every area
+	-----------------------------------------------------------------
+	pathLine(paths, V(0, 0, 96), V(0, 0, 2), 8) -- spawn -> crossroads
+	pathLine(paths, V(0, 0, -22), V(0, 0, -72), 7) -- crossroads -> waiting rooms
+	pathLine(paths, V(-12, 0, -10), V(-72, 0, -10), 6) -- crossroads -> pond
+	pathLine(paths, V(12, 0, -10), V(90, 0, -10), 6) -- crossroads -> shrine
+	pathLine(paths, V(BREAK_ROOM.X, 0, -6), V(BREAK_ROOM.X, 0, BREAK_ROOM.Z - 13), 5) -- -> Break Room
+	pathLine(paths, V(-66, 0, -72), V(66, 0, -72), 6) -- the lawn in front of the waiting rooms
+	for _, x in ipairs(HUT_XS) do
+		pathLine(paths, V(x, 0, -72), V(x, 0, HUT_Z + 10), 4)
+	end
+	-- round the pond to both ends of the bridge
+	local pc = POND
+	pathLine(paths, pc + V(28, 0, 0), pc + V(19, 0, 23), 4)
+	pathLine(paths, pc + V(19, 0, 23), pc + V(0, 0, 23), 4)
+	pathLine(paths, pc + V(28, 0, 0), pc + V(20, 0, -23), 4)
+	pathLine(paths, pc + V(20, 0, -23), pc + V(0, 0, -23), 4)
+
+	-- signs where the paths split
+	postSign(lobby, V(-9, 0, -20), V(-20, 0, -10), "Koi Pond")
+	postSign(lobby, V(9, 0, -20), V(20, 0, -10), "Shrine")
+	postSign(lobby, V(BREAK_ROOM.X + 5, 0, -4), V(BREAK_ROOM.X + 5, 0, -14), "Break Room")
+	postSign(lobby, V(6, 0, -62), V(6, 0, -40), "Waiting Rooms")
+
+	-- the crossroads: a round paved plaza with the big tree in the middle
+	Build.cylinder(lobby, "CrossroadsPlaza", 0.5, 26, CROSS + V(0, -0.2, 0), STONE, M.Slate)
+	Build.cylinder(lobby, "TreeBed", 1, 8, CROSS + V(0, -0.2, 0), WOOD, M.WoodPlanks)
+	Build.sakuraTree(lobby, CROSS + V(0, 0.8, 0), 1.9, 7)
+	for k = 0, 3 do
+		local angle = k / 4 * math.pi * 2 + math.pi / 4
+		Build.stoneLantern(lobby, CROSS + V(math.cos(angle) * 15, 0, math.sin(angle) * 15))
 	end
 
-	-- Welcome sign
-	local welcome = P(lobby, "WelcomeSign", V(0.5, 3.4, 12), V(13, 5, 84), Color3.fromRGB(80, 56, 46), M.Wood)
-	Build.sign(welcome, "Sakura Street\nlantern festival", Enum.NormalId.Left, { color = Color3.fromRGB(255, 232, 214) })
-	for _, z in ipairs({ 78.6, 89.4 }) do
-		P(lobby, "SignPost", V(0.6, 7, 0.6), V(13, 3.5, z), DARK_WOOD, M.Wood)
+	-----------------------------------------------------------------
+	-- Market street: all stalls share the Sakura Goods look
+	-----------------------------------------------------------------
+	local function stallCF(side, z)
+		local pos = V(16 * side, 0, z)
+		return CFrame.lookAt(pos, pos + V(side, 0, 0)) -- front faces the street
 	end
+	local goodsCF = stallCF(-1, 70)
+	local _, goodsCounter = buildStall(lobby, goodsCF, { sign = "Sakura Goods", model = "SakuraGoods", items = COUNTER_ITEMS.goods, shelfItems = function(shop, shelves, w)
+		fillShelves(shop, shelves, w, { "jar", "plush", "box", "plush" }, { ROSE, CREAM, PEACH, SAGE, PLUM })
+	end })
+	refs.shopPrompt = Build.prompt(goodsCounter, "Browse", "Sakura Goods", 0, 10)
+	refs.shopkeeperSpot = { ground = at(goodsCF, 0, 0.5, -1.2), facing = at(goodsCF, 0, 0.5, 6) }
 
-	refs.leaderboard = buildLeaderboard(lobby, V(-24, 0, 101), V(0, 0, 95))
-	buildDonationBox(lobby, V(24, 0, 98), refs)
-
-	-- Main festival street
-	local paths = Build.make("Model", { Name = "Paths" }, lobby)
-	stoneRow(paths, V(0, 0, 80), V(0, 0, -36), 8)
-	stoneRow(paths, V(-66, 0, -34), V(66, 0, -34), 8)
-	stoneRow(paths, V(4, 0, 30), V(52, 0, 30), 5) -- to the shrine
-	stoneRow(paths, V(-4, 0, 30), V(-46, 0, 30), 5) -- to the pond
-	stoneRow(paths, V(9, 0, -8), V(26, 0, -8), 4) -- to the break room
-	stoneRow(paths, V(-6, 0, 98), V(-17, 0, 100), 4) -- to the leaderboards
-
-	Build.torii(lobby, V(0, 0, 76), 14, 16)
-	Build.torii(lobby, V(0, 0, -24), 12, 13)
-
-	-- Sakura Goods (left side) and the other stalls
-	buildGoods(lobby, CFrame.lookAt(V(-14, 0, 58), V(-15, 0, 58)), refs)
-	local function stall(side, z, name, clothA, clothB)
-		local pos = V(13 * side, 0, z)
-		return Build.stall(lobby, CFrame.lookAt(pos, pos + V(side, 0, 0)), 10, name, clothA, clothB)
-	end
-	local pink, white, red, blue = Color3.fromRGB(255, 170, 195), Color3.fromRGB(255, 250, 245), Color3.fromRGB(220, 70, 70), Color3.fromRGB(150, 185, 235)
-	local premium, premiumCounter = stall(1, 58, "Premium", Color3.fromRGB(200, 170, 255), white)
+	local _, premiumCounter = buildStall(lobby, stallCF(1, 70), { sign = "Premium", cloth = PLUM, items = COUNTER_ITEMS.premium, shelfItems = function(shop, shelves, w)
+		fillShelves(shop, shelves, w, { "box", "jar" }, { PLUM, ROSE, CREAM, GOLD })
+	end })
 	refs.premiumPrompt = Build.prompt(premiumCounter, "Browse", "Premium Passes", 0, 10)
-	Build.ball(premium, "Orb", 1.2, (premiumCounter.CFrame * CFrame.new(0, 2.4, 0)).Position, Color3.fromRGB(230, 210, 255), M.Neon)
+	Build.light(premiumCounter, 0.6, 10, Color3.fromRGB(255, 210, 225))
 
 	for _, snack in ipairs({
-		{ -1, 38, "Taiyaki", red, white, "Taiyaki" },
-		{ 1, 38, "Dango", pink, Color3.fromRGB(200, 235, 200), "Dango" },
-		{ -1, 16, "Ramune", blue, white, "Ramune" },
-		{ 1, 16, "Kakigori", Color3.fromRGB(170, 215, 255), white, "Shaved Ice" },
+		{ -1, 46, "Taiyaki", "taiyaki", { "bowl", "box" } },
+		{ 1, 46, "Dango", "dango", { "bowl", "jar" } },
+		{ -1, 22, "Ramune", "ramune", { "bottle", "box" } },
+		{ 1, 22, "Shaved Ice", "ice", { "bowl", "bottle" } },
 	}) do
-		local s, counter = stall(snack[1], snack[2], snack[3], snack[4], snack[5])
-		table.insert(refs.snacks, { prompt = Build.prompt(counter, "Take one", snack[6], 0, 10), item = snack[6] })
-		-- a few things on each counter so none look empty
-		for k = 0, 2 do
-			Build.cylinder(s, "Dish", 0.15, 1, (counter.CFrame * CFrame.new(-3 + k * 3, 1.85, 0.3)).Position, CREAM, M.SmoothPlastic, { CanCollide = false })
-		end
+		local _, counter = buildStall(lobby, stallCF(snack[1], snack[2]), { sign = snack[3], items = COUNTER_ITEMS[snack[4]], shelfItems = function(shop, shelves, w)
+			fillShelves(shop, shelves, w, snack[5], { ROSE, CREAM, PEACH, SAGE })
+		end })
+		table.insert(refs.snacks, { prompt = Build.prompt(counter, "Take one", snack[3], 0, 10), item = snack[3] })
 	end
 
-	-- Lantern strings, streamers and banners over the street
-	for i, z in ipairs({ 68, 48, 27, 6 }) do
+	-- lantern strings across the street, plain cloth banners in the gaps between stalls
+	for _, z in ipairs({ 82, 58, 34, 8 }) do
 		for _, x in ipairs({ -9, 9 }) do
 			P(lobby, "StringPost", V(0.5, 13, 0.5), V(x, 6.5, z), DARK_WOOD, M.Wood)
 		end
 		Build.lanternString(lobby, V(-9, 13, z), V(9, 13, z), 7, LANTERNS)
-		if i % 2 == 0 then
-			for k = 0, 4 do
-				box(lobby, "Streamer", V(0.4, 3.5 - (k % 2) * 0.8, 0.05), CFrame.new(V(9.4, 10.6 + (k % 2) * 0.4, z - 1 + k * 0.5)), LANTERNS[k % 4 + 1], M.Fabric)
-			end
-		end
 	end
-	for i, z in ipairs({ 72, 52, 35, 10, -12 }) do
-		local a, b = BANNERS[i * 2 - 1], BANNERS[i * 2]
-		Build.nobori(lobby, V(-6.5, 0, z), a[1], a[2], { textColor = a[3], trim = a[4], dots = (i % 2 == 0) and a[4] or nil, height = 11 + (i % 3) * 0.5 })
-		Build.nobori(lobby, V(5.3, 0, z + 2), b[1], b[2], { textColor = b[3], trim = b[4], height = 10.5 + (i % 2) })
+	for i, z in ipairs({ 80, 56, 32, 6 }) do
+		Build.nobori(lobby, V(-7, 0, z - 3), (i % 2 == 0) and ROSE or CREAM, { trim = WOOD, height = 11 })
+		Build.nobori(lobby, V(6, 0, z - 4), (i % 2 == 0) and CREAM or ROSE, { trim = DUSTY_ROSE, height = 10.5 })
+	end
+	for _, x in ipairs({ -40, 40 }) do -- a few along the side paths too
+		Build.nobori(lobby, V(x, 0, -15), ROSE, { trim = WOOD, height = 10 })
 	end
 
-	-- Big sakura in the middle
-	Build.cylinder(lobby, "TreePlaza", 0.5, 30, V(0, -0.25, -6), STONE, M.Slate)
-	Build.sakuraTree(lobby, V(0, 0, -6), 1.9, 7)
+	-----------------------------------------------------------------
+	-- The areas
+	-----------------------------------------------------------------
+	buildShrine(lobby, CFrame.lookAt(SHRINE, SHRINE + V(1, 0, 0)), refs) -- front faces west, toward the street
+	buildPond(lobby, POND, refs, terrain)
+	buildBreakRoom(lobby, CFrame.lookAt(BREAK_ROOM, BREAK_ROOM + V(0, 0, 1)), refs, Config) -- front faces the path (north)
 
-	buildShrine(lobby, V(72, 0, 30), refs)
-	buildPond(lobby, V(-78, 0, 30), refs, terrain)
-	buildArcade(lobby, V(40, 0, -6), refs, Config)
+	refs.huts = {}
+	for i, hut in ipairs(HUTS) do
+		table.insert(refs.huts, buildHut(lobby, V(HUT_XS[i], 0, HUT_Z), hut[1], hut[2], i, Config))
+	end
+	Build.paperLantern(lobby, V(0, 7, -72), LANTERNS[1])
+	for _, x in ipairs({ -40, 0, 40 }) do
+		Build.stoneLantern(lobby, V(x, 0, -78))
+	end
 
-	-- Trees all around
+	-- Trees: around the edges and between areas, never on a path
 	local treeSpots = {
-		V(-26, 0, 70), V(26, 0, 74), V(-34, 0, 96), V(34, 0, 108), V(-36, 0, 4),
-		V(-110, 0, -10), V(110, 0, -15), V(-110, 0, 80), V(100, 0, 75), V(-40, 0, -82), V(0, 0, -88),
-		V(40, 0, -82), V(-120, 0, 40), V(80, 0, -66), V(-82, 0, -62), V(28, 0, 48), V(-28, 0, 50), V(60, 0, 70), V(-60, 0, 80),
+		V(-34, 0, 90), V(34, 0, 92), V(-48, 0, 124), V(46, 0, 128), V(-60, 0, 100), V(62, 0, 96),
+		V(-34, 0, 60), V(34, 0, 56), V(-36, 0, 28), V(30, 0, 70),
+		V(-44, 0, 10), V(-70, 0, 30), V(-128, 0, 30), V(-140, 0, -40), V(-60, 0, -40),
+		V(80, 0, 20), V(88, 0, -38), V(140, 0, 20), V(140, 0, -40), V(30, 0, -36),
+		V(-80, 0, -110), V(-40, 0, -120), V(0, 0, -122), V(40, 0, -120), V(80, 0, -110),
+		V(-100, 0, 70), V(100, 0, 64), V(-130, 0, 110), V(130, 0, 110),
 	}
 	for i, pos in ipairs(treeSpots) do
 		Build.sakuraTree(lobby, pos, 1 + (i % 4) * 0.15, i * 17)
 	end
-	for _, z in ipairs({ 22, -2, -18 }) do
-		Build.stoneLantern(lobby, V(-7.5, 0, z))
-		Build.stoneLantern(lobby, V(7.5, 0, z))
-	end
-	Build.fireflies(lobby, V(180, 12, 140), V(0, 6, 20), 14)
+	Build.fireflies(lobby, V(200, 12, 160), V(0, 6, 10), 14)
 
-	-- Waiting rooms
-	refs.huts = {}
-	for i, hut in ipairs(HUTS) do
-		local x = -54 + (i - 1) * 36
-		table.insert(refs.huts, buildHut(lobby, V(x, 0, -52), hut[1], hut[2], i, Config))
+	-- Glowing petals to collect (scattered on the grass, not inside buildings or water)
+	local keepOut = {
+		{ -24, 24, 15, 100 }, -- market street + stalls
+		{ -40, -22, 104, 120 }, { 24, 40, 102, 118 }, -- leaderboard, lantern fund
+		{ 32, 72, 6, 38 }, -- Break Room
+		{ 94, 136, -30, 12 }, -- shrine
+		{ -72, 72, -106, -86 }, -- waiting rooms
+	}
+	local function blocked(pos)
+		if inPond(POND, pos, -4) then
+			return true
+		end
+		for _, r in ipairs(keepOut) do
+			if pos.X > r[1] and pos.X < r[2] and pos.Z > r[3] and pos.Z < r[4] then
+				return true
+			end
+		end
+		return (pos - CROSS).Magnitude < 15
 	end
-
-	-- Glowing petals to collect
 	local petalFolder = Build.make("Folder", { Name = "Petals" }, lobby)
 	local rng = Random.new(2024)
-	local count = 0
-	while count < 34 do
-		local pos = V(rng:NextNumber(-120, 120), 1.6, rng:NextNumber(-80, 110))
-		local wet = inPond(V(-78, 0, 30), pos, -3)
-		local onStreet = math.abs(pos.X) < 18 and pos.Z > 0 and pos.Z < 75
-		local inBreakRoom = math.abs(pos.X - 40) < 15 and math.abs(pos.Z + 6) < 11
-		if not wet and not onStreet and not inBreakRoom then
+	local count, tries = 0, 0
+	while count < 34 and tries < 2000 do
+		tries += 1
+		local pos = V(rng:NextNumber(-140, 140), 1.6, rng:NextNumber(-115, 140))
+		if not blocked(pos) then
 			count += 1
-			local petal = P(petalFolder, "Petal", V(1, 0.2, 1.4), CFrame.new(pos) * CFrame.Angles(math.rad(20), rng:NextNumber(0, 6), 0), Color3.fromRGB(255, 160, 200), M.Neon, { CanCollide = false, CastShadow = false })
-			Build.make("ParticleEmitter", { Color = ColorSequence.new(Color3.fromRGB(255, 220, 235)), LightEmission = 1, Size = NumberSequence.new(0.18), Lifetime = NumberRange.new(1, 1.6), Rate = 3, Speed = NumberRange.new(0.6, 1), SpreadAngle = Vector2.new(180, 180) }, petal)
+			local petal = P(petalFolder, "Petal", V(1, 0.2, 1.4), CFrame.new(pos) * CFrame.Angles(math.rad(20), rng:NextNumber(0, 6), 0), Color3.fromRGB(255, 170, 200), M.Neon, { CanCollide = false, CastShadow = false })
+			Build.make("ParticleEmitter", { Color = ColorSequence.new(Color3.fromRGB(255, 222, 234)), LightEmission = 1, Size = NumberSequence.new(0.18), Lifetime = NumberRange.new(1, 1.6), Rate = 3, Speed = NumberRange.new(0.6, 1), SpreadAngle = Vector2.new(180, 180) }, petal)
 			table.insert(refs.petals, petal)
 		end
 	end
 
-	Build.boundary(lobby, V(340, 60, 1), V(0, 30, 140))
-	Build.boundary(lobby, V(340, 60, 1), V(0, 30, -140))
-	Build.boundary(lobby, V(1, 60, 280), V(-165, 30, 0))
-	Build.boundary(lobby, V(1, 60, 280), V(165, 30, 0))
+	Build.boundary(lobby, V(360, 60, 1), V(0, 30, 165))
+	Build.boundary(lobby, V(360, 60, 1), V(0, 30, -140))
+	Build.boundary(lobby, V(1, 60, 310), V(-170, 30, 12))
+	Build.boundary(lobby, V(1, 60, 310), V(170, 30, 12))
 
-	spawnPeople(lobby, refs, StoryData)
+	spawnPeople(lobby, refs, StoryData, Config)
 
-	lobby:SetAttribute("CameraFocus", V(0, 10, 40))
-	lobby:SetAttribute("SpawnPoint", V(0, 3, 95)) -- the title screen films around this spot
+	lobby:SetAttribute("CameraFocus", V(0, 10, 50))
+	lobby:SetAttribute("SpawnPoint", SPAWN + V(0, 3, 0)) -- the title screen films around this spot
 	refs.model = lobby
-	refs.spawn = CFrame.lookAt(V(0, 3, 95), V(0, 3, 60))
+	refs.spawn = CFrame.lookAt(SPAWN + V(0, 3, 0), SPAWN + V(0, 3, -30))
 	return refs
 end
 
@@ -951,7 +1259,7 @@ function Lobby.animateKoi(refs)
 				if feeding then
 					target = refs.dockSpot + Vector3.new(math.cos(angle * 3) * 2.5, 0, math.sin(angle * 3) * 2.5)
 				else
-					target = refs.pondCenter + Vector3.new(math.cos(angle) * fish.radius, -0.6, math.sin(angle) * fish.radius * 0.6)
+					target = refs.pondCenter + Vector3.new(math.cos(angle) * fish.radius, 0, math.sin(angle) * fish.radius * 0.6)
 				end
 				local current = fish.part.Position
 				local nextPos = current:Lerp(target, feeding and 0.06 or 0.08)

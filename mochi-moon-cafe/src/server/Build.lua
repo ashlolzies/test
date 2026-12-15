@@ -212,20 +212,24 @@ function Build.stoneLantern(parent, ground)
 	return lantern
 end
 
-function Build.torii(parent, center, width, height)
-	local red = Color3.fromRGB(205, 45, 40)
-	local torii = Build.make("Model", { Name = "Torii" }, parent)
+function Build.torii(parent, center, width, height, label)
+	-- A wooden gate in the game's warm wood colours (no writing unless you give it a label)
+	local wood = Color3.fromRGB(150, 104, 74)
+	local dark = Color3.fromRGB(96, 66, 52)
+	local torii = Build.make("Model", { Name = "Gate" }, parent)
 	local half = width / 2
 	for _, x in ipairs({ -half, half }) do
-		Build.cylinder(torii, "Pillar", height, 1.6, center + Vector3.new(x, 0, 0), red, M.SmoothPlastic)
-		Build.cylinder(torii, "Foot", 1, 2, center + Vector3.new(x, 0, 0), Color3.fromRGB(30, 30, 30), M.SmoothPlastic)
+		Build.cylinder(torii, "Pillar", height, 1.4, center + Vector3.new(x, 0, 0), wood, M.Wood)
+		Build.cylinder(torii, "Foot", 0.8, 1.9, center + Vector3.new(x, 0, 0), Color3.fromRGB(190, 180, 170), M.Slate)
 	end
-	Build.part(torii, "Kasagi", Vector3.new(width + 6, 1.2, 2.2), center + Vector3.new(0, height + 1.1, 0), Color3.fromRGB(35, 30, 30))
-	Build.part(torii, "Shimaki", Vector3.new(width + 4, 1, 1.8), center + Vector3.new(0, height, 0), red)
-	Build.part(torii, "Nuki", Vector3.new(width + 2, 0.8, 1.1), center + Vector3.new(0, height - 3.5, 0), red)
-	local plaque = Build.part(torii, "Plaque", Vector3.new(2.4, 2.4, 0.4), center + Vector3.new(0, height - 1.75, 0), Color3.fromRGB(35, 30, 30))
-	Build.sign(plaque, "桜", Enum.NormalId.Back, { color = Color3.fromRGB(240, 200, 120) })
-	Build.sign(plaque, "桜", Enum.NormalId.Front, { color = Color3.fromRGB(240, 200, 120) })
+	Build.part(torii, "TopBeam", Vector3.new(width + 5, 1.1, 2), center + Vector3.new(0, height + 1.05, 0), dark, M.Wood)
+	Build.part(torii, "UnderBeam", Vector3.new(width + 3.4, 0.8, 1.6), center + Vector3.new(0, height, 0), wood, M.Wood)
+	Build.part(torii, "CrossBeam", Vector3.new(width + 1.6, 0.7, 1), center + Vector3.new(0, height - 3.4, 0), wood, M.Wood)
+	if label then
+		local plaque = Build.part(torii, "Plaque", Vector3.new(math.min(width - 2, 9), 1.8, 0.3), center + Vector3.new(0, height - 1.7, 0), Color3.fromRGB(255, 246, 235), M.Wood)
+		Build.sign(plaque, label, Enum.NormalId.Back, { font = Build.SOFT, color = Color3.fromRGB(120, 70, 80) })
+		Build.sign(plaque, label, Enum.NormalId.Front, { font = Build.SOFT, color = Color3.fromRGB(120, 70, 80) })
+	end
 	return torii
 end
 
@@ -382,32 +386,20 @@ function Build.lanternString(parent, a, b, count, colors)
 end
 
 -- A tall festival banner (nobori)
-function Build.nobori(parent, ground, text, color, options)
+function Build.nobori(parent, ground, color, options)
+	-- A tall soft cloth banner on a wooden pole (no writing, just colour and a trim)
 	options = options or {}
-	local flag = Build.make("Model", { Name = "Nobori" }, parent)
+	local flag = Build.make("Model", { Name = "Banner" }, parent)
 	local height = options.height or 11
-	Build.cylinder(flag, "Pole", height, 0.25, ground, Color3.fromRGB(60, 45, 40), M.Wood)
+	local wood = Color3.fromRGB(110, 76, 58)
+	Build.cylinder(flag, "Pole", height, 0.25, ground, wood, M.Wood)
 	local clothHeight = height - 4.5
-	local cloth = Build.part(flag, "Cloth", Vector3.new(1.8, clothHeight, 0.08), ground + Vector3.new(1, height - 0.6 - clothHeight / 2, 0), color, M.Fabric, { CanCollide = false })
+	Build.part(flag, "Cloth", Vector3.new(1.8, clothHeight, 0.08), ground + Vector3.new(1, height - 0.6 - clothHeight / 2, 0), color, M.Fabric, { CanCollide = false })
 	if options.trim then
-		-- a coloured strip along the top and down the pole side, different on every banner
 		Build.part(flag, "TrimTop", Vector3.new(1.8, 0.45, 0.1), ground + Vector3.new(1, height - 0.82, 0), options.trim, M.Fabric, { CanCollide = false })
-		Build.part(flag, "TrimSide", Vector3.new(0.25, clothHeight, 0.1), ground + Vector3.new(0.22, height - 0.6 - clothHeight / 2, 0), options.trim, M.Fabric, { CanCollide = false })
+		Build.part(flag, "TrimBottom", Vector3.new(1.8, 0.3, 0.1), ground + Vector3.new(1, height - 0.6 - clothHeight + 0.15, 0), options.trim, M.Fabric, { CanCollide = false })
 	end
-	if options.dots then
-		for i = 1, 3 do
-			Build.part(flag, "Dot", Vector3.new(0.3, 0.3, 0.1), ground + Vector3.new(1.55, 1.3 + i * 0.5, 0), options.dots, M.Fabric, { CanCollide = false })
-		end
-	end
-	Build.part(flag, "CrossBar", Vector3.new(2, 0.12, 0.12), ground + Vector3.new(1, height - 0.55, 0), Color3.fromRGB(60, 45, 40), M.Wood, { CanCollide = false })
-	local chars = {}
-	for _, code in utf8.codes(text) do
-		table.insert(chars, utf8.char(code))
-	end
-	local vertical = table.concat(chars, "\n")
-	local textColor = options.textColor or Color3.new(1, 1, 1)
-	Build.sign(cloth, vertical, Enum.NormalId.Front, { color = textColor })
-	Build.sign(cloth, vertical, Enum.NormalId.Back, { color = textColor })
+	Build.part(flag, "CrossBar", Vector3.new(2, 0.12, 0.12), ground + Vector3.new(1, height - 0.55, 0), wood, M.Wood, { CanCollide = false })
 	return flag
 end
 
