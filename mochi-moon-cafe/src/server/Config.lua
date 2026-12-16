@@ -83,6 +83,12 @@ Config.ART = {
 	mochiPiece = "", -- "Mochi Catch: mochi"          128 x 128, transparent background
 	basketPiece = "", -- "Mochi Catch: basket"       256 x 128, transparent background
 	arcadeBackdrop = "", -- "Mochi Catch: background" 1024 x 768
+
+	-- Screens
+	dialogueBox = "", -- "Dialogue box"   600 x 200 PNG. It stretches like a 9-slice: keep the
+	--                    outer 48 px on every side for the corners and edges, and keep the
+	--                    middle plain (that part stretches). Leave room for text inside.
+	endingCard = "", -- "Ending picture"  1600 x 900 (16:9), the big picture on the ending card
 }
 
 ---------------------------------------------------------------------

@@ -269,6 +269,7 @@ local function giveSnack(player, item)
 		return
 	end
 	local tool = Build.make("Tool", { Name = item, CanBeDropped = false, ToolTip = "Click to eat" })
+	tool:SetAttribute("LobbySnack", true)
 	SNACK_LOOKS[item](tool)
 	local bites = 3
 	tool.Activated:Connect(function()
@@ -518,13 +519,19 @@ end
 
 local function sendHUD(session)
 	local d = session.data
-	local order = session.currentOrder and StoryData.Menu[session.currentOrder]
+	local orders = {}
+	for _, entry in ipairs(session.queue or {}) do
+		if not entry.served then
+			local info = StoryData.Menu[entry.order]
+			table.insert(orders, { label = info and info.label or entry.order, name = entry.name })
+		end
+	end
 	for _, player in ipairs(session.players) do
 		local holding = session.holding[player] and StoryData.Menu[session.holding[player]]
 		HUDRemote:FireClient(player, {
 			coins = d.coins,
 			day = d.day,
-			order = order and order.label or nil,
+			orders = orders,
 			holding = holding and holding.label or nil,
 			objective = session.objective,
 			timer = session.timer,
@@ -556,11 +563,56 @@ local function teleportPlayer(player, cframe)
 	end
 end
 
+-- Lobby snacks stay in the lobby: they are put away when you go to the café
+-- and handed back when you come home.
+local stashedSnacks = {} -- player -> { tools }
+local function stashSnacks(player)
+	local list = stashedSnacks[player] or {}
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid:UnequipTools()
+	end
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	for _, holder in ipairs({ backpack, character }) do
+		if holder then
+			for _, tool in ipairs(holder:GetChildren()) do
+				if tool:IsA("Tool") and tool:GetAttribute("LobbySnack") then
+					tool.Parent = nil
+					table.insert(list, tool)
+				end
+			end
+		end
+	end
+	stashedSnacks[player] = list
+	if #list > 0 then
+		print("[MochiMoon] Put away " .. #list .. " lobby snack(s) for " .. player.Name)
+	end
+end
+local function unstashSnacks(player)
+	local list = stashedSnacks[player]
+	stashedSnacks[player] = nil
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	if not list or not backpack then
+		return
+	end
+	for _, tool in ipairs(list) do
+		tool.Parent = backpack
+	end
+	if #list > 0 then
+		print("[MochiMoon] Gave back " .. #list .. " lobby snack(s) to " .. player.Name)
+	end
+end
+Players.PlayerRemoving:Connect(function(player)
+	stashedSnacks[player] = nil
+end)
+
 local function teleportAll(session, cframe)
 	local count = #session.players
 	print("[MochiMoon] Teleporting " .. count .. " player(s) to café world #" .. tostring(session.slot))
 	for i, player in ipairs(session.players) do
 		local sideways = (i - (count + 1) / 2) * 3.5
+		stashSnacks(player)
 		teleportPlayer(player, cframe * CFrame.new(sideways, 0, 0))
 	end
 end
@@ -780,26 +832,39 @@ local function connectCafe(session)
 	end
 
 	world.counterPrompt.Triggered:Connect(function(player)
-		if not inSession(session, player) or not session.currentOrder then
+		if not inSession(session, player) or busy[player] then
 			return
 		end
-		local order = StoryData.Menu[session.currentOrder]
 		local holding = session.holding[player]
-		if busy[player] then
+		local waiting = {}
+		for _, entry in ipairs(session.queue or {}) do
+			if not entry.served then
+				table.insert(waiting, entry)
+			end
+		end
+		if #waiting == 0 then
 			return
 		end
-		if holding == session.currentOrder then
-			if not useHands(player, "serve", order) or session.served or session.currentOrder == nil or session.holding[player] ~= holding then
+		local match
+		for _, entry in ipairs(waiting) do
+			if entry.order == holding then
+				match = entry
+				break
+			end
+		end
+		if match then
+			if not useHands(player, "serve", StoryData.Menu[match.order]) or match.served or session.holding[player] ~= holding then
 				return
 			end
+			print("[MochiMoon] " .. player.Name .. " served " .. match.order .. " to " .. match.name)
 			session.holding[player] = nil
-			session.servedBy = player
-			session.served = true
+			match.servedBy = player
+			match.served = true
 			sendHUD(session)
 		elseif holding then
-			whisper(player, "Oops, they ordered " .. order.label .. ".")
+			whisper(player, "Nobody ordered that. Check your tickets.")
 		else
-			whisper(player, "Make the order first at a station behind the counter!")
+			whisper(player, "Make an order first at a station behind the counter!")
 		end
 	end)
 
@@ -865,25 +930,35 @@ local function availableItems(session)
 	return list
 end
 
-local function serveCustomer(session)
-	local world = session.world
-	local items = availableItems(session)
-	local order = items[math.random(#items)]
-	local info = StoryData.Menu[order]
+-- Up to three customers wait side by side at the counter, each with an order.
+local COUNTER_SPOTS = { 0, -5.5, 5.5 }
 
-	local npc = CafeWorld.makeCharacter(CUSTOMER_NAMES[math.random(#CUSTOMER_NAMES)], "customer", world.customerDoor, Vector3.new(0, 0, -1), world.npcFolder, OUTFITS[math.random(#OUTFITS)])
-	CafeWorld.walkTo(npc, world.customerSpot, 14)
+local function freeSpot(session)
+	for index in ipairs(COUNTER_SPOTS) do
+		local used = false
+		for _, entry in ipairs(session.queue) do
+			if entry.spot == index then
+				used = true
+			end
+		end
+		if not used then
+			return index
+		end
+	end
+	return nil
+end
+
+local function runCustomer(session, entry)
+	local world = session.world
+	local info = StoryData.Menu[entry.order]
+	local npc = CafeWorld.makeCharacter(entry.name, "customer", world.customerDoor, Vector3.new(0, 0, -1), world.npcFolder, OUTFITS[math.random(#OUTFITS)])
+	CafeWorld.walkTo(npc, world.customerSpot + Vector3.new(COUNTER_SPOTS[entry.spot], 0, 0), 14)
 	CafeWorld.face(npc, Vector3.new(0, 0, -1))
 	CafeWorld.setBubble(npc, info.label)
 
-	session.currentOrder = order
-	session.served = false
-	setObjective(session, "Make a " .. info.label .. " and serve it at the counter")
-
-	while alive(session) and not session.served do
+	while alive(session) and not entry.served do
 		task.wait(0.2)
 	end
-	session.currentOrder = nil
 	if not alive(session) then
 		return
 	end
@@ -894,15 +969,42 @@ local function serveCustomer(session)
 	end
 	local earned = info.price + tip
 	session.data.coins += earned
-	local server = session.servedBy
+	local server = entry.servedBy
 	effectAll(session, "popup", "+" .. earned .. " coins" .. ((#session.players > 1 and server) and ("  ·  served by " .. server.DisplayName) or ""))
-	setObjective(session, "Waiting for the next customer...")
 
 	CafeWorld.setBubble(npc, "thank you!")
 	task.wait(0.8)
+	local index = table.find(session.queue, entry)
+	if index then
+		table.remove(session.queue, index)
+	end
+	sendHUD(session)
 	CafeWorld.walkTo(npc, world.customerDoor, 14)
 	npc:Destroy()
-	task.wait(1)
+end
+
+local function addCustomer(session)
+	local items = availableItems(session)
+	local entry = {
+		order = items[math.random(#items)],
+		name = CUSTOMER_NAMES[math.random(#CUSTOMER_NAMES)],
+		spot = freeSpot(session),
+		served = false,
+	}
+	table.insert(session.queue, entry)
+	print("[MochiMoon] Customer " .. entry.name .. " ordered " .. entry.order)
+	sendHUD(session)
+	task.spawn(function()
+		local ok, err = pcall(runCustomer, session, entry)
+		if not ok then
+			warn("[MochiMoon] Customer FAILED: " .. tostring(err))
+			local index = table.find(session.queue, entry)
+			if index then
+				table.remove(session.queue, index)
+			end
+		end
+	end)
+	return entry
 end
 
 local function runSpecialCustomer(session, special)
@@ -915,7 +1017,6 @@ local function runSpecialCustomer(session, special)
 	CafeWorld.walkTo(npc, world.customerSpot, 18)
 	CafeWorld.face(npc, Vector3.new(0, 0, -1))
 	CafeWorld.setBubble(npc, "...")
-	setObjective(session, "A customer is waiting...")
 	runDialogue(session, special.lines)
 	CafeWorld.setBubble(npc, "")
 	if humanoid then
@@ -965,14 +1066,39 @@ local function runDay(session)
 		end
 	end)
 	local customers = dayInfo.customers + math.max(0, #session.players - 1)
+	session.queue = {}
+	setObjective(session, nil) -- the order tickets on the side say what to do
 	for i = 1, customers do
 		if not alive(session) then
 			return
 		end
 		if dayInfo.special and dayInfo.special.at == i then
+			-- the strange visitor comes in when the café is quiet
+			while alive(session) and #session.queue > 0 do
+				task.wait(0.3)
+			end
+			if not alive(session) then
+				return
+			end
 			runSpecialCustomer(session, dayInfo.special)
 		end
-		serveCustomer(session)
+		while alive(session) and not freeSpot(session) do
+			task.wait(0.3)
+		end
+		if not alive(session) then
+			return
+		end
+		addCustomer(session)
+		-- the next one wanders in a little later (sooner if the counter is empty)
+		local gap = math.random(9, 15)
+		local waited = 0
+		while alive(session) and waited < gap and #session.queue > 0 do
+			waited += task.wait(0.3)
+		end
+		task.wait(1)
+	end
+	while alive(session) and #session.queue > 0 do
+		task.wait(0.3)
 	end
 	session.shiftActive = false
 	session.holding = {}
@@ -1067,7 +1193,6 @@ local function playEnding(session, endingId)
 	local ending = StoryData.Endings[endingId]
 	runDialogue(session, ending.lines)
 	effectAll(session, "music", "ending")
-	effectAll(session, "ending", { ending.kind, ending.title })
 	for _, player in ipairs(session.players) do
 		local profile = profiles[player]
 		if profile then
@@ -1080,35 +1205,40 @@ local function playEnding(session, endingId)
 		end
 	end
 	session.finished = true
-	for _, player in ipairs(session.players) do
-		local reward = 25 + math.floor(session.data.coins / 5) + ((endingId == "good") and 25 or 0)
-		task.delay(6, function()
-			if player.Parent then
-				addPetals(player, reward, "for finishing the story")
-			end
-		end)
-	end
-	task.wait(5)
 
-	local stillReading = #session.players
-	for _, player in ipairs(session.players) do
-		local found = 0
-		for _ in pairs(profiles[player] and profiles[player].endings or {}) do
-			found += 1
-		end
-		task.spawn(function()
-			runDialogue(session, {
-				{ speaker = "Mochi Moon Café", text = "Thank you for playing Mochi Moon Café." },
-				{ speaker = "Mochi Moon Café", text = "Endings found: " .. found .. "/" .. #StoryData.EndingOrder .. "\nYour choices change the ending. Try again?" },
-			}, { player })
-			stillReading -= 1
-			if player.Parent then
-				EffectRemote:FireClient(player, "rewardsDot", true)
+	-- the full-screen ending card; wait until everyone presses Continue (or 40s)
+	dialogueCounter += 1
+	local id = dialogueCounter
+	local responses = {}
+	pendingDialogues[id] = responses
+	local card = {
+		id = id,
+		kind = ending.kind,
+		title = ending.title,
+		number = table.find(StoryData.EndingOrder, endingId) or 1,
+		total = #StoryData.EndingOrder,
+		line = ending.line or "",
+	}
+	print("[MochiMoon] Showing ending card: " .. ending.title .. " (" .. card.number .. " of " .. card.total .. ")")
+	effectAll(session, "ending", card)
+	local waited = 0
+	while waited < 40 do
+		local everyone = true
+		for _, player in ipairs(session.players) do
+			if player.Parent and responses[player] == nil then
+				everyone = false
 			end
-		end)
+		end
+		if everyone then
+			break
+		end
+		waited += task.wait(0.3)
 	end
-	while alive(session) and stillReading > 0 do
-		task.wait(0.3)
+	pendingDialogues[id] = nil
+	for _, player in ipairs(session.players) do
+		if player.Parent then
+			EffectRemote:FireClient(player, "rewardsDot", true)
+		end
 	end
 end
 
@@ -1116,7 +1246,7 @@ local function runEscape(session)
 	local d = session.data
 	local world = session.world
 	session.escape = {}
-	session.currentOrder = nil
+	session.queue = {}
 	session.holding = {}
 	session.timer = nil
 
@@ -1224,6 +1354,7 @@ local function returnToLobby(player)
 	recordRun(player, sessionOf[player])
 	sessionOf[player] = nil
 	teleportPlayer(player, LobbyWorld.spawn)
+	unstashSnacks(player)
 	HUDRemote:FireClient(player, { hidden = true })
 	EffectRemote:FireClient(player, "lighting", "lobby")
 	sendProfile(player)

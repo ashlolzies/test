@@ -368,6 +368,7 @@ local StoryData = (function()
 	StoryData.Endings = {
 		caught = {
 			title = "Employee of the Month",
+			line = "Some cafés never close. Neither does this one.", -- the one line on the ending card
 			kind = "Bad Ending",
 			lines = {
 				{ speaker = "Theo", text = "There you are.", effect = "flicker" },
@@ -378,6 +379,7 @@ local StoryData = (function()
 		},
 		good = {
 			title = "Last Call",
+			line = "You listened. Someone was watching out for you, too.", -- the one line on the ending card
 			kind = "Good Ending",
 			lines = {
 				{ speaker = "Milo", text = "{name}! Over here!" },
@@ -389,6 +391,7 @@ local StoryData = (function()
 		},
 		tracked = {
 			title = "Always Open",
+			line = "You got out. He still knows the way to your door.", -- the one line on the ending card
 			kind = "Secret Ending",
 			lines = {
 				{ speaker = "You", text = "(I'm out. I'm actually out.)" },
@@ -399,6 +402,7 @@ local StoryData = (function()
 		},
 		escaped = {
 			title = "Closing Time",
+			line = "Free, for now. The hooded stranger was right.", -- the one line on the ending card
 			kind = "Ending",
 			lines = {
 				{ speaker = "You", text = "(Cold air. Streetlights. I'm free.)" },
@@ -780,15 +784,26 @@ local Build = (function()
 
 	-- Japanese stone lantern (tōrō)
 	function Build.stoneLantern(parent, ground)
+		-- every piece sits exactly on the one below (no gaps, nothing floating)
 		local stone = Color3.fromRGB(165, 160, 155)
 		local lantern = Build.make("Model", { Name = "StoneLantern" }, parent)
-		Build.part(lantern, "Base", Vector3.new(2.4, 0.8, 2.4), ground + Vector3.new(0, 0.4, 0), stone, M.Slate)
-		Build.cylinder(lantern, "Post", 2.6, 1, ground + Vector3.new(0, 0.8, 0), stone, M.Slate)
-		Build.part(lantern, "Platform", Vector3.new(2.2, 0.5, 2.2), ground + Vector3.new(0, 3.65, 0), stone, M.Slate)
-		local light = Build.part(lantern, "Light", Vector3.new(1.4, 1.4, 1.4), ground + Vector3.new(0, 4.6, 0), Color3.fromRGB(255, 210, 150), M.Neon)
-		Build.light(light, 1, 14, Color3.fromRGB(255, 190, 130))
-		Build.part(lantern, "Roof", Vector3.new(3, 0.6, 3), ground + Vector3.new(0, 5.6, 0), stone, M.Slate)
-		Build.ball(lantern, "Top", 0.9, ground + Vector3.new(0, 6.2, 0), stone, M.Slate)
+		local up = function(y)
+			return ground + Vector3.new(0, y, 0)
+		end
+		Build.part(lantern, "Base", Vector3.new(2.6, 0.6, 2.6), up(0.3), stone, M.Slate)
+		Build.cylinder(lantern, "Post", 2.4, 1.1, up(0.6), stone, M.Slate)
+		Build.part(lantern, "Platform", Vector3.new(2.4, 0.4, 2.4), up(3.2), stone, M.Slate)
+		-- the firebox: a warm paper box between four little stone posts
+		local paper = Build.part(lantern, "PaperBox", Vector3.new(1.4, 1.4, 1.4), up(4.1), Color3.fromRGB(255, 226, 186), M.SmoothPlastic, { CastShadow = false })
+		Build.light(paper, 0.9, 14, Color3.fromRGB(255, 196, 140))
+		for _, x in ipairs({ -0.85, 0.85 }) do
+			for _, z in ipairs({ -0.85, 0.85 }) do
+				Build.part(lantern, "Corner", Vector3.new(0.35, 1.4, 0.35), up(4.1) + Vector3.new(x, 0, z), stone, M.Slate)
+			end
+		end
+		Build.part(lantern, "Roof", Vector3.new(3.2, 0.5, 3.2), up(5.05), stone, M.Slate)
+		Build.part(lantern, "RoofTop", Vector3.new(2.2, 0.4, 2.2), up(5.5), stone, M.Slate)
+		Build.ball(lantern, "Top", 0.8, up(6.05), stone, M.Slate)
 		return lantern
 	end
 
@@ -822,7 +837,7 @@ local Build = (function()
 			Size = Vector3.new(2.2, 0.4, 2.2),
 			CFrame = cf * CFrame.new(0, 1.9, 0),
 			Color = color,
-			Material = M.Fabric,
+			Material = M.SmoothPlastic,
 			TopSurface = Enum.SurfaceType.Smooth,
 		}, chair)
 		Build.part(chair, "Back", Vector3.new(2.2, 2.2, 0.3), cf * CFrame.new(0, 3.2, 1), color, M.SmoothPlastic)
@@ -933,7 +948,7 @@ local Build = (function()
 		local strips = math.max(4, math.floor(width / 1.6))
 		for i = 0, strips - 1 do
 			local x = -width / 2 + (i + 0.5) * (width / strips)
-			Build.part(stall, "Roof", Vector3.new(width / strips, 0.2, 6), cf * CFrame.new(x, 9.2, -1.2) * CFrame.Angles(math.rad(-14), 0, 0), (i % 2 == 0) and clothA or clothB, M.Fabric)
+			Build.part(stall, "Roof", Vector3.new(width / strips, 0.2, 6), cf * CFrame.new(x, 9.2, -1.2) * CFrame.Angles(math.rad(-14), 0, 0), (i % 2 == 0) and clothA or clothB, M.SmoothPlastic)
 		end
 		local signPart = Build.part(stall, "Sign", Vector3.new(width * 0.7, 1.6, 0.25), cf * CFrame.new(0, 8, 1.4), Color3.fromRGB(70, 48, 40), M.Wood)
 		Build.sign(signPart, name, Enum.NormalId.Front, { color = Color3.fromRGB(255, 236, 210) })
@@ -974,10 +989,10 @@ local Build = (function()
 		local wood = Color3.fromRGB(110, 76, 58)
 		Build.cylinder(flag, "Pole", height, 0.25, ground, wood, M.Wood)
 		local clothHeight = height - 4.5
-		Build.part(flag, "Cloth", Vector3.new(1.8, clothHeight, 0.08), ground + Vector3.new(1, height - 0.6 - clothHeight / 2, 0), color, M.Fabric, { CanCollide = false })
+		Build.part(flag, "Cloth", Vector3.new(1.8, clothHeight, 0.08), ground + Vector3.new(1, height - 0.6 - clothHeight / 2, 0), color, M.SmoothPlastic, { CanCollide = false })
 		if options.trim then
-			Build.part(flag, "TrimTop", Vector3.new(1.8, 0.45, 0.1), ground + Vector3.new(1, height - 0.82, 0), options.trim, M.Fabric, { CanCollide = false })
-			Build.part(flag, "TrimBottom", Vector3.new(1.8, 0.3, 0.1), ground + Vector3.new(1, height - 0.6 - clothHeight + 0.15, 0), options.trim, M.Fabric, { CanCollide = false })
+			Build.part(flag, "TrimTop", Vector3.new(1.8, 0.45, 0.1), ground + Vector3.new(1, height - 0.82, 0), options.trim, M.SmoothPlastic, { CanCollide = false })
+			Build.part(flag, "TrimBottom", Vector3.new(1.8, 0.3, 0.1), ground + Vector3.new(1, height - 0.6 - clothHeight + 0.15, 0), options.trim, M.SmoothPlastic, { CanCollide = false })
 		end
 		Build.part(flag, "CrossBar", Vector3.new(2, 0.12, 0.12), ground + Vector3.new(1, height - 0.55, 0), wood, M.Wood, { CanCollide = false })
 		return flag
@@ -1132,7 +1147,7 @@ local CafeWorld = (function()
 		-- Short door curtain (plain cloth, no writing)
 		P(cafe, "CurtainRod", V(8.4, 0.25, 0.25), V(0, 9.9, 21.2), C.darkWood, M.Wood)
 		for i = 1, 2 do
-			P(cafe, "DoorCurtain", V(3.9, 2.8, 0.08), V(-2 + (i - 1) * 4, 8.5, 21.2), C.pink, M.Fabric, { CanCollide = false })
+			P(cafe, "DoorCurtain", V(3.9, 2.8, 0.08), V(-2 + (i - 1) * 4, 8.5, 21.2), C.pink, M.SmoothPlastic, { CanCollide = false })
 		end
 
 		-- Ceiling + wooden beams
@@ -1352,7 +1367,7 @@ local CafeWorld = (function()
 			for i = 0, 7 do
 				local color = (i % 2 == 0) and C.pink or Color3.new(1, 1, 1)
 				local cf = CFrame.new(sx - 13 + 3.25 * (i + 0.5), 12.2, 22.6) * CFrame.Angles(math.rad(25), 0, 0)
-				P(ext, "Awning", V(3.25, 0.2, 4.4), cf, color, M.Fabric)
+				P(ext, "Awning", V(3.25, 0.2, 4.4), cf, color, M.SmoothPlastic)
 			end
 		end
 
@@ -1476,7 +1491,7 @@ local CafeWorld = (function()
 			Build.make("UICorner", { CornerRadius = UDim.new(1, 0) }, puff)
 		end
 		for _, dx in ipairs({ -4.8, 4.8 }) do
-			P(room, "Curtain", V(1.4, 6.2, 0.4), O + V(4 + dx, 7, -14.5), Color3.fromRGB(255, 180, 200), M.Fabric)
+			P(room, "Curtain", V(1.4, 6.2, 0.4), O + V(4 + dx, 7, -14.5), Color3.fromRGB(255, 180, 200), M.SmoothPlastic)
 		end
 		prompts.window = Build.prompt(sky, "Look outside", "Window")
 
@@ -2367,10 +2382,12 @@ local Lobby = (function()
 		wall, grey slate roof, a hanging wooden sign with plain English on it.
 
 		Layout (spawn is at the south end, you look north up the street):
-			Spawn plaza  (z 110)  leaderboards on the left, Pip's Lantern Fund on the right
-			Market street (z 70 to 22)  Sakura Goods, Premium, four snack stalls
-			Crossroads   (z -10)  big tree; paths west (koi pond) and east (Break Room, shrine)
-			Waiting rooms (z -96) four little cafés on a lawn, each with its own path
+			Spawn plaza  (z 150)  leaderboards on the left, Pip's Lantern Fund on the right
+			Market street (z 104 to 44)  Sakura Goods, Premium, four snack stalls
+			Crossroads   (z 10)  big tree; paths west (koi pond) and east (Break Room, shrine)
+			Waiting rooms (z -120) four little cafés on a lawn, each with its own path
+		Every area is joined to the spawn by a stone path (cobbles on the big
+		paths, stepping stones on the small ones).
 	]]
 
 	local Build = Build -- (already loaded above)
@@ -2408,13 +2425,16 @@ local Lobby = (function()
 	local HUTS = { { 2, "Table for Two" }, { 3, "Table for Three" }, { 4, "Table for Four" }, { 5, "Table for Five" } }
 
 	-- where everything is
-	local SPAWN = V(0, 0, 110)
-	local CROSS = V(0, 0, -10)
-	local POND = V(-100, 0, -10)
-	local SHRINE = V(112, 0, -10)
-	local BREAK_ROOM = V(52, 0, 22)
-	local HUT_Z = -96
-	local HUT_XS = { -60, -20, 20, 60 }
+	local SPAWN = V(0, 0, 150)
+	local CROSS = V(0, 0, 10)
+	local POND = V(-140, 0, 10)
+	local SHRINE = V(150, 0, 10)
+	local BREAK_ROOM = V(70, 0, 46)
+	local HUT_Z = -120
+	local HUT_XS = { -78, -26, 26, 78 }
+	local LAWN_Z = -90 -- the path in front of the waiting rooms
+	local STALL_ZS = { 104, 74, 44 } -- market rows, south to north
+	local STALL_X = 18
 
 	-- small parts you can't bump into
 	local function box(parent, name, size, where, color, material)
@@ -2475,15 +2495,41 @@ local Lobby = (function()
 		end
 	end
 
-	-- a cushion (or bench) you can sit on: walk onto it, or press E
-	local function sitSpot(parent, cf, size, label)
-		local seat = Build.make("Seat", { Name = "CushionSeat", Size = size, CFrame = cf, Anchored = true, Transparency = 1, CanCollide = false }, parent)
+	-- a cushion (or bench) you can sit on: walk onto it, or press E.
+	-- With a color, the seat IS the visible cushion (sitting on top of the floor);
+	-- without one it is an invisible seat on top of something else (a bench).
+	local function sitSpot(parent, cf, size, label, color)
+		local seat = Build.make("Seat", { Name = "CushionSeat", Size = size, CFrame = cf, Anchored = true, TopSurface = Enum.SurfaceType.Smooth, BottomSurface = Enum.SurfaceType.Smooth }, parent)
+		if color then
+			seat.Color = color
+			seat.Material = M.SmoothPlastic -- soft painted look (no knit texture)
+			seat.CanCollide = true
+		else
+			seat.Transparency = 1
+			seat.CanCollide = false
+		end
 		local prompt = Build.prompt(seat, "Sit", label or "Cushion", 0, 7)
 		prompt.Triggered:Connect(function(player)
 			local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-			if humanoid and humanoid.Health > 0 and not seat.Occupant then
+			if not humanoid or humanoid.Health <= 0 then
+				return
+			end
+			if seat.Occupant then
+				print("[MochiMoon] " .. player.Name .. " tried to sit, but someone is already there")
+				return
+			end
+			if humanoid.SeatPart then
+				humanoid.Sit = false
+				task.wait()
+			end
+			local ok, err = pcall(function()
 				seat:Sit(humanoid)
+			end)
+			task.wait(0.2)
+			if ok and seat.Occupant == humanoid then
 				print("[MochiMoon] " .. player.Name .. " sat down on a " .. string.lower(label or "cushion"))
+			else
+				warn("[MochiMoon] Sitting FAILED for " .. player.Name .. ": " .. tostring(err or "the seat did not take them"))
 			end
 		end)
 		-- no "Sit" prompt while someone is already sitting there
@@ -2568,13 +2614,13 @@ local Lobby = (function()
 		local strips = math.max(3, math.floor(w / 2.6))
 		for i = 0, strips - 1 do
 			local x = -half + 0.6 + (i + 0.5) * ((w - 1.2) / strips)
-			box(shop, "Noren", V((w - 1.2) / strips - 0.1, 1.2, 0.06), cf * CF(x, 9.3, 3.9), (i % 2 == 0) and (options.cloth or ROSE) or CREAM, M.Fabric)
+			box(shop, "Noren", V((w - 1.2) / strips - 0.1, 1.2, 0.06), cf * CF(x, 9.3, 3.9), (i % 2 == 0) and (options.cloth or ROSE) or CREAM, M.SmoothPlastic)
 		end
 
 		-- the counter
 		local counter = P(shop, "Counter", V(w - 3, 3.2, 2.4), cf * CF(0, 2.1, 1.6), WOOD, M.WoodPlanks)
 		P(shop, "CounterTop", V(w - 2.6, 0.25, 2.8), cf * CF(0, 3.8, 1.6), LIGHT_WOOD, M.Wood)
-		box(shop, "Runner", V(w - 2.5, 0.05, 1.2), cf * CF(0, 3.96, 1.6), options.cloth or ROSE, M.Fabric)
+		box(shop, "Runner", V(w - 2.5, 0.05, 1.2), cf * CF(0, 3.96, 1.6), options.cloth or ROSE, M.SmoothPlastic)
 		local topCF = cf * CF(0, 4.0, 1.6) -- the counter's surface (items sit on this)
 
 		-- back shelves
@@ -2610,13 +2656,13 @@ local Lobby = (function()
 				if kind == "jar" then
 					jar(shop, spot.Position, 0.8, 0.7, color)
 				elseif kind == "plush" then
-					Build.ball(shop, "Plush", 0.8, at(spot, 0, 0.42, 0), color, M.Fabric, { CanCollide = false })
+					Build.ball(shop, "Plush", 0.8, at(spot, 0, 0.42, 0), color, M.SmoothPlastic, { CanCollide = false })
 					for _, dx in ipairs({ -0.22, 0.22 }) do
-						box(shop, "PlushEar", V(0.18, 0.26, 0.16), spot * CF(dx, 0.85, 0), color, M.Fabric)
+						box(shop, "PlushEar", V(0.18, 0.26, 0.16), spot * CF(dx, 0.85, 0), color, M.SmoothPlastic)
 					end
 				elseif kind == "box" then
 					box(shop, "GiftBox", V(0.8, 0.7, 0.7), spot * CF(0, 0.37, 0) * CFrame.Angles(0, math.rad(k * 13 % 20 - 10), 0), color)
-					box(shop, "GiftRibbon", V(0.82, 0.12, 0.72), spot * CF(0, 0.6, 0) * CFrame.Angles(0, math.rad(k * 13 % 20 - 10), 0), CREAM, M.Fabric)
+					box(shop, "GiftRibbon", V(0.82, 0.12, 0.72), spot * CF(0, 0.6, 0) * CFrame.Angles(0, math.rad(k * 13 % 20 - 10), 0), CREAM, M.SmoothPlastic)
 				elseif kind == "bowl" then
 					Build.cylinder(shop, "Bowl", 0.45, 0.9, at(spot, 0, 0.02, 0), color, M.SmoothPlastic, { CanCollide = false })
 				elseif kind == "bottle" then
@@ -2637,7 +2683,7 @@ local Lobby = (function()
 		-- tray of little fabric charms
 		box(shop, "CharmTray", V(2.4, 0.2, 1.3), top * CF(-3.6, 0.1, 0), DARK_WOOD, M.Wood)
 		for k = 0, 4 do
-			box(shop, "Charm", V(0.36, 0.62, 0.1), top * CF(-4.4 + k * 0.42, 0.52, (k % 2) * 0.2 - 0.1) * CFrame.Angles(math.rad(-18), 0, math.rad((k % 3 - 1) * 6)), ({ ROSE, CREAM, SAGE, GOLD, PLUM })[k + 1], M.Fabric)
+			box(shop, "Charm", V(0.36, 0.62, 0.1), top * CF(-4.4 + k * 0.42, 0.52, (k % 2) * 0.2 - 0.1) * CFrame.Angles(math.rad(-18), 0, math.rad((k % 3 - 1) * 6)), ({ ROSE, CREAM, SAGE, GOLD, PLUM })[k + 1], M.SmoothPlastic)
 		end
 		-- candy jar
 		jar(shop, at(top, -1.6, 0, 0.1), 1.3, 1, Color3.fromRGB(240, 248, 248), DUSTY_ROSE)
@@ -2654,7 +2700,7 @@ local Lobby = (function()
 			box(shop, "LuckyCatEar", V(0.2, 0.26, 0.2), cat.CFrame * CF(dx, 1.2, 0), CREAM)
 		end
 		box(shop, "LuckyCatPaw", V(0.24, 0.5, 0.24), cat.CFrame * CF(0.48, 0.9, 0.05) * CFrame.Angles(0, 0, math.rad(-15)), CREAM)
-		box(shop, "LuckyCatBib", V(0.6, 0.22, 0.74), cat.CFrame * CF(0, 0.4, 0), ROSE, M.Fabric)
+		box(shop, "LuckyCatBib", V(0.6, 0.22, 0.74), cat.CFrame * CF(0, 0.4, 0), ROSE, M.SmoothPlastic)
 		-- postcard stand
 		box(shop, "CardStand", V(1.4, 1, 0.5), top * CF(3, 0.5, -0.2) * CFrame.Angles(math.rad(-15), 0, 0), DARK_WOOD, M.Wood)
 		for k = 0, 2 do
@@ -2665,14 +2711,14 @@ local Lobby = (function()
 
 	COUNTER_ITEMS.premium = function(shop, top)
 		-- a soft glowing charm under a glass dome, on a little cushion
-		box(shop, "Cushion", V(1.6, 0.35, 1.3), top * CF(0, 0.18, 0), PLUM, M.Fabric)
+		box(shop, "Cushion", V(1.6, 0.35, 1.3), top * CF(0, 0.18, 0), PLUM, M.SmoothPlastic)
 		Build.ball(shop, "Charm", 0.8, at(top, 0, 0.8, 0), ROSE, M.Neon, { CanCollide = false })
 		Build.ball(shop, "Dome", 1.7, at(top, 0, 0.95, 0), Color3.fromRGB(250, 250, 255), M.Glass, { CanCollide = false, Transparency = 0.6 })
 		Build.cylinder(shop, "DomeBase", 0.2, 1.9, at(top, 0, 0.36, 0), DARK_WOOD, M.Wood, { CanCollide = false })
 		-- stacked gift boxes
 		for k, info in ipairs({ { -3, 0, 1.1, ROSE }, { -3, 1.1, 0.8, CREAM }, { 3, 0, 1, PLUM } }) do
 			box(shop, "GiftBox", V(info[3], info[3] * 0.8, info[3]), top * CF(info[1], info[2] * 0.8 + info[3] * 0.4, 0) * CFrame.Angles(0, math.rad(k * 9), 0), info[4])
-			box(shop, "GiftRibbon", V(info[3] + 0.02, 0.14, info[3] + 0.02), top * CF(info[1], info[2] * 0.8 + info[3] * 0.65, 0) * CFrame.Angles(0, math.rad(k * 9), 0), GOLD, M.Fabric)
+			box(shop, "GiftRibbon", V(info[3] + 0.02, 0.14, info[3] + 0.02), top * CF(info[1], info[2] * 0.8 + info[3] * 0.65, 0) * CFrame.Angles(0, math.rad(k * 9), 0), GOLD, M.SmoothPlastic)
 		end
 		-- a brass key on a tag
 		box(shop, "KeyTag", V(0.5, 0.06, 0.7), top * CF(1.6, 0.04, 0.3) * CFrame.Angles(0, math.rad(20), 0), CREAM)
@@ -2786,7 +2832,7 @@ local Lobby = (function()
 			Build.cylinder(shop, "Coin", 0.08, 0.36, at(top, 1 + math.cos(k) * 0.2, 0.12 + k * 0.09, 0.1 + math.sin(k) * 0.2), GOLD, M.Metal, { CanCollide = false })
 		end
 		for k = 0, 2 do
-			Build.cylinder(shop, "FoldedLantern", 0.3, 0.9, at(top, 2.6, 0.02 + k * 0.32, 0), LANTERNS[k + 1], M.Fabric, { CanCollide = false })
+			Build.cylinder(shop, "FoldedLantern", 0.3, 0.9, at(top, 2.6, 0.02 + k * 0.32, 0), LANTERNS[k + 1], M.SmoothPlastic, { CanCollide = false })
 		end
 		refs.donatePrompt = Build.prompt(boxPart, "Donate", "Lantern Fund", 0, 9)
 	end
@@ -2832,7 +2878,7 @@ local Lobby = (function()
 		hangingSign(hut, CFrame.new(c + V(0, 10.1, 7.4)), 8, name)
 		-- curtain strips over the door
 		for i = -1, 1 do
-			box(hut, "Noren", V(3.6, 2.4 + (i == 0 and 0.15 or 0), 0.08), c + V(i * 3.8, 7.4, 7.1), (i == 0) and CREAM or accent, M.Fabric)
+			box(hut, "Noren", V(3.6, 2.4 + (i == 0 and 0.15 or 0), 0.08), c + V(i * 3.8, 7.4, 7.1), (i == 0) and CREAM or accent, M.SmoothPlastic)
 		end
 
 		-- Inside: low table, cushions you can sit on, a tea set
@@ -2846,10 +2892,10 @@ local Lobby = (function()
 		end
 		for k = 1, capacity do
 			local angle = (k / capacity) * math.pi * 2 + 0.3
-			local pos = c + V(math.cos(angle) * 4.4, 0.97, -1 + math.sin(angle) * 3.4)
-			local cushion = P(hut, "Cushion", V(2.2, 0.5, 2.2), CFrame.new(pos) * CFrame.Angles(0, angle + k * 0.2, 0), (k % 2 == 0) and accent or CREAM, M.Fabric)
-			local facing = CFrame.lookAt(cushion.Position, V(c.X, cushion.Position.Y, c.Z - 1))
-			sitSpot(hut, facing * CF(0, 0.3, 0), V(2, 0.2, 2), "Cushion")
+			-- floor top is 0.6 and the rug top 0.71: the cushion rests right on the rug
+			local pos = c + V(math.cos(angle) * 4.4, 0.71 + 0.35, -1 + math.sin(angle) * 3.4)
+			local facing = CFrame.lookAt(pos, V(c.X, pos.Y, c.Z - 1))
+			sitSpot(hut, facing, V(2.2, 0.7, 2.2), "Cushion", (k % 2 == 0) and accent or CREAM)
 		end
 		local top = c + V(0, 2.22, -1)
 		Build.ball(hut, "Teapot", 0.9, top + V(-1, 0.45, 0), SAGE, M.SmoothPlastic, { CanCollide = false })
@@ -2864,10 +2910,13 @@ local Lobby = (function()
 		end
 
 		-- Back wall: hanging scroll (your art), shelves, a clock
-		local scroll = P(hut, "Scroll", V(2.2, 5.4, 0.1), c + V(-4.5, 6.4, -5.7), CREAM, M.Fabric, { CanCollide = false })
+		-- (the back wall's inside face is at z = -6: everything below hangs flat on it)
+		local scroll = P(hut, "Scroll", V(2.2, 5.4, 0.1), c + V(-4.5, 6.4, -5.94), CREAM, M.SmoothPlastic, { CanCollide = false })
 		Build.artSurface(scroll, Enum.NormalId.Front, Config.ART.hutScroll, "Waiting room scroll")
-		box(hut, "ScrollRod", V(2.6, 0.2, 0.2), CFrame.new(c + V(-4.5, 9.2, -5.65)), DARK_WOOD, M.Wood)
-		local shelfCF = CFrame.new(c + V(3.4, 6.2, -5.4))
+		box(hut, "ScrollRod", V(2.6, 0.2, 0.2), CFrame.new(c + V(-4.5, 9.15, -5.88)), DARK_WOOD, M.Wood)
+		box(hut, "ScrollWeight", V(2.4, 0.16, 0.16), CFrame.new(c + V(-4.5, 3.65, -5.9)), DARK_WOOD, M.Wood)
+		box(hut, "ScrollCord", V(0.05, 0.6, 0.05), CFrame.new(c + V(-4.5, 9.5, -5.95)), DARK_WOOD, M.Wood)
+		local shelfCF = CFrame.new(c + V(3.4, 6.2, -5.5))
 		box(hut, "Shelf", V(6, 0.2, 1), shelfCF, WOOD, M.Wood)
 		box(hut, "Shelf2", V(6, 0.2, 1), shelfCF * CF(0, 1.8, 0), WOOD, M.Wood)
 		for k = 0, 3 do
@@ -2876,25 +2925,26 @@ local Lobby = (function()
 		jar(hut, at(shelfCF, 0.6, 0.1, 0), 0.8, 0.6, Color3.fromRGB(250, 236, 238))
 		Build.plant(hut, at(shelfCF, 2, 0.1, 0), 0.45)
 		-- a cat plush on the top shelf, looking slightly the wrong way
-		local cat = Build.ball(hut, "CatPlush", 0.9, at(shelfCF, 1.6, 2.36, 0), CREAM, M.Fabric, { CanCollide = false })
+		local cat = Build.ball(hut, "CatPlush", 0.9, at(shelfCF, 1.6, 2.36, 0), CREAM, M.SmoothPlastic, { CanCollide = false })
 		for _, dx in ipairs({ -0.24, 0.24 }) do
-			box(hut, "CatEar", V(0.2, 0.26, 0.2), cat.CFrame * CF(dx, 0.45, 0) * CFrame.Angles(0, math.rad(60), 0), CREAM, M.Fabric)
+			box(hut, "CatEar", V(0.2, 0.26, 0.2), cat.CFrame * CF(dx, 0.45, 0) * CFrame.Angles(0, math.rad(60), 0), CREAM, M.SmoothPlastic)
 		end
-		box(hut, "Clock", V(1.4, 1.4, 0.15), CFrame.new(c + V(0, 8.6, -5.7)), LIGHT_WOOD, M.Wood)
-		box(hut, "ClockHand", V(0.07, 0.55, 0.05), CFrame.new(c + V(0, 8.8, -5.6)) * CFrame.Angles(0, 0, math.rad(-35)), DARK_WOOD)
+		local clock = Build.make("Part", { Name = "Clock", Shape = Enum.PartType.Cylinder, Size = V(0.15, 1.4, 1.4), CFrame = CFrame.new(c + V(0, 8.6, -5.925)) * CFrame.Angles(0, math.rad(90), 0), Color = LIGHT_WOOD, Material = M.Wood, Anchored = true }, hut)
+		clock.TopSurface = Enum.SurfaceType.Smooth
+		box(hut, "ClockHand", V(0.07, 0.5, 0.04), CFrame.new(c + V(0, 8.6, -5.83)) * CFrame.Angles(0, 0, math.rad(-35)) * CF(0, 0.22, 0), DARK_WOOD)
 
 		-- side walls: a warm window with curtains, coat hooks, a lamp
 		box(hut, "Window", V(0.2, 3.2, 4), CFrame.new(c + V(-7.95, 6, -1)), Color3.fromRGB(255, 225, 190), M.Neon)
 		box(hut, "WindowFrame", V(0.3, 0.3, 4.4), CFrame.new(c + V(-7.88, 6, -1)), DARK_WOOD, M.Wood)
 		for _, z in ipairs({ -3.4, 1.4 }) do
-			box(hut, "Curtain", V(0.15, 3.8, 1.2), CFrame.new(c + V(-7.82, 6, z)), accent, M.Fabric)
+			box(hut, "Curtain", V(0.15, 3.8, 1.2), CFrame.new(c + V(-7.92, 6, z)), accent, M.SmoothPlastic)
 		end
 		for k = 0, 2 do
 			box(hut, "Hook", V(0.4, 0.15, 0.15), CFrame.new(c + V(7.85, 7, -3 + k * 1.5)), DARK_WOOD, M.Wood)
 		end
-		box(hut, "Scarf", V(0.15, 2.2, 0.8), CFrame.new(c + V(7.78, 5.9, -1.5)) * CFrame.Angles(math.rad(6), 0, 0), accent, M.Fabric)
+		box(hut, "Scarf", V(0.15, 2.2, 0.8), CFrame.new(c + V(7.9, 6.0, -1.5)), accent, M.SmoothPlastic)
 		Build.cylinder(hut, "LampPole", 4, 0.2, c + V(6.3, 0.6, -4.6), DARK_WOOD, M.Wood, { CanCollide = false })
-		local shade = Build.cylinder(hut, "LampShade", 1.1, 1.5, c + V(6.3, 4.6, -4.6), CREAM, M.Fabric, { CanCollide = false })
+		local shade = Build.cylinder(hut, "LampShade", 1.1, 1.5, c + V(6.3, 4.6, -4.6), CREAM, M.SmoothPlastic, { CanCollide = false })
 		Build.light(shade, 0.9, 14, Color3.fromRGB(255, 205, 160), true)
 		Build.plant(hut, c + V(-6.6, 0.6, 4.6), 1)
 		for k = 0, 2 do
@@ -2938,9 +2988,8 @@ local Lobby = (function()
 		P(room, "RoofBack", V(W + 3, 0.5, 14), cf * CF(0, 12.6, -6.2) * CFrame.Angles(math.rad(-18), 0, 0), ROOF, M.Slate)
 		P(room, "Ridge", V(W + 3.4, 0.7, 1), cf * CF(0, 14.8, 0), RIDGE, M.Slate)
 
-		hangingSign(room, cf * CF(0, 8.6, hd + 0.2), 7, "Break Room")
 		for i = 0, 7 do
-			box(room, "Noren", V(3.9, 1.2, 0.06), cf * CF(-14 + i * 4, 9.9, hd + 0.1), (i % 2 == 0) and ROSE or CREAM, M.Fabric)
+			box(room, "Noren", V(3.9, 1.2, 0.06), cf * CF(-14 + i * 4, 9.9, hd + 0.1), (i % 2 == 0) and ROSE or CREAM, M.SmoothPlastic)
 		end
 		Build.lanternString(room, at(cf, -hw + 0.3, 10.6, -hd + 1.2), at(cf, hw - 0.3, 10.6, -hd + 1.2), 10, LANTERNS)
 
@@ -3016,8 +3065,8 @@ local Lobby = (function()
 		end
 		for k, off in ipairs({ V(-3.4, 0, 0), V(3.4, 0, 0), V(0, 0, 2.8) }) do
 			local spot = tableCF * CF(off)
-			P(room, "Cushion", V(2, 0.5, 2), spot * CF(0, 0.25, 0), ({ ROSE, CREAM, SAGE })[k], M.Fabric)
-			sitSpot(room, CFrame.lookAt(spot.Position + V(0, 0.55, 0), tableCF.Position + V(0, 0.55, 0)), V(1.8, 0.2, 1.8), "Cushion")
+			-- the deck top is at the table's base height: the cushion rests on it
+			sitSpot(room, CFrame.lookAt(spot.Position + V(0, 0.35, 0), tableCF.Position + V(0, 0.35, 0)), V(2, 0.7, 2), "Cushion", ({ ROSE, CREAM, SAGE })[k])
 		end
 		local chairColor = { PEACH, CREAM }
 		for k, off in ipairs({ V(-10, 0, 6), V(-6.5, 0, 7.6) }) do
@@ -3028,7 +3077,7 @@ local Lobby = (function()
 		Build.cylinder(room, "Bin", 1.4, 1, at(cf, hw - 2, 0.6, -hd + 5), WOOD, M.Wood)
 
 		-- a soft ball to kick around together (real physics)
-		local ball = Build.ball(room, "TemariBall", 2.2, at(cf, -3, 2.6, 4), ROSE, M.Fabric, { Anchored = false })
+		local ball = Build.ball(room, "TemariBall", 2.2, at(cf, -3, 2.6, 4), ROSE, M.SmoothPlastic, { Anchored = false })
 		ball.CustomPhysicalProperties = PhysicalProperties.new(0.2, 0.4, 0.6)
 		refs.ball = { part = ball, home = ball.Position }
 		return room
@@ -3066,25 +3115,30 @@ local Lobby = (function()
 		P(parent, "Pedestal", V(2.2, 2.4, 2.2), cf * CF(0, 1.2, 0), STONE, M.Slate)
 		local stone = Color3.fromRGB(225, 220, 212)
 		box(parent, "FoxBody", V(1, 1.6, 1.4), cf * CF(0, 3.2, -0.1), stone, M.Slate)
-		local head = box(parent, "FoxHead", V(0.9, 0.8, 0.9), cf * CF(0, 4.3, 0.3) * CFrame.Angles(0, math.rad(8), 0), stone, M.Slate)
+		local head = box(parent, "FoxHead", V(0.9, 0.8, 0.9), cf * CF(0, 4.4, 0.2), stone, M.Slate)
 		box(parent, "FoxSnout", V(0.4, 0.35, 0.5), head.CFrame * CF(0, -0.1, 0.6), stone, M.Slate)
 		for _, x in ipairs({ -0.28, 0.28 }) do
 			box(parent, "FoxEar", V(0.25, 0.5, 0.15), head.CFrame * CF(x, 0.55, 0), stone, M.Slate)
 		end
-		box(parent, "FoxBib", V(1.05, 0.5, 0.2), cf * CF(0, 3.7, 0.62), DUSTY_ROSE, M.Fabric)
-		box(parent, "FoxTail", V(0.5, 1.4, 0.5), cf * CF(0.35, 3.4, -0.95) * CFrame.Angles(math.rad(25), 0, math.rad(-15)), stone, M.Slate)
+		box(parent, "FoxBib", V(1.05, 0.5, 0.2), cf * CF(0, 3.7, 0.62), DUSTY_ROSE, M.SmoothPlastic)
+		box(parent, "FoxTail", V(0.5, 1.4, 0.5), cf * CF(0.3, 3.2, -0.85) * CFrame.Angles(math.rad(20), 0, 0), stone, M.Slate)
 	end
 
 	local function buildShrine(parent, cf, refs)
 		local shrine = Build.make("Model", { Name = "Shrine" }, parent)
 
-		P(shrine, "Platform", V(26, 1.2, 30), cf * CF(0, 0.6, 0), STONE, M.Slate)
+		-- a wide stone platform with plenty of room to walk around
+		P(shrine, "Platform", V(40, 1.2, 46), cf * CF(0, 0.6, 0), STONE, M.Slate)
 		for i = 0, 2 do
-			P(shrine, "Step", V(10, 0.4, 1.6), cf * CF(0, 1.0 - i * 0.4, 15.8 + i * 1.6), STONE, M.Slate)
+			P(shrine, "Step", V(12, 0.4, 1.6), cf * CF(0, 1.0 - i * 0.4, 23.8 + i * 1.6), STONE, M.Slate)
+		end
+		-- a paved walk from the steps to the bell
+		for k = 0, 6 do
+			P(shrine, "WalkStone", V(5, 0.12, 2.4), cf * CF(((k % 2) * 2 - 1) * 0.3, 1.24, 21 - k * 3.3), Color3.fromRGB(176, 166, 158), M.Slate)
 		end
 
 		-- the shrine building, at the back of the platform
-		local base = cf * CF(0, 1.2, -6)
+		local base = cf * CF(0, 1.2, -12)
 		P(shrine, "Floor", V(14, 1, 12), base * CF(0, 0.5, 0), DECK, M.WoodPlanks)
 		for _, x in ipairs({ -6.5, 6.5 }) do
 			for _, z in ipairs({ -5.5, 5.5 }) do
@@ -3097,7 +3151,7 @@ local Lobby = (function()
 		P(shrine, "Ridge", V(18.4, 0.8, 1), base * CF(0, 13.2, 0), RIDGE, M.Slate)
 		P(shrine, "Beam", V(14, 0.8, 0.8), base * CF(0, 9.4, 5.5), DARK_WOOD, M.Wood)
 		-- thick rope across the front with paper streamers
-		P(shrine, "Rope", V(13, 0.7, 0.7), base * CF(0, 8.6, 5.9), Color3.fromRGB(215, 190, 140), M.Fabric, { Shape = Enum.PartType.Cylinder, CanCollide = false })
+		P(shrine, "Rope", V(13, 0.7, 0.7), base * CF(0, 8.6, 5.9), Color3.fromRGB(215, 190, 140), M.SmoothPlastic, { Shape = Enum.PartType.Cylinder, CanCollide = false })
 		for k = 0, 4 do
 			local x = -4.8 + k * 2.4
 			for seg = 0, 2 do
@@ -3107,7 +3161,7 @@ local Lobby = (function()
 
 		-- bell + rope + offering box
 		local bell = Build.ball(shrine, "Bell", 1.6, at(base, 0, 8.2, 5.2), GOLD, M.Metal)
-		P(shrine, "BellRope", V(0.35, 5.5, 0.35), base * CF(0, 4.6, 5.6), DUSTY_ROSE, M.Fabric, { CanCollide = false })
+		P(shrine, "BellRope", V(0.35, 5.5, 0.35), base * CF(0, 4.6, 5.6), DUSTY_ROSE, M.SmoothPlastic, { CanCollide = false })
 		local offering = P(shrine, "OfferingBox", V(4, 2, 2.4), base * CF(0, 2, 4), WOOD, M.Wood)
 		for k = 0, 4 do
 			box(shrine, "Slat", V(0.2, 0.1, 2.42), base * CF(-1.6 + k * 0.8, 3.02, 4), DARK_WOOD, M.Wood)
@@ -3119,66 +3173,66 @@ local Lobby = (function()
 		for k = 0, 3 do
 			Build.ball(shrine, "Orange", 0.55, at(base, (k % 3) * 0.4 - 0.4, 2.7 + math.floor(k / 3) * 0.4, -3.5 + (k % 2) * 0.4 - 0.2), PEACH, M.SmoothPlastic, { CanCollide = false })
 		end
-		-- barrels stacked by the wall
-		for k = 0, 2 do
-			local pos = at(base, 8.6 + (k == 1 and 1.7 or 0) - (k == 2 and 0.85 or 0), (k == 2 and 1.6 or 0), -4)
+		-- barrels stacked neatly by the wall: two on the floor, one centred on top
+		for k, spot in ipairs({ { 9.2, 0 }, { 10.9, 0 }, { 10.05, 1.6 } }) do
+			local pos = at(base, spot[1], spot[2], -4)
 			Build.cylinder(shrine, "Barrel", 1.6, 1.6, pos, CREAM, M.SmoothPlastic)
-			Build.cylinder(shrine, "BarrelBand", 0.3, 1.66, pos + V(0, 0.6, 0), DUSTY_ROSE, M.Fabric)
+			Build.cylinder(shrine, "BarrelBand", 0.3, 1.66, pos + V(0, 0.6, 0), DUSTY_ROSE, M.SmoothPlastic)
 		end
 
 		-- fortunes box + paper rack
-		local fortune = P(shrine, "FortuneBox", V(2, 3, 2), cf * CF(-9, 2.7, 6), WOOD, M.Wood)
-		local sign = P(shrine, "FortuneSign", V(3, 1, 0.2), cf * CF(-9, 4.7, 6), SIGN_WOOD, M.Wood)
+		local fortune = P(shrine, "FortuneBox", V(2, 3, 2), cf * CF(-13, 2.7, 6), WOOD, M.Wood)
+		local sign = P(shrine, "FortuneSign", V(3, 1, 0.2), cf * CF(-13, 4.7, 6), SIGN_WOOD, M.Wood)
 		Build.sign(sign, "Fortunes", Enum.NormalId.Back, { color = SIGN_TEXT, font = Build.SOFT })
 		Build.sign(sign, "Fortunes", Enum.NormalId.Front, { color = SIGN_TEXT, font = Build.SOFT })
 		refs.fortunePrompt = Build.prompt(fortune, "Draw a fortune", "Fortunes", 0.5, 10)
-		P(shrine, "RackTop", V(8, 0.3, 0.3), cf * CF(9, 5, 8), DARK_WOOD, M.Wood)
-		for _, x in ipairs({ 5.2, 12.8 }) do
-			P(shrine, "RackPost", V(0.4, 4.5, 0.4), cf * CF(x, 3.5, 8), DARK_WOOD, M.Wood)
+		P(shrine, "RackTop", V(8, 0.3, 0.3), cf * CF(13, 5, 10), DARK_WOOD, M.Wood)
+		for _, x in ipairs({ 9.2, 16.8 }) do
+			P(shrine, "RackPost", V(0.4, 4.5, 0.4), cf * CF(x, 3.5, 10), DARK_WOOD, M.Wood)
 		end
 		for k = 0, 11 do
-			box(shrine, "Paper", V(0.35, 0.9, 0.1), cf * CF(5.8 + k * 0.6, 4.4, 8) * CFrame.Angles(0, 0, math.rad((k % 3 - 1) * 8)), CREAM)
+			box(shrine, "Paper", V(0.35, 0.9, 0.1), cf * CF(9.8 + k * 0.6, 4.4, 10) * CFrame.Angles(0, 0, math.rad((k % 3 - 1) * 8)), CREAM)
 		end
 
 		-- wish plaques hanging on a frame
-		P(shrine, "PlaqueFrame", V(6.6, 0.4, 0.4), cf * CF(9, 5.4, 2), DARK_WOOD, M.Wood)
-		for _, x in ipairs({ 5.9, 12.1 }) do
-			P(shrine, "PlaquePost", V(0.4, 4.2, 0.4), cf * CF(x, 3.3, 2), DARK_WOOD, M.Wood)
+		P(shrine, "PlaqueFrame", V(6.6, 0.4, 0.4), cf * CF(13, 5.4, 0), DARK_WOOD, M.Wood)
+		for _, x in ipairs({ 9.9, 16.1 }) do
+			P(shrine, "PlaquePost", V(0.4, 4.2, 0.4), cf * CF(x, 3.3, 0), DARK_WOOD, M.Wood)
 		end
-		P(shrine, "PlaqueRoof", V(7.2, 0.25, 1.6), cf * CF(9, 5.8, 2), ROOF, M.Slate)
+		P(shrine, "PlaqueRoof", V(7.2, 0.25, 1.6), cf * CF(13, 5.8, 0), ROOF, M.Slate)
 		for k = 0, 9 do
 			local row = k % 2
-			box(shrine, "WishPlaque", V(0.9, 0.7, 0.08), cf * CF(6.5 + math.floor(k / 2) * 1.2 + row * 0.5, 4.7 - row * 0.8, 2 + row * 0.12) * CFrame.Angles(0, 0, math.rad((k % 3 - 1) * 7)), LIGHT_WOOD, M.Wood)
+			box(shrine, "WishPlaque", V(0.9, 0.7, 0.08), cf * CF(10.5 + math.floor(k / 2) * 1.2 + row * 0.5, 4.7 - row * 0.8, 0.26) * CFrame.Angles(0, 0, math.rad((k % 3 - 1) * 7)), LIGHT_WOOD, M.Wood)
 		end
 
 		-- water basin with ladles
-		P(shrine, "BasinStone", V(2.4, 2, 4), cf * CF(-9, 2.2, -1), STONE, M.Slate)
-		box(shrine, "BasinWater", V(1.8, 0.1, 3.4), cf * CF(-9, 3.22, -1), Color3.fromRGB(140, 180, 196), M.Glass).Transparency = 0.25
+		P(shrine, "BasinStone", V(2.4, 2, 4), cf * CF(-13, 2.2, -2), STONE, M.Slate)
+		box(shrine, "BasinWater", V(1.8, 0.1, 3.4), cf * CF(-13, 3.22, -2), Color3.fromRGB(140, 180, 196), M.Glass).Transparency = 0.25
 		for k = 0, 1 do
-			box(shrine, "LadleHandle", V(1.8, 0.08, 0.08), cf * CF(-9, 3.38, -1.6 + k * 1.1) * CFrame.Angles(0, math.rad(20 - k * 30), math.rad(10)), LIGHT_WOOD, M.Wood)
+			box(shrine, "LadleHandle", V(1.8, 0.08, 0.08), cf * CF(-13, 3.3, -2.6 + k * 1.1) * CFrame.Angles(0, math.rad(20 - k * 30), 0), LIGHT_WOOD, M.Wood)
 		end
 
 		-- incense burner with smoke
-		Build.cylinder(shrine, "IncenseBurner", 1.4, 1.6, at(cf, 3, 1.2, 10.5), Color3.fromRGB(120, 95, 70), M.Metal)
-		local smoke = box(shrine, "IncenseTop", V(1.2, 0.1, 1.2), cf * CF(3, 2.65, 10.5), Color3.fromRGB(80, 70, 60))
+		Build.cylinder(shrine, "IncenseBurner", 1.4, 1.6, at(cf, 6, 1.2, 12), Color3.fromRGB(120, 95, 70), M.Metal)
+		local smoke = box(shrine, "IncenseTop", V(1.2, 0.1, 1.2), cf * CF(6, 2.65, 12), Color3.fromRGB(80, 70, 60))
 		Build.make("ParticleEmitter", { Texture = "rbxasset://textures/particles/smoke_main.dds", Color = ColorSequence.new(Color3.fromRGB(235, 228, 232)), Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 1) }), Size = NumberSequence.new(0.4, 2), Lifetime = NumberRange.new(3, 5), Rate = 4, Speed = NumberRange.new(1, 1.6), SpreadAngle = Vector2.new(10, 10), Acceleration = V(0.3, 0.2, 0) }, smoke)
 
-		foxStatue(shrine, cf * CF(-4.5, 1.2, 13))
-		foxStatue(shrine, cf * CF(4.5, 1.2, 13))
-		Build.stoneLantern(shrine, at(cf, -10, 1.2, 12))
-		Build.stoneLantern(shrine, at(cf, 10, 1.2, 12))
-		Build.sakuraTree(shrine, at(cf, -17, 0, -10), 1.3, 99)
-		Build.sakuraTree(shrine, at(cf, 17, 0, -10), 1.2, 98)
+		foxStatue(shrine, cf * CF(-6, 1.2, 19))
+		foxStatue(shrine, cf * CF(6, 1.2, 19))
+		Build.stoneLantern(shrine, at(cf, -15, 1.2, 17))
+		Build.stoneLantern(shrine, at(cf, 15, 1.2, 17))
+		Build.sakuraTree(shrine, at(cf, -25, 0, -14), 1.3, 99)
+		Build.sakuraTree(shrine, at(cf, 25, 0, -14), 1.2, 98)
 		-- a broom leaning on a pillar and a bucket
 		box(shrine, "LeaningBroom", V(0.2, 4.5, 0.2), base * CF(7.2, 2.2, 4.9) * CFrame.Angles(0, 0, math.rad(-14)), LIGHT_WOOD, M.Wood)
 		Build.cylinder(shrine, "Bucket", 1, 1, at(base, 7.8, 0, 3.5), WOOD, M.Wood)
 
 		-- the wooden gate in front, with a plain English plaque
-		local gate = Build.torii(shrine, V(0, 0, 0), 10, 13, "Shrine")
+		local gate = Build.torii(shrine, V(0, 0, 0), 12, 14, "Shrine")
 		gate.WorldPivot = CFrame.new()
-		gate:PivotTo(cf * CF(0, 0, 21))
+		gate:PivotTo(cf * CF(0, 0, 30))
 
-		refs.keeperSpot = { ground = at(cf, -4, 1.2, 9), facing = at(cf, 0, 1.2, 16) }
+		refs.keeperSpot = { ground = at(cf, -5, 1.2, 12), facing = at(cf, 0, 1.2, 20) }
 		refs.bellSpot = { ground = at(base, 2.6, 1, 5.2), facing = at(base, 0, 1, 3) }
 	end
 
@@ -3405,13 +3459,13 @@ local Lobby = (function()
 		})
 		-- Kenji: the delivery guy, walking up and down the street
 		local kenji = add("kenji", {
-			ground = V(2.5, 0, 80), facing = V(2.5, 0, 0), walker = true,
+			ground = V(2.5, 0, 110), facing = V(2.5, 0, 0), walker = true,
 			look = { skin = Color3.fromRGB(230, 190, 160), top = Color3.fromRGB(196, 150, 112), bottom = Color3.fromRGB(80, 76, 84), shoes = Color3.fromRGB(60, 50, 48), cap = DARK_WOOD },
 			hair = { "short", Color3.fromRGB(50, 38, 34) },
 			face = "plain", pieces = { "deliveryCap" }, carry = true, action = "carry",
 		})
 		if kenji then
-			People.wander(kenji, { V(2.5, 0, 24), V(-2.5, 0, 0), V(-2.5, 0, 50), V(2.5, 0, 82) }, 3)
+			People.wander(kenji, { V(2.5, 0, 34), V(-2.5, 0, 24), V(-2.5, 0, 76), V(2.5, 0, 116) }, 3)
 		end
 		refs.people = people
 	end
@@ -3459,19 +3513,19 @@ local Lobby = (function()
 		end
 
 		-- Leaderboards (left) and Pip's Lantern Fund stall (right), each on a short path
-		refs.leaderboard = buildLeaderboard(lobby, V(-32, 0, 112), SPAWN)
-		pathLine(paths, SPAWN + V(-14, 0, 0.5), V(-28, 0, 111.5), 4)
-		local fundCF = CFrame.lookAt(V(32, 0, 110), V(33, 0, 110))
+		refs.leaderboard = buildLeaderboard(lobby, SPAWN + V(-36, 0, 2), SPAWN)
+		pathLine(paths, SPAWN + V(-15, 0, 0.5), SPAWN + V(-32, 0, 1.5), 4)
+		local fundCF = CFrame.lookAt(SPAWN + V(36, 0, 0), SPAWN + V(37, 0, 0))
 		buildStall(lobby, fundCF, { sign = "Lantern Fund", model = "LanternFund", width = 10, items = function(shop, top)
 			COUNTER_ITEMS.fund(shop, top, refs)
 		end, shelfItems = function(shop, shelves, w)
 			fillShelves(shop, shelves, w, { "jar", "box", "bowl" }, LANTERNS)
 		end })
 		refs.pipSpot = { ground = at(fundCF, 3.2, 0, 5.4), facing = at(fundCF, 1, 0, 12) }
-		pathLine(paths, SPAWN + V(14, 0, 0), V(27, 0, 110), 4)
+		pathLine(paths, SPAWN + V(15, 0, 0), SPAWN + V(31, 0, 0), 4)
 
 		-- Notice board (read the posters) and the welcome sign, either side of the street
-		local boardPos = V(-12, 0, 92)
+		local boardPos = SPAWN + V(-12, 0, -20)
 		P(lobby, "BoardPostL", V(0.5, 8, 0.5), boardPos + V(0, 4, -5), DARK_WOOD, M.Wood)
 		P(lobby, "BoardPostR", V(0.5, 8, 0.5), boardPos + V(0, 4, 5), DARK_WOOD, M.Wood)
 		P(lobby, "BoardRoof", V(2.4, 0.4, 11.4), boardPos + V(0, 8.2, 0), ROOF, M.Slate)
@@ -3490,24 +3544,25 @@ local Lobby = (function()
 			end
 			Build.ball(lobby, "Pin", 0.3, paper.Position + V(0.15, 1.5, 0), LANTERNS[i] or ROSE, M.SmoothPlastic, { CanCollide = false })
 		end
-		local welcome = P(lobby, "WelcomeSign", V(0.5, 3.4, 12), V(12, 5, 92), SIGN_WOOD, M.Wood)
+		local welcome = P(lobby, "WelcomeSign", V(0.5, 3.4, 12), SPAWN + V(12, 5, -20), SIGN_WOOD, M.Wood)
 		Build.sign(welcome, "Sakura Street\nlantern festival", Enum.NormalId.Left, { color = SIGN_TEXT, font = Build.SOFT })
-		for _, z in ipairs({ 86.6, 97.4 }) do
-			P(lobby, "SignPost", V(0.6, 7, 0.6), V(12, 3.5, z), DARK_WOOD, M.Wood)
+		for _, dz in ipairs({ -25.4, -14.6 }) do
+			P(lobby, "SignPost", V(0.6, 7, 0.6), SPAWN + V(12, 3.5, dz), DARK_WOOD, M.Wood)
 		end
-		Build.torii(lobby, V(0, 0, 86), 14, 15, "Sakura Street")
+		Build.torii(lobby, SPAWN + V(0, 0, -26), 14, 15, "Sakura Street")
 
 		-----------------------------------------------------------------
 		-- Main street + the paths to every area
 		-----------------------------------------------------------------
-		pathLine(paths, V(0, 0, 96), V(0, 0, 2), 8) -- spawn -> crossroads
-		pathLine(paths, V(0, 0, -22), V(0, 0, -72), 7) -- crossroads -> waiting rooms
-		pathLine(paths, V(-12, 0, -10), V(-72, 0, -10), 6) -- crossroads -> pond
-		pathLine(paths, V(12, 0, -10), V(90, 0, -10), 6) -- crossroads -> shrine
-		pathLine(paths, V(BREAK_ROOM.X, 0, -6), V(BREAK_ROOM.X, 0, BREAK_ROOM.Z - 13), 5) -- -> Break Room
-		pathLine(paths, V(-66, 0, -72), V(66, 0, -72), 6) -- the lawn in front of the waiting rooms
+		-- cobbles on the big paths, stepping stones on the small ones
+		pathLine(paths, SPAWN + V(0, 0, -15), CROSS + V(0, 0, 12), 8) -- spawn -> market street -> crossroads
+		pathLine(paths, CROSS + V(0, 0, -12), V(0, 0, LAWN_Z), 7) -- crossroads -> waiting rooms
+		pathLine(paths, CROSS + V(-12, 0, 0), POND + V(28, 0, 0), 6) -- crossroads -> pond
+		pathLine(paths, CROSS + V(12, 0, 0), SHRINE + V(-32, 0, 0), 6) -- crossroads -> shrine
+		pathLine(paths, V(BREAK_ROOM.X, 0, CROSS.Z + 3), V(BREAK_ROOM.X, 0, BREAK_ROOM.Z - 14), 4) -- -> Break Room
+		pathLine(paths, V(HUT_XS[1] - 6, 0, LAWN_Z), V(HUT_XS[4] + 6, 0, LAWN_Z), 6) -- the lawn in front of the waiting rooms
 		for _, x in ipairs(HUT_XS) do
-			pathLine(paths, V(x, 0, -72), V(x, 0, HUT_Z + 10), 4)
+			pathLine(paths, V(x, 0, LAWN_Z), V(x, 0, HUT_Z + 10), 4)
 		end
 		-- round the pond to both ends of the bridge
 		local pc = POND
@@ -3516,11 +3571,11 @@ local Lobby = (function()
 		pathLine(paths, pc + V(28, 0, 0), pc + V(20, 0, -23), 4)
 		pathLine(paths, pc + V(20, 0, -23), pc + V(0, 0, -23), 4)
 
-		-- signs where the paths split
-		postSign(lobby, V(-9, 0, -20), V(-20, 0, -10), "Koi Pond")
-		postSign(lobby, V(9, 0, -20), V(20, 0, -10), "Shrine")
-		postSign(lobby, V(BREAK_ROOM.X + 5, 0, -4), V(BREAK_ROOM.X + 5, 0, -14), "Break Room")
-		postSign(lobby, V(6, 0, -62), V(6, 0, -40), "Waiting Rooms")
+		-- signs only for the far places, where the paths leave the crossroads
+		-- (the Break Room is right there, so it needs no sign)
+		postSign(lobby, CROSS + V(-16, 0, -8), CROSS + V(-28, 0, 0), "Koi Pond")
+		postSign(lobby, CROSS + V(16, 0, -8), CROSS + V(28, 0, 0), "Shrine")
+		postSign(lobby, CROSS + V(7, 0, -16), CROSS + V(7, 0, 0), "Waiting Rooms")
 
 		-- the crossroads: a round paved plaza with the big tree in the middle
 		Build.cylinder(lobby, "CrossroadsPlaza", 0.5, 26, CROSS + V(0, -0.2, 0), STONE, M.Slate)
@@ -3537,27 +3592,27 @@ local Lobby = (function()
 		-- Market street: all stalls share the Sakura Goods look
 		-----------------------------------------------------------------
 		local function stallCF(side, z)
-			local pos = V(16 * side, 0, z)
+			local pos = V(STALL_X * side, 0, z)
 			return CFrame.lookAt(pos, pos + V(side, 0, 0)) -- front faces the street
 		end
-		local goodsCF = stallCF(-1, 70)
+		local goodsCF = stallCF(-1, STALL_ZS[1])
 		local _, goodsCounter = buildStall(lobby, goodsCF, { sign = "Sakura Goods", model = "SakuraGoods", items = COUNTER_ITEMS.goods, shelfItems = function(shop, shelves, w)
 			fillShelves(shop, shelves, w, { "jar", "plush", "box", "plush" }, { ROSE, CREAM, PEACH, SAGE, PLUM })
 		end })
 		refs.shopPrompt = Build.prompt(goodsCounter, "Browse", "Sakura Goods", 0, 10)
 		refs.shopkeeperSpot = { ground = at(goodsCF, 0, 0.5, -1.2), facing = at(goodsCF, 0, 0.5, 6) }
 
-		local _, premiumCounter = buildStall(lobby, stallCF(1, 70), { sign = "Premium", cloth = PLUM, items = COUNTER_ITEMS.premium, shelfItems = function(shop, shelves, w)
+		local _, premiumCounter = buildStall(lobby, stallCF(1, STALL_ZS[1]), { sign = "Premium", cloth = PLUM, items = COUNTER_ITEMS.premium, shelfItems = function(shop, shelves, w)
 			fillShelves(shop, shelves, w, { "box", "jar" }, { PLUM, ROSE, CREAM, GOLD })
 		end })
 		refs.premiumPrompt = Build.prompt(premiumCounter, "Browse", "Premium Passes", 0, 10)
 		Build.light(premiumCounter, 0.6, 10, Color3.fromRGB(255, 210, 225))
 
 		for _, snack in ipairs({
-			{ -1, 46, "Taiyaki", "taiyaki", { "bowl", "box" } },
-			{ 1, 46, "Dango", "dango", { "bowl", "jar" } },
-			{ -1, 22, "Ramune", "ramune", { "bottle", "box" } },
-			{ 1, 22, "Shaved Ice", "ice", { "bowl", "bottle" } },
+			{ -1, STALL_ZS[2], "Taiyaki", "taiyaki", { "bowl", "box" } },
+			{ 1, STALL_ZS[2], "Dango", "dango", { "bowl", "jar" } },
+			{ -1, STALL_ZS[3], "Ramune", "ramune", { "bottle", "box" } },
+			{ 1, STALL_ZS[3], "Shaved Ice", "ice", { "bowl", "bottle" } },
 		}) do
 			local _, counter = buildStall(lobby, stallCF(snack[1], snack[2]), { sign = snack[3], items = COUNTER_ITEMS[snack[4]], shelfItems = function(shop, shelves, w)
 				fillShelves(shop, shelves, w, snack[5], { ROSE, CREAM, PEACH, SAGE })
@@ -3566,18 +3621,18 @@ local Lobby = (function()
 		end
 
 		-- lantern strings across the street, plain cloth banners in the gaps between stalls
-		for _, z in ipairs({ 82, 58, 34, 8 }) do
-			for _, x in ipairs({ -9, 9 }) do
+		for _, z in ipairs({ STALL_ZS[1] + 14, STALL_ZS[1] - 15, STALL_ZS[2] - 15, STALL_ZS[3] - 15 }) do
+			for _, x in ipairs({ -10, 10 }) do
 				P(lobby, "StringPost", V(0.5, 13, 0.5), V(x, 6.5, z), DARK_WOOD, M.Wood)
 			end
-			Build.lanternString(lobby, V(-9, 13, z), V(9, 13, z), 7, LANTERNS)
+			Build.lanternString(lobby, V(-10, 13, z), V(10, 13, z), 7, LANTERNS)
 		end
-		for i, z in ipairs({ 80, 56, 32, 6 }) do
-			Build.nobori(lobby, V(-7, 0, z - 3), (i % 2 == 0) and ROSE or CREAM, { trim = WOOD, height = 11 })
-			Build.nobori(lobby, V(6, 0, z - 4), (i % 2 == 0) and CREAM or ROSE, { trim = DUSTY_ROSE, height = 10.5 })
+		for i, z in ipairs({ STALL_ZS[1] - 15, STALL_ZS[2] - 15, STALL_ZS[3] - 15 }) do
+			Build.nobori(lobby, V(-8, 0, z - 3), (i % 2 == 0) and ROSE or CREAM, { trim = WOOD, height = 11 })
+			Build.nobori(lobby, V(7, 0, z - 4), (i % 2 == 0) and CREAM or ROSE, { trim = DUSTY_ROSE, height = 10.5 })
 		end
-		for _, x in ipairs({ -40, 40 }) do -- a few along the side paths too
-			Build.nobori(lobby, V(x, 0, -15), ROSE, { trim = WOOD, height = 10 })
+		for _, x in ipairs({ -46, 46 }) do -- a few along the side paths too
+			Build.nobori(lobby, V(x, 0, CROSS.Z - 6), ROSE, { trim = WOOD, height = 10 })
 		end
 
 		-----------------------------------------------------------------
@@ -3591,32 +3646,38 @@ local Lobby = (function()
 		for i, hut in ipairs(HUTS) do
 			table.insert(refs.huts, buildHut(lobby, V(HUT_XS[i], 0, HUT_Z), hut[1], hut[2], i, Config))
 		end
-		Build.paperLantern(lobby, V(0, 7, -72), LANTERNS[1])
-		for _, x in ipairs({ -40, 0, 40 }) do
-			Build.stoneLantern(lobby, V(x, 0, -78))
+		Build.paperLantern(lobby, V(0, 7, LAWN_Z), LANTERNS[1])
+		for _, x in ipairs({ -52, 0, 52 }) do
+			Build.stoneLantern(lobby, V(x, 0, LAWN_Z - 7))
 		end
 
 		-- Trees: around the edges and between areas, never on a path
 		local treeSpots = {
-			V(-34, 0, 90), V(34, 0, 92), V(-48, 0, 124), V(46, 0, 128), V(-60, 0, 100), V(62, 0, 96),
-			V(-34, 0, 60), V(34, 0, 56), V(-36, 0, 28), V(30, 0, 70),
-			V(-44, 0, 10), V(-70, 0, 30), V(-128, 0, 30), V(-140, 0, -40), V(-60, 0, -40),
-			V(80, 0, 20), V(88, 0, -38), V(140, 0, 20), V(140, 0, -40), V(30, 0, -36),
-			V(-80, 0, -110), V(-40, 0, -120), V(0, 0, -122), V(40, 0, -120), V(80, 0, -110),
-			V(-100, 0, 70), V(100, 0, 64), V(-130, 0, 110), V(130, 0, 110),
+			-- around the spawn
+			V(-44, 0, 128), V(44, 0, 130), V(-60, 0, 170), V(58, 0, 174), V(-80, 0, 146), V(82, 0, 140),
+			-- behind the market stalls
+			V(-44, 0, 92), V(44, 0, 108), V(-46, 0, 62), V(36, 0, 74), V(-40, 0, 34),
+			-- around the pond and the west path
+			V(-56, 0, 34), V(-92, 0, 42), V(-186, 0, 50), V(-190, 0, -34), V(-86, 0, -26),
+			-- the east side, Break Room and shrine
+			V(104, 0, 66), V(104, 0, -22), V(194, 0, 52), V(194, 0, -30), V(42, 0, -24),
+			-- behind the waiting rooms
+			V(-110, 0, -140), V(-52, 0, -150), V(0, 0, -152), V(52, 0, -150), V(110, 0, -140),
+			-- far corners
+			V(-130, 0, 100), V(130, 0, 96), V(-170, 0, 150), V(170, 0, 150),
 		}
 		for i, pos in ipairs(treeSpots) do
 			Build.sakuraTree(lobby, pos, 1 + (i % 4) * 0.15, i * 17)
 		end
-		Build.fireflies(lobby, V(200, 12, 160), V(0, 6, 10), 14)
+		Build.fireflies(lobby, V(260, 12, 240), V(0, 6, 20), 18)
 
 		-- Glowing petals to collect (scattered on the grass, not inside buildings or water)
 		local keepOut = {
-			{ -24, 24, 15, 100 }, -- market street + stalls
-			{ -40, -22, 104, 120 }, { 24, 40, 102, 118 }, -- leaderboard, lantern fund
-			{ 32, 72, 6, 38 }, -- Break Room
-			{ 94, 136, -30, 12 }, -- shrine
-			{ -72, 72, -106, -86 }, -- waiting rooms
+			{ -30, 30, 28, 128 }, -- market street + stalls
+			{ -48, -24, 140, 162 }, { 26, 48, 138, 160 }, -- leaderboard, lantern fund
+			{ 50, 90, 30, 62 }, -- Break Room
+			{ 112, 192, -26, 46 }, -- shrine
+			{ -92, 92, -132, -106 }, -- waiting rooms
 		}
 		local function blocked(pos)
 			if inPond(POND, pos, -4) then
@@ -3634,7 +3695,7 @@ local Lobby = (function()
 		local count, tries = 0, 0
 		while count < 34 and tries < 2000 do
 			tries += 1
-			local pos = V(rng:NextNumber(-140, 140), 1.6, rng:NextNumber(-115, 140))
+			local pos = V(rng:NextNumber(-180, 180), 1.6, rng:NextNumber(-140, 175))
 			if not blocked(pos) then
 				count += 1
 				local petal = P(petalFolder, "Petal", V(1, 0.2, 1.4), CFrame.new(pos) * CFrame.Angles(math.rad(20), rng:NextNumber(0, 6), 0), Color3.fromRGB(255, 170, 200), M.Neon, { CanCollide = false, CastShadow = false })
@@ -3643,14 +3704,14 @@ local Lobby = (function()
 			end
 		end
 
-		Build.boundary(lobby, V(360, 60, 1), V(0, 30, 165))
-		Build.boundary(lobby, V(360, 60, 1), V(0, 30, -140))
-		Build.boundary(lobby, V(1, 60, 310), V(-170, 30, 12))
-		Build.boundary(lobby, V(1, 60, 310), V(170, 30, 12))
+		Build.boundary(lobby, V(420, 60, 1), V(0, 30, 200))
+		Build.boundary(lobby, V(420, 60, 1), V(0, 30, -170))
+		Build.boundary(lobby, V(1, 60, 370), V(-205, 30, 15))
+		Build.boundary(lobby, V(1, 60, 370), V(205, 30, 15))
 
 		spawnPeople(lobby, refs, StoryData, Config)
 
-		lobby:SetAttribute("CameraFocus", V(0, 10, 50))
+		lobby:SetAttribute("CameraFocus", V(0, 10, 80))
 		lobby:SetAttribute("SpawnPoint", SPAWN + V(0, 3, 0)) -- the title screen films around this spot
 		refs.model = lobby
 		refs.spawn = CFrame.lookAt(SPAWN + V(0, 3, 0), SPAWN + V(0, 3, -30))
@@ -3771,6 +3832,12 @@ local Config = (function()
 		mochiPiece = "", -- "Mochi Catch: mochi"          128 x 128, transparent background
 		basketPiece = "", -- "Mochi Catch: basket"       256 x 128, transparent background
 		arcadeBackdrop = "", -- "Mochi Catch: background" 1024 x 768
+
+		-- Screens
+		dialogueBox = "", -- "Dialogue box"   600 x 200 PNG. It stretches like a 9-slice: keep the
+		--                    outer 48 px on every side for the corners and edges, and keep the
+		--                    middle plain (that part stretches). Leave room for text inside.
+		endingCard = "", -- "Ending picture"  1600 x 900 (16:9), the big picture on the ending card
 	}
 
 	---------------------------------------------------------------------
@@ -4038,6 +4105,7 @@ local function giveSnack(player, item)
 		return
 	end
 	local tool = Build.make("Tool", { Name = item, CanBeDropped = false, ToolTip = "Click to eat" })
+	tool:SetAttribute("LobbySnack", true)
 	SNACK_LOOKS[item](tool)
 	local bites = 3
 	tool.Activated:Connect(function()
@@ -4287,13 +4355,19 @@ end
 
 local function sendHUD(session)
 	local d = session.data
-	local order = session.currentOrder and StoryData.Menu[session.currentOrder]
+	local orders = {}
+	for _, entry in ipairs(session.queue or {}) do
+		if not entry.served then
+			local info = StoryData.Menu[entry.order]
+			table.insert(orders, { label = info and info.label or entry.order, name = entry.name })
+		end
+	end
 	for _, player in ipairs(session.players) do
 		local holding = session.holding[player] and StoryData.Menu[session.holding[player]]
 		HUDRemote:FireClient(player, {
 			coins = d.coins,
 			day = d.day,
-			order = order and order.label or nil,
+			orders = orders,
 			holding = holding and holding.label or nil,
 			objective = session.objective,
 			timer = session.timer,
@@ -4325,11 +4399,56 @@ local function teleportPlayer(player, cframe)
 	end
 end
 
+-- Lobby snacks stay in the lobby: they are put away when you go to the café
+-- and handed back when you come home.
+local stashedSnacks = {} -- player -> { tools }
+local function stashSnacks(player)
+	local list = stashedSnacks[player] or {}
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid:UnequipTools()
+	end
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	for _, holder in ipairs({ backpack, character }) do
+		if holder then
+			for _, tool in ipairs(holder:GetChildren()) do
+				if tool:IsA("Tool") and tool:GetAttribute("LobbySnack") then
+					tool.Parent = nil
+					table.insert(list, tool)
+				end
+			end
+		end
+	end
+	stashedSnacks[player] = list
+	if #list > 0 then
+		print("[MochiMoon] Put away " .. #list .. " lobby snack(s) for " .. player.Name)
+	end
+end
+local function unstashSnacks(player)
+	local list = stashedSnacks[player]
+	stashedSnacks[player] = nil
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	if not list or not backpack then
+		return
+	end
+	for _, tool in ipairs(list) do
+		tool.Parent = backpack
+	end
+	if #list > 0 then
+		print("[MochiMoon] Gave back " .. #list .. " lobby snack(s) to " .. player.Name)
+	end
+end
+Players.PlayerRemoving:Connect(function(player)
+	stashedSnacks[player] = nil
+end)
+
 local function teleportAll(session, cframe)
 	local count = #session.players
 	print("[MochiMoon] Teleporting " .. count .. " player(s) to café world #" .. tostring(session.slot))
 	for i, player in ipairs(session.players) do
 		local sideways = (i - (count + 1) / 2) * 3.5
+		stashSnacks(player)
 		teleportPlayer(player, cframe * CFrame.new(sideways, 0, 0))
 	end
 end
@@ -4549,26 +4668,39 @@ local function connectCafe(session)
 	end
 
 	world.counterPrompt.Triggered:Connect(function(player)
-		if not inSession(session, player) or not session.currentOrder then
+		if not inSession(session, player) or busy[player] then
 			return
 		end
-		local order = StoryData.Menu[session.currentOrder]
 		local holding = session.holding[player]
-		if busy[player] then
+		local waiting = {}
+		for _, entry in ipairs(session.queue or {}) do
+			if not entry.served then
+				table.insert(waiting, entry)
+			end
+		end
+		if #waiting == 0 then
 			return
 		end
-		if holding == session.currentOrder then
-			if not useHands(player, "serve", order) or session.served or session.currentOrder == nil or session.holding[player] ~= holding then
+		local match
+		for _, entry in ipairs(waiting) do
+			if entry.order == holding then
+				match = entry
+				break
+			end
+		end
+		if match then
+			if not useHands(player, "serve", StoryData.Menu[match.order]) or match.served or session.holding[player] ~= holding then
 				return
 			end
+			print("[MochiMoon] " .. player.Name .. " served " .. match.order .. " to " .. match.name)
 			session.holding[player] = nil
-			session.servedBy = player
-			session.served = true
+			match.servedBy = player
+			match.served = true
 			sendHUD(session)
 		elseif holding then
-			whisper(player, "Oops, they ordered " .. order.label .. ".")
+			whisper(player, "Nobody ordered that. Check your tickets.")
 		else
-			whisper(player, "Make the order first at a station behind the counter!")
+			whisper(player, "Make an order first at a station behind the counter!")
 		end
 	end)
 
@@ -4634,25 +4766,35 @@ local function availableItems(session)
 	return list
 end
 
-local function serveCustomer(session)
-	local world = session.world
-	local items = availableItems(session)
-	local order = items[math.random(#items)]
-	local info = StoryData.Menu[order]
+-- Up to three customers wait side by side at the counter, each with an order.
+local COUNTER_SPOTS = { 0, -5.5, 5.5 }
 
-	local npc = CafeWorld.makeCharacter(CUSTOMER_NAMES[math.random(#CUSTOMER_NAMES)], "customer", world.customerDoor, Vector3.new(0, 0, -1), world.npcFolder, OUTFITS[math.random(#OUTFITS)])
-	CafeWorld.walkTo(npc, world.customerSpot, 14)
+local function freeSpot(session)
+	for index in ipairs(COUNTER_SPOTS) do
+		local used = false
+		for _, entry in ipairs(session.queue) do
+			if entry.spot == index then
+				used = true
+			end
+		end
+		if not used then
+			return index
+		end
+	end
+	return nil
+end
+
+local function runCustomer(session, entry)
+	local world = session.world
+	local info = StoryData.Menu[entry.order]
+	local npc = CafeWorld.makeCharacter(entry.name, "customer", world.customerDoor, Vector3.new(0, 0, -1), world.npcFolder, OUTFITS[math.random(#OUTFITS)])
+	CafeWorld.walkTo(npc, world.customerSpot + Vector3.new(COUNTER_SPOTS[entry.spot], 0, 0), 14)
 	CafeWorld.face(npc, Vector3.new(0, 0, -1))
 	CafeWorld.setBubble(npc, info.label)
 
-	session.currentOrder = order
-	session.served = false
-	setObjective(session, "Make a " .. info.label .. " and serve it at the counter")
-
-	while alive(session) and not session.served do
+	while alive(session) and not entry.served do
 		task.wait(0.2)
 	end
-	session.currentOrder = nil
 	if not alive(session) then
 		return
 	end
@@ -4663,15 +4805,42 @@ local function serveCustomer(session)
 	end
 	local earned = info.price + tip
 	session.data.coins += earned
-	local server = session.servedBy
+	local server = entry.servedBy
 	effectAll(session, "popup", "+" .. earned .. " coins" .. ((#session.players > 1 and server) and ("  ·  served by " .. server.DisplayName) or ""))
-	setObjective(session, "Waiting for the next customer...")
 
 	CafeWorld.setBubble(npc, "thank you!")
 	task.wait(0.8)
+	local index = table.find(session.queue, entry)
+	if index then
+		table.remove(session.queue, index)
+	end
+	sendHUD(session)
 	CafeWorld.walkTo(npc, world.customerDoor, 14)
 	npc:Destroy()
-	task.wait(1)
+end
+
+local function addCustomer(session)
+	local items = availableItems(session)
+	local entry = {
+		order = items[math.random(#items)],
+		name = CUSTOMER_NAMES[math.random(#CUSTOMER_NAMES)],
+		spot = freeSpot(session),
+		served = false,
+	}
+	table.insert(session.queue, entry)
+	print("[MochiMoon] Customer " .. entry.name .. " ordered " .. entry.order)
+	sendHUD(session)
+	task.spawn(function()
+		local ok, err = pcall(runCustomer, session, entry)
+		if not ok then
+			warn("[MochiMoon] Customer FAILED: " .. tostring(err))
+			local index = table.find(session.queue, entry)
+			if index then
+				table.remove(session.queue, index)
+			end
+		end
+	end)
+	return entry
 end
 
 local function runSpecialCustomer(session, special)
@@ -4684,7 +4853,6 @@ local function runSpecialCustomer(session, special)
 	CafeWorld.walkTo(npc, world.customerSpot, 18)
 	CafeWorld.face(npc, Vector3.new(0, 0, -1))
 	CafeWorld.setBubble(npc, "...")
-	setObjective(session, "A customer is waiting...")
 	runDialogue(session, special.lines)
 	CafeWorld.setBubble(npc, "")
 	if humanoid then
@@ -4734,14 +4902,39 @@ local function runDay(session)
 		end
 	end)
 	local customers = dayInfo.customers + math.max(0, #session.players - 1)
+	session.queue = {}
+	setObjective(session, nil) -- the order tickets on the side say what to do
 	for i = 1, customers do
 		if not alive(session) then
 			return
 		end
 		if dayInfo.special and dayInfo.special.at == i then
+			-- the strange visitor comes in when the café is quiet
+			while alive(session) and #session.queue > 0 do
+				task.wait(0.3)
+			end
+			if not alive(session) then
+				return
+			end
 			runSpecialCustomer(session, dayInfo.special)
 		end
-		serveCustomer(session)
+		while alive(session) and not freeSpot(session) do
+			task.wait(0.3)
+		end
+		if not alive(session) then
+			return
+		end
+		addCustomer(session)
+		-- the next one wanders in a little later (sooner if the counter is empty)
+		local gap = math.random(9, 15)
+		local waited = 0
+		while alive(session) and waited < gap and #session.queue > 0 do
+			waited += task.wait(0.3)
+		end
+		task.wait(1)
+	end
+	while alive(session) and #session.queue > 0 do
+		task.wait(0.3)
 	end
 	session.shiftActive = false
 	session.holding = {}
@@ -4836,7 +5029,6 @@ local function playEnding(session, endingId)
 	local ending = StoryData.Endings[endingId]
 	runDialogue(session, ending.lines)
 	effectAll(session, "music", "ending")
-	effectAll(session, "ending", { ending.kind, ending.title })
 	for _, player in ipairs(session.players) do
 		local profile = profiles[player]
 		if profile then
@@ -4849,35 +5041,40 @@ local function playEnding(session, endingId)
 		end
 	end
 	session.finished = true
-	for _, player in ipairs(session.players) do
-		local reward = 25 + math.floor(session.data.coins / 5) + ((endingId == "good") and 25 or 0)
-		task.delay(6, function()
-			if player.Parent then
-				addPetals(player, reward, "for finishing the story")
-			end
-		end)
-	end
-	task.wait(5)
 
-	local stillReading = #session.players
-	for _, player in ipairs(session.players) do
-		local found = 0
-		for _ in pairs(profiles[player] and profiles[player].endings or {}) do
-			found += 1
-		end
-		task.spawn(function()
-			runDialogue(session, {
-				{ speaker = "Mochi Moon Café", text = "Thank you for playing Mochi Moon Café." },
-				{ speaker = "Mochi Moon Café", text = "Endings found: " .. found .. "/" .. #StoryData.EndingOrder .. "\nYour choices change the ending. Try again?" },
-			}, { player })
-			stillReading -= 1
-			if player.Parent then
-				EffectRemote:FireClient(player, "rewardsDot", true)
+	-- the full-screen ending card; wait until everyone presses Continue (or 40s)
+	dialogueCounter += 1
+	local id = dialogueCounter
+	local responses = {}
+	pendingDialogues[id] = responses
+	local card = {
+		id = id,
+		kind = ending.kind,
+		title = ending.title,
+		number = table.find(StoryData.EndingOrder, endingId) or 1,
+		total = #StoryData.EndingOrder,
+		line = ending.line or "",
+	}
+	print("[MochiMoon] Showing ending card: " .. ending.title .. " (" .. card.number .. " of " .. card.total .. ")")
+	effectAll(session, "ending", card)
+	local waited = 0
+	while waited < 40 do
+		local everyone = true
+		for _, player in ipairs(session.players) do
+			if player.Parent and responses[player] == nil then
+				everyone = false
 			end
-		end)
+		end
+		if everyone then
+			break
+		end
+		waited += task.wait(0.3)
 	end
-	while alive(session) and stillReading > 0 do
-		task.wait(0.3)
+	pendingDialogues[id] = nil
+	for _, player in ipairs(session.players) do
+		if player.Parent then
+			EffectRemote:FireClient(player, "rewardsDot", true)
+		end
 	end
 end
 
@@ -4885,7 +5082,7 @@ local function runEscape(session)
 	local d = session.data
 	local world = session.world
 	session.escape = {}
-	session.currentOrder = nil
+	session.queue = {}
 	session.holding = {}
 	session.timer = nil
 
@@ -4993,6 +5190,7 @@ local function returnToLobby(player)
 	recordRun(player, sessionOf[player])
 	sessionOf[player] = nil
 	teleportPlayer(player, LobbyWorld.spawn)
+	unstashSnacks(player)
 	HUDRemote:FireClient(player, { hidden = true })
 	EffectRemote:FireClient(player, "lighting", "lobby")
 	sendProfile(player)
@@ -5806,6 +6004,8 @@ local ART_SIZES = {
 	mochiPiece = "128 x 128",
 	basketPiece = "256 x 128",
 	arcadeBackdrop = "1024 x 768",
+	dialogueBox = "600 x 200 (9-slice: keep 48 px corners)",
+	endingCard = "1600 x 900",
 }
 
 local Players = game:GetService("Players")
@@ -5816,6 +6016,21 @@ local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local MarketplaceService = game:GetService("MarketplaceService")
+local StarterGui = game:GetService("StarterGui")
+
+-- The Roblox hotbar (your lobby snacks) hides while the dialogue box or the
+-- waiting card is open, so it never sits on top of them.
+local hotbarBlocks = {}
+local function blockHotbar(reason, on)
+	hotbarBlocks[reason] = on and true or nil
+	local show = next(hotbarBlocks) == nil
+	local ok = pcall(function()
+		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, show)
+	end)
+	if not ok then
+		warn("[MochiMoon] Could not " .. (show and "show" or "hide") .. " the hotbar")
+	end
+end
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
@@ -5894,16 +6109,14 @@ local function screen(name, order, enabled)
 end
 
 -- The little name tab that sits on the top-left corner of boxes and panels.
--- Slightly crooked, with a thin wine-red thread under the name: the one small
--- "off" detail that shows up everywhere in the game.
-local THREAD = Color3.fromRGB(150, 40, 70)
+-- Soft pink, slightly crooked (the small "off" detail that shows up everywhere).
+local TAB_PINK = Color3.fromRGB(234, 196, 200)
+local TAB_INK = Color3.fromRGB(96, 66, 52)
 local function makeTab(parent, label)
-	local tab = box(parent, { Name = "NameTab", Size = UDim2.fromOffset(0, 38), AutomaticSize = Enum.AutomaticSize.X, Position = UDim2.fromOffset(26, -24), Rotation = -2, BackgroundColor3 = Color3.fromRGB(58, 38, 62), ZIndex = 4 })
-	corner(tab, 14)
-	stroke(tab, BLUSH, 1.5, 0.6)
-	make("UIPadding", { PaddingLeft = UDim.new(0, 20), PaddingRight = UDim.new(0, 20) }, tab)
-	local label_ = text(tab, { Size = UDim2.fromOffset(0, 38), AutomaticSize = Enum.AutomaticSize.X, TextScaled = false, TextSize = 20, FontFace = F_HEAVY, TextColor3 = BLUSH, Text = label, ZIndex = 5 })
-	box(tab, { Size = UDim2.new(1, 6, 0, 2), Position = UDim2.new(0, -3, 1, -8), Rotation = 1.5, BackgroundColor3 = THREAD, BackgroundTransparency = 0.15, ZIndex = 5 })
+	local tab = box(parent, { Name = "NameTab", Size = UDim2.fromOffset(0, 36), AutomaticSize = Enum.AutomaticSize.X, Position = UDim2.fromOffset(26, -22), Rotation = -2, BackgroundColor3 = TAB_PINK, ZIndex = 4 })
+	corner(tab, 12)
+	make("UIPadding", { PaddingLeft = UDim.new(0, 18), PaddingRight = UDim.new(0, 18) }, tab)
+	local label_ = text(tab, { Size = UDim2.fromOffset(0, 36), AutomaticSize = Enum.AutomaticSize.X, TextScaled = false, TextSize = 20, FontFace = F_HEAVY, TextColor3 = TAB_INK, Text = label, ZIndex = 5 })
 	return tab, label_
 end
 
@@ -5912,6 +6125,10 @@ end
 local artSlots = {}
 local function refreshArtSlot(slot)
 	local id = ART[slot.key] or ""
+	if slot.refresh then
+		slot.refresh(id)
+		return
+	end
 	slot.gui.Image = (id ~= "") and ("rbxassetid://" .. id) or ""
 	slot.gui.BackgroundTransparency = (id ~= "") and 1 or 0
 	slot.placeholder.Visible = id == ""
@@ -6781,9 +6998,44 @@ runSection("HUD", function()
 	local objectiveScale = autoScale(objectivePill)
 	local objectiveLabel = pillLabel(objectivePill, 40, 20)
 
-	local orderPill = pill(hudGui, { Size = UDim2.fromOffset(0, 34), AutomaticSize = Enum.AutomaticSize.X, Position = UDim2.fromOffset(18, 106), Visible = false })
-	autoScale(orderPill)
-	local orderLabel = pillLabel(orderPill, 34, 17)
+	-- Order tickets: one small paper slip per waiting customer, down the left side.
+	-- The slip for the drink in your hands gets a "ready" stamp.
+	local TICKET_PAPER = Color3.fromRGB(250, 242, 228)
+	local TICKET_INK = Color3.fromRGB(110, 74, 58)
+	local TICKET_PINK = Color3.fromRGB(214, 160, 168)
+	local ticketHolder = box(hudGui, { Name = "OrderTickets", Size = UDim2.fromOffset(210, 300), Position = UDim2.fromOffset(18, 112), BackgroundTransparency = 1 })
+	autoScale(ticketHolder)
+	make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, ticketHolder)
+	local tickets = {}
+	local function makeTicket(index)
+		local slip = box(ticketHolder, { Name = "Ticket" .. index, Size = UDim2.fromOffset(196, 58), BackgroundColor3 = TICKET_PAPER, LayoutOrder = index, Rotation = (index % 2 == 0) and 1 or -1 })
+		corner(slip, 6)
+		stroke(slip, Color3.fromRGB(205, 178, 150), 1.5, 0)
+		box(slip, { Size = UDim2.new(0, 6, 1, -12), Position = UDim2.fromOffset(8, 6), BackgroundColor3 = TICKET_PINK })
+		local forWho = text(slip, { Size = UDim2.new(1, -30, 0, 16), Position = UDim2.fromOffset(22, 6), TextScaled = false, TextSize = 14, FontFace = F_SEMI, TextColor3 = TICKET_PINK, TextXAlignment = Enum.TextXAlignment.Left })
+		local what = text(slip, { Size = UDim2.new(1, -30, 0, 24), Position = UDim2.fromOffset(22, 24), TextScaled = false, TextSize = 20, FontFace = F_HEAVY, TextColor3 = TICKET_INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd })
+		local ready = text(slip, { Size = UDim2.fromOffset(56, 20), Position = UDim2.new(1, -8, 0, 6), AnchorPoint = Vector2.new(1, 0), TextScaled = false, TextSize = 13, FontFace = F_HEAVY, TextColor3 = Color3.fromRGB(120, 150, 110), Text = "ready", Visible = false })
+		return { slip = slip, forWho = forWho, what = what, ready = ready }
+	end
+	local lastTicketCount = 0
+	local function showTickets(orders, holding)
+		orders = orders or {}
+		for i, order in ipairs(orders) do
+			local t = tickets[i] or makeTicket(i)
+			tickets[i] = t
+			t.slip.Visible = true
+			t.forWho.Text = "for " .. tostring(order.name or "a customer")
+			t.what.Text = tostring(order.label)
+			t.ready.Visible = holding ~= nil and holding == order.label
+		end
+		for i = #orders + 1, #tickets do
+			tickets[i].slip.Visible = false
+		end
+		if #orders ~= lastTicketCount then
+			print("[MochiMoon] Order tickets on screen: " .. #orders)
+			lastTicketCount = #orders
+		end
+	end
 
 	local timerPill = pill(hudGui, { Size = UDim2.fromOffset(120, 44), Position = UDim2.new(1, -18, 0, 58), AnchorPoint = Vector2.new(1, 0), BackgroundColor3 = Color3.fromRGB(42, 12, 20), Visible = false })
 	autoScale(timerPill)
@@ -6816,15 +7068,7 @@ runSection("HUD", function()
 				tween(objectiveScale, 0.5, { Scale = currentScale() }, Enum.EasingStyle.Back)
 			end
 		end
-		local lines = {}
-		if state.order then
-			table.insert(lines, soft("order  ") .. state.order)
-		end
-		if state.holding then
-			table.insert(lines, soft("holding  ") .. state.holding)
-		end
-		orderPill.Visible = #lines > 0
-		orderLabel.Text = table.concat(lines, "      ")
+		showTickets(state.orders, state.holding)
 		Hands.setHolding(state.holding ~= nil)
 		if state.timer then
 			timerPill.Visible = true
@@ -6846,13 +7090,14 @@ runSection("Waiting room UI", function()
 	waitGui = screen("MochiWaiting", 3, false)
 	local waitHolder = box(waitGui, { Size = UDim2.fromOffset(400, 96), Position = UDim2.new(0.5, 0, 1, -36), AnchorPoint = Vector2.new(0.5, 1), BackgroundTransparency = 1 })
 	autoScale(waitHolder)
-	local waitCard = pill(waitHolder, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 0.18 }, 24)
-	stroke(waitCard, BLUSH, 1.5, 0.75)
+	local waitCard = box(waitHolder, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(250, 242, 228), BackgroundTransparency = 0.03 })
+	corner(waitCard, 18)
+	stroke(waitCard, Color3.fromRGB(196, 160, 128), 2, 0)
 	local _, waitTitle = makeTab(waitHolder, "Table for Two")
-	local waitInfo = text(waitCard, { Size = UDim2.new(1, -48, 0, 22), Position = UDim2.fromOffset(24, 28), TextScaled = false, TextSize = 18, FontFace = F_SEMI, TextXAlignment = Enum.TextXAlignment.Left, Text = "" })
-	local waitBarBack = box(waitCard, { Size = UDim2.new(1, -48, 0, 5), Position = UDim2.fromOffset(24, 66), BackgroundColor3 = Color3.fromRGB(90, 70, 90) })
+	local waitInfo = text(waitCard, { Size = UDim2.new(1, -48, 0, 22), Position = UDim2.fromOffset(24, 28), TextScaled = false, TextSize = 18, FontFace = F_SEMI, TextColor3 = TAB_INK, TextXAlignment = Enum.TextXAlignment.Left, Text = "" })
+	local waitBarBack = box(waitCard, { Size = UDim2.new(1, -48, 0, 5), Position = UDim2.fromOffset(24, 66), BackgroundColor3 = Color3.fromRGB(226, 210, 192) })
 	corner(waitBarBack)
-	local waitBar = box(waitBarBack, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = BLUSH })
+	local waitBar = box(waitBarBack, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(214, 150, 160) })
 	corner(waitBar)
 	local NUMBER_WORDS = { "One", "Two", "Three", "Four", "Five" }
 
@@ -6862,12 +7107,14 @@ runSection("Waiting room UI", function()
 				print("[MochiMoon] Waiting card hidden")
 			end
 			waitGui.Enabled = false
+			blockHotbar("waiting", false)
 			return
 		end
 		if not waitGui.Enabled then
 			print("[MochiMoon] Waiting card shown: Table for " .. tostring(status.capacity))
 		end
 		waitGui.Enabled = true
+		blockHotbar("waiting", true)
 		waitTitle.Text = "Table for " .. (NUMBER_WORDS[status.capacity] or tostring(status.capacity))
 		if status.full then
 			waitInfo.Text = "this table is full, try another one"
@@ -7036,8 +7283,10 @@ runSection("Dialogue box", function()
 	local TextService = game:GetService("TextService")
 
 	local THEMES = {
-		cute = { bg = PILL, bgT = 0.18, tab = Color3.fromRGB(58, 38, 62), text = CREAM, accent = BLUSH, button = PILL, buttonText = CREAM, thread = Color3.fromRGB(150, 40, 70) },
-		dark = { bg = Color3.fromRGB(16, 8, 12), bgT = 0.1, tab = Color3.fromRGB(44, 14, 22), text = Color3.fromRGB(240, 212, 220), accent = Color3.fromRGB(220, 90, 110), button = Color3.fromRGB(40, 12, 20), buttonText = Color3.fromRGB(255, 205, 215), thread = Color3.fromRGB(190, 40, 60) },
+		-- cream paper, warm wood edge, soft brown writing
+		cute = { bg = Color3.fromRGB(250, 242, 228), bgT = 0.03, text = Color3.fromRGB(96, 66, 52), narration = Color3.fromRGB(146, 116, 102), accent = Color3.fromRGB(196, 160, 128), arrow = Color3.fromRGB(214, 150, 160), button = Color3.fromRGB(250, 242, 228), buttonText = Color3.fromRGB(96, 66, 52), art = Color3.new(1, 1, 1), dark = false },
+		-- the same box after dark (story scenes and the bad endings)
+		dark = { bg = Color3.fromRGB(26, 18, 22), bgT = 0.06, text = Color3.fromRGB(236, 214, 216), narration = Color3.fromRGB(196, 172, 178), accent = Color3.fromRGB(110, 70, 78), arrow = Color3.fromRGB(214, 150, 160), button = Color3.fromRGB(36, 24, 30), buttonText = Color3.fromRGB(240, 214, 218), art = Color3.fromRGB(96, 80, 86), dark = true },
 	}
 	theme = THEMES.cute
 
@@ -7077,26 +7326,43 @@ runSection("Dialogue box", function()
 	local clickCatcher = make("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 1 }, dialogueGui)
 	local dialogHolder = box(dialogueGui, { Size = UDim2.fromOffset(BOX_WIDTH, MIN_HEIGHT), Position = UDim2.new(0.5, 0, 1, -30), AnchorPoint = Vector2.new(0.5, 1), BackgroundTransparency = 1, ZIndex = 2 })
 	autoScale(dialogHolder)
-	local dialogBox = box(dialogHolder, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = PILL, ZIndex = 2 })
-	corner(dialogBox, 24)
-	local boxStroke = stroke(dialogBox, BLUSH, 1.5, 0.75)
+	local dialogBox = box(dialogHolder, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = THEMES.cute.bg, ZIndex = 2 })
+	corner(dialogBox, 18)
+	local boxStroke = stroke(dialogBox, THEMES.cute.accent, 2, 0)
+	-- ART.dialogueBox: your own box picture. It stretches like a 9-slice:
+	-- the 48 px corners stay sharp, the middle stretches to fit the text.
+	local boxArt = make("ImageLabel", { Name = "DialogueBoxArt", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Slice, SliceCenter = Rect.new(48, 48, 552, 152), Visible = false, ZIndex = 2 }, dialogBox)
+	local boxArtOn = false
+	local function boxBackgroundT()
+		return boxArtOn and 1 or theme.bgT
+	end
+	artSlots.dialogueBox = artSlots.dialogueBox or {}
+	table.insert(artSlots.dialogueBox, { key = "dialogueBox", refresh = function(id)
+		boxArtOn = id ~= ""
+		boxArt.Image = boxArtOn and ("rbxassetid://" .. id) or ""
+		boxArt.Visible = boxArtOn
+		boxStroke.Enabled = not boxArtOn
+		dialogBox.BackgroundTransparency = boxBackgroundT()
+		if boxArtOn then
+			print("[MochiMoon] Dialogue box uses your picture (ART.dialogueBox)")
+		end
+	end })
 
 	-- the name tab: its own little pill sitting on the top-left corner, slightly crooked
-	local nameTab = box(dialogHolder, { Size = UDim2.fromOffset(0, 38), AutomaticSize = Enum.AutomaticSize.X, Position = UDim2.fromOffset(26, -24), Rotation = -2, BackgroundColor3 = THEMES.cute.tab, ZIndex = 4 })
-	corner(nameTab, 14)
-	stroke(nameTab, BLUSH, 1.5, 0.6)
-	make("UIPadding", { PaddingLeft = UDim.new(0, 20), PaddingRight = UDim.new(0, 20) }, nameTab)
-	local nameText = text(nameTab, { Size = UDim2.fromOffset(0, 38), AutomaticSize = Enum.AutomaticSize.X, TextScaled = false, TextSize = 20, FontFace = F_HEAVY, ZIndex = 5 })
-	-- the "slightly off" detail: a thin wine-red thread stitched under the name, not quite straight
-	local nameThread = box(nameTab, { Size = UDim2.new(1, 6, 0, 2), Position = UDim2.new(0, -3, 1, -8), Rotation = 1.5, BackgroundColor3 = THEMES.cute.thread, BackgroundTransparency = 0.15, ZIndex = 5 })
+	local nameTab = box(dialogHolder, { Size = UDim2.fromOffset(0, 36), AutomaticSize = Enum.AutomaticSize.X, Position = UDim2.fromOffset(28, -20), Rotation = -2, BackgroundColor3 = TAB_PINK, ZIndex = 4 })
+	corner(nameTab, 12)
+	make("UIPadding", { PaddingLeft = UDim.new(0, 18), PaddingRight = UDim.new(0, 18) }, nameTab)
+	local nameText = text(nameTab, { Size = UDim2.fromOffset(0, 36), AutomaticSize = Enum.AutomaticSize.X, TextScaled = false, TextSize = 20, FontFace = F_HEAVY, TextColor3 = TAB_INK, ZIndex = 5 })
 
 	local bodyText = text(dialogBox, { Size = UDim2.new(1, -PAD_X * 2, 1, -(PAD_TOP + PAD_BOTTOM)), Position = UDim2.fromOffset(PAD_X, PAD_TOP), TextScaled = false, TextSize = TEXT_SIZE, FontFace = F_SEMI, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, LineHeight = 1.15, ZIndex = 3 })
 
 	-- the little bouncing arrow (two short bars making a "v"), instead of "tap to continue"
 	arrow = box(dialogBox, { Size = UDim2.fromOffset(22, 14), Position = UDim2.new(1, -26, 1, -16), AnchorPoint = Vector2.new(1, 1), BackgroundTransparency = 1, Visible = false, ZIndex = 4 })
+	local arrowBars = {}
 	for _, side in ipairs({ -1, 1 }) do
-		local bar = box(arrow, { Size = UDim2.fromOffset(13, 3), Position = UDim2.new(0.5, side * 4.5, 0.5, 0), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = side * -38, BackgroundColor3 = BLUSH, ZIndex = 4 })
+		local bar = box(arrow, { Size = UDim2.fromOffset(13, 3), Position = UDim2.new(0.5, side * 4.5, 0.5, 0), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = side * -38, BackgroundColor3 = THEMES.cute.arrow, ZIndex = 4 })
 		corner(bar)
+		table.insert(arrowBars, bar)
 	end
 	RunService.RenderStepped:Connect(function()
 		if arrow.Visible then
@@ -7112,11 +7378,13 @@ runSection("Dialogue box", function()
 	applyTheme = function(name)
 		theme = THEMES[name] or THEMES.cute
 		dialogBox.BackgroundColor3 = theme.bg
-		dialogBox.BackgroundTransparency = theme.bgT
-		nameTab.BackgroundColor3 = theme.tab
-		nameThread.BackgroundColor3 = theme.thread
+		dialogBox.BackgroundTransparency = boxBackgroundT()
 		bodyText.TextColor3 = theme.text
 		boxStroke.Color = theme.accent
+		boxArt.ImageColor3 = theme.art
+		for _, bar in ipairs(arrowBars) do
+			bar.BackgroundColor3 = theme.arrow
+		end
 	end
 	applyTheme("cute")
 
@@ -7148,12 +7416,13 @@ runSection("Dialogue box", function()
 			return
 		end
 		needMouse("dialogue", on)
+		blockHotbar("dialogue", on)
 		if on then
 			dialogueGui.Enabled = true
 			dialogHolder.Position = UDim2.new(0.5, 0, 1, 20)
 			dialogBox.BackgroundTransparency = 1
 			tween(dialogHolder, 0.45, { Position = UDim2.new(0.5, 0, 1, -30) }, Enum.EasingStyle.Quint)
-			tween(dialogBox, 0.45, { BackgroundTransparency = theme.bgT }, Enum.EasingStyle.Quint)
+			tween(dialogBox, 0.45, { BackgroundTransparency = boxBackgroundT() }, Enum.EasingStyle.Quint)
 		else
 			dialogueGui.Enabled = false
 		end
@@ -7213,12 +7482,12 @@ runSection("Dialogue box", function()
 		local picked = Instance.new("BindableEvent")
 		for i, choiceText in ipairs(choices) do
 			local b = make("TextButton", { Size = UDim2.new(1, 0, 0, 48), BackgroundColor3 = theme.button, BackgroundTransparency = 1, AutoButtonColor = false, FontFace = F_BOLD, TextSize = 19, TextColor3 = theme.buttonText, TextTransparency = 1, Text = fillName(choiceText), LayoutOrder = i, ZIndex = 11 }, choiceFrame)
-			corner(b, 16)
-			local line = stroke(b, theme.accent, 1.5, 1)
+			corner(b, 14)
+			local line = stroke(b, theme.accent, 2, 0.4)
 			make("UIPadding", { PaddingLeft = UDim.new(0, 20), PaddingRight = UDim.new(0, 20) }, b)
 			local s = make("UIScale", { Scale = 0.92 }, b)
 			task.delay(i * 0.08, function()
-				tween(b, 0.35, { BackgroundTransparency = PILL_T, TextTransparency = 0 })
+				tween(b, 0.35, { BackgroundTransparency = theme.bgT, TextTransparency = 0 })
 				tween(s, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
 			end)
 			b.MouseEnter:Connect(function()
@@ -7227,7 +7496,7 @@ runSection("Dialogue box", function()
 				tween(s, 0.2, { Scale = 1.03 })
 			end)
 			b.MouseLeave:Connect(function()
-				tween(line, 0.2, { Transparency = 1 })
+				tween(line, 0.2, { Transparency = 0.4 })
 				tween(s, 0.2, { Scale = 1 })
 			end)
 			b.Activated:Connect(function()
@@ -7248,11 +7517,18 @@ runSection("Dialogue box", function()
 		nameTab.Visible = speaker ~= nil
 		if speaker then
 			nameText.Text = speaker.name
-			nameText.TextColor3 = speaker.color
+			-- each person's tab is a soft wash of their colour; the writing stays brown
+			if theme.dark then
+				nameTab.BackgroundColor3 = Color3.fromRGB(52, 36, 42)
+				nameText.TextColor3 = speaker.color
+			else
+				nameTab.BackgroundColor3 = speaker.color:Lerp(CREAM, 0.5)
+				nameText.TextColor3 = TAB_INK
+			end
 		end
 		-- narration (nobody talking) is a little softer
 		bodyText.FontFace = speaker and F_SEMI or F_REG
-		bodyText.TextColor3 = speaker and theme.text or Color3.fromRGB(230, 214, 222)
+		bodyText.TextColor3 = speaker and theme.text or theme.narration
 		if line.effect then
 			handleEffect(line.effect)
 		end
@@ -7301,31 +7577,76 @@ runSection("Dialogue box", function()
 	end
 
 	---------------------------------------------------------------------
-	-- Ending card: the same box, in the middle of the screen
+	-- Ending card: a full-screen cream card that fades in after the last scene.
+	-- Big picture (ART.endingCard), "Ending 1 of 4", the ending's name,
+	-- one line of text, and a Continue button.
 	---------------------------------------------------------------------
 
 	local endingGui = screen("MochiEnding", 45, false)
-	local endingHolder = box(endingGui, { Size = UDim2.fromOffset(620, 150), Position = UDim2.fromScale(0.5, 0.42), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1 })
-	local endingScale = autoScale(endingHolder)
-	local endingBox = box(endingHolder, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = PILL, BackgroundTransparency = 0.18 })
-	corner(endingBox, 24)
-	stroke(endingBox, BLUSH, 1.5, 0.75)
-	local endingTab = box(endingHolder, { Size = UDim2.fromOffset(0, 38), AutomaticSize = Enum.AutomaticSize.X, Position = UDim2.fromOffset(26, -24), Rotation = -2, BackgroundColor3 = THEMES.cute.tab, ZIndex = 3 })
-	corner(endingTab, 14)
-	stroke(endingTab, BLUSH, 1.5, 0.6)
-	make("UIPadding", { PaddingLeft = UDim.new(0, 20), PaddingRight = UDim.new(0, 20) }, endingTab)
-	local endingKind = text(endingTab, { Size = UDim2.fromOffset(0, 38), AutomaticSize = Enum.AutomaticSize.X, TextScaled = false, TextSize = 20, FontFace = F_HEAVY, TextColor3 = BLUSH, ZIndex = 4 })
-	box(endingTab, { Size = UDim2.new(1, 6, 0, 2), Position = UDim2.new(0, -3, 1, -8), Rotation = 1.5, BackgroundColor3 = THEMES.cute.thread, BackgroundTransparency = 0.15, ZIndex = 4 })
-	local endingTitle = text(endingBox, { Size = UDim2.new(1, -60, 0, 56), Position = UDim2.new(0, 30, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), FontFace = F_HEAVY, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 2 })
+	local endingGroup = make("CanvasGroup", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(250, 242, 228), BorderSizePixel = 0, GroupTransparency = 1 }, endingGui)
+	local endingInner = box(endingGroup, { Size = UDim2.fromOffset(900, 700), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1 })
+	local endingScale = autoScale(endingInner)
+	-- the picture: a wood-framed 16:9 slot
+	local endingFrame = box(endingInner, { Size = UDim2.fromOffset(640, 360), Position = UDim2.fromOffset(450, 30), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Color3.fromRGB(196, 160, 128) })
+	corner(endingFrame, 14)
+	local endingPicture = artSlot(endingFrame, "endingCard", "Ending picture", { Size = UDim2.new(1, -12, 1, -12), Position = UDim2.fromOffset(6, 6), ScaleType = Enum.ScaleType.Crop, ZIndex = 2 })
+	corner(endingPicture, 10)
+	local endingNumber = text(endingInner, { Size = UDim2.fromOffset(640, 26), Position = UDim2.fromOffset(450, 414), AnchorPoint = Vector2.new(0.5, 0), TextScaled = false, TextSize = 20, FontFace = F_BOLD, TextColor3 = Color3.fromRGB(214, 150, 160) })
+	local endingTitle = text(endingInner, { Size = UDim2.fromOffset(760, 64), Position = UDim2.fromOffset(450, 444), AnchorPoint = Vector2.new(0.5, 0), TextScaled = false, TextSize = 52, FontFace = F_HEAVY, TextColor3 = Color3.fromRGB(96, 66, 52) })
+	local endingLine = text(endingInner, { Size = UDim2.fromOffset(700, 60), Position = UDim2.fromOffset(450, 516), AnchorPoint = Vector2.new(0.5, 0), TextScaled = false, TextSize = 22, TextWrapped = true, FontFace = F_SEMI, TextColor3 = Color3.fromRGB(146, 116, 102) })
+	local endingButton = make("TextButton", { Size = UDim2.fromOffset(200, 50), Position = UDim2.fromOffset(450, 610), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Color3.fromRGB(234, 196, 200), AutoButtonColor = false, FontFace = F_HEAVY, TextSize = 20, TextColor3 = Color3.fromRGB(96, 66, 52), Text = "Continue" }, endingInner)
+	corner(endingButton, 14)
+	local endingButtonScale = make("UIScale", {}, endingButton)
+	endingButton.MouseEnter:Connect(function()
+		tween(endingButtonScale, 0.2, { Scale = 1.05 })
+	end)
+	endingButton.MouseLeave:Connect(function()
+		tween(endingButtonScale, 0.2, { Scale = 1 })
+	end)
 
-	showEndingCard = function(kind, title, seconds)
-		endingKind.Text = kind or "Ending"
-		endingTitle.Text = title or ""
+	local endingId = nil
+	local endingOpen = false
+	local function closeEnding()
+		if not endingOpen then
+			return
+		end
+		endingOpen = false
+		sfx("click")
+		needMouse("ending", false)
+		blockHotbar("ending", false)
+		if endingId and remotes then
+			remotes.DialogueDone:FireServer(endingId, true)
+		end
+		print("[MochiMoon] Ending card closed")
+		tween(endingGroup, 1.2, { GroupTransparency = 1 }, Enum.EasingStyle.Sine)
+		task.delay(1.25, function()
+			if not endingOpen then
+				endingGui.Enabled = false
+			end
+		end)
+	end
+	endingButton.Activated:Connect(closeEnding)
+
+	showEndingCard = function(card)
+		endingId = card.id
+		endingNumber.Text = (card.kind or "Ending") .. "  -  Ending " .. tostring(card.number or 1) .. " of " .. tostring(card.total or 4)
+		endingTitle.Text = card.title or ""
+		endingLine.Text = fillName(card.line or "")
+		endingGroup.GroupTransparency = 1
 		endingGui.Enabled = true
-		endingScale.Scale = currentScale() * 0.92
-		tween(endingScale, 0.6, { Scale = currentScale() }, Enum.EasingStyle.Back)
-		task.delay(seconds or 5, function()
-			endingGui.Enabled = false
+		endingOpen = true
+		needMouse("ending", true)
+		blockHotbar("ending", true)
+		endingButton.Visible = false
+		print("[MochiMoon] Ending card shown: " .. tostring(card.title))
+		endingScale.Scale = currentScale() * 0.97
+		tween(endingGroup, 1.8, { GroupTransparency = 0 }, Enum.EasingStyle.Sine)
+		tween(endingScale, 2.4, { Scale = currentScale() }, Enum.EasingStyle.Sine)
+		-- the button shows up after a moment so nobody skips it by accident
+		task.delay(2.2, function()
+			if endingOpen then
+				endingButton.Visible = true
+			end
 		end)
 	end
 
@@ -8540,7 +8861,7 @@ runSection("Title screen", function()
 
 	local function spawnPoint()
 		local lobby = workspace:FindFirstChild("SakuraLobby")
-		return lobby and lobby:GetAttribute("SpawnPoint") or Vector3.new(0, 3, 95)
+		return lobby and lobby:GetAttribute("SpawnPoint") or Vector3.new(0, 3, 150)
 	end
 
 	local function shotCFrame(shotTime)
@@ -8798,14 +9119,8 @@ local function handleEffectNow(name, arg)
 		hideLoading()
 		showCard("", title, sub, 4)
 	elseif name == "ending" then
-		local kind, title = "Ending", tostring(arg)
-		if type(arg) == "table" then
-			kind, title = arg[1], arg[2]
-		end
-		fade("out")
-		task.delay(1.4, function()
-			showEndingCard(kind, title, 5)
-		end)
+		local card = type(arg) == "table" and arg or { title = tostring(arg) }
+		showEndingCard(card)
 	elseif name == "lighting" then
 		setMood(arg)
 	elseif name == "flicker" then

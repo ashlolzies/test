@@ -205,15 +205,26 @@ end
 
 -- Japanese stone lantern (tōrō)
 function Build.stoneLantern(parent, ground)
+	-- every piece sits exactly on the one below (no gaps, nothing floating)
 	local stone = Color3.fromRGB(165, 160, 155)
 	local lantern = Build.make("Model", { Name = "StoneLantern" }, parent)
-	Build.part(lantern, "Base", Vector3.new(2.4, 0.8, 2.4), ground + Vector3.new(0, 0.4, 0), stone, M.Slate)
-	Build.cylinder(lantern, "Post", 2.6, 1, ground + Vector3.new(0, 0.8, 0), stone, M.Slate)
-	Build.part(lantern, "Platform", Vector3.new(2.2, 0.5, 2.2), ground + Vector3.new(0, 3.65, 0), stone, M.Slate)
-	local light = Build.part(lantern, "Light", Vector3.new(1.4, 1.4, 1.4), ground + Vector3.new(0, 4.6, 0), Color3.fromRGB(255, 210, 150), M.Neon)
-	Build.light(light, 1, 14, Color3.fromRGB(255, 190, 130))
-	Build.part(lantern, "Roof", Vector3.new(3, 0.6, 3), ground + Vector3.new(0, 5.6, 0), stone, M.Slate)
-	Build.ball(lantern, "Top", 0.9, ground + Vector3.new(0, 6.2, 0), stone, M.Slate)
+	local up = function(y)
+		return ground + Vector3.new(0, y, 0)
+	end
+	Build.part(lantern, "Base", Vector3.new(2.6, 0.6, 2.6), up(0.3), stone, M.Slate)
+	Build.cylinder(lantern, "Post", 2.4, 1.1, up(0.6), stone, M.Slate)
+	Build.part(lantern, "Platform", Vector3.new(2.4, 0.4, 2.4), up(3.2), stone, M.Slate)
+	-- the firebox: a warm paper box between four little stone posts
+	local paper = Build.part(lantern, "PaperBox", Vector3.new(1.4, 1.4, 1.4), up(4.1), Color3.fromRGB(255, 226, 186), M.SmoothPlastic, { CastShadow = false })
+	Build.light(paper, 0.9, 14, Color3.fromRGB(255, 196, 140))
+	for _, x in ipairs({ -0.85, 0.85 }) do
+		for _, z in ipairs({ -0.85, 0.85 }) do
+			Build.part(lantern, "Corner", Vector3.new(0.35, 1.4, 0.35), up(4.1) + Vector3.new(x, 0, z), stone, M.Slate)
+		end
+	end
+	Build.part(lantern, "Roof", Vector3.new(3.2, 0.5, 3.2), up(5.05), stone, M.Slate)
+	Build.part(lantern, "RoofTop", Vector3.new(2.2, 0.4, 2.2), up(5.5), stone, M.Slate)
+	Build.ball(lantern, "Top", 0.8, up(6.05), stone, M.Slate)
 	return lantern
 end
 
@@ -247,7 +258,7 @@ function Build.chair(parent, cf, color)
 		Size = Vector3.new(2.2, 0.4, 2.2),
 		CFrame = cf * CFrame.new(0, 1.9, 0),
 		Color = color,
-		Material = M.Fabric,
+		Material = M.SmoothPlastic,
 		TopSurface = Enum.SurfaceType.Smooth,
 	}, chair)
 	Build.part(chair, "Back", Vector3.new(2.2, 2.2, 0.3), cf * CFrame.new(0, 3.2, 1), color, M.SmoothPlastic)
@@ -358,7 +369,7 @@ function Build.stall(parent, cf, width, name, clothA, clothB)
 	local strips = math.max(4, math.floor(width / 1.6))
 	for i = 0, strips - 1 do
 		local x = -width / 2 + (i + 0.5) * (width / strips)
-		Build.part(stall, "Roof", Vector3.new(width / strips, 0.2, 6), cf * CFrame.new(x, 9.2, -1.2) * CFrame.Angles(math.rad(-14), 0, 0), (i % 2 == 0) and clothA or clothB, M.Fabric)
+		Build.part(stall, "Roof", Vector3.new(width / strips, 0.2, 6), cf * CFrame.new(x, 9.2, -1.2) * CFrame.Angles(math.rad(-14), 0, 0), (i % 2 == 0) and clothA or clothB, M.SmoothPlastic)
 	end
 	local signPart = Build.part(stall, "Sign", Vector3.new(width * 0.7, 1.6, 0.25), cf * CFrame.new(0, 8, 1.4), Color3.fromRGB(70, 48, 40), M.Wood)
 	Build.sign(signPart, name, Enum.NormalId.Front, { color = Color3.fromRGB(255, 236, 210) })
@@ -399,10 +410,10 @@ function Build.nobori(parent, ground, color, options)
 	local wood = Color3.fromRGB(110, 76, 58)
 	Build.cylinder(flag, "Pole", height, 0.25, ground, wood, M.Wood)
 	local clothHeight = height - 4.5
-	Build.part(flag, "Cloth", Vector3.new(1.8, clothHeight, 0.08), ground + Vector3.new(1, height - 0.6 - clothHeight / 2, 0), color, M.Fabric, { CanCollide = false })
+	Build.part(flag, "Cloth", Vector3.new(1.8, clothHeight, 0.08), ground + Vector3.new(1, height - 0.6 - clothHeight / 2, 0), color, M.SmoothPlastic, { CanCollide = false })
 	if options.trim then
-		Build.part(flag, "TrimTop", Vector3.new(1.8, 0.45, 0.1), ground + Vector3.new(1, height - 0.82, 0), options.trim, M.Fabric, { CanCollide = false })
-		Build.part(flag, "TrimBottom", Vector3.new(1.8, 0.3, 0.1), ground + Vector3.new(1, height - 0.6 - clothHeight + 0.15, 0), options.trim, M.Fabric, { CanCollide = false })
+		Build.part(flag, "TrimTop", Vector3.new(1.8, 0.45, 0.1), ground + Vector3.new(1, height - 0.82, 0), options.trim, M.SmoothPlastic, { CanCollide = false })
+		Build.part(flag, "TrimBottom", Vector3.new(1.8, 0.3, 0.1), ground + Vector3.new(1, height - 0.6 - clothHeight + 0.15, 0), options.trim, M.SmoothPlastic, { CanCollide = false })
 	end
 	Build.part(flag, "CrossBar", Vector3.new(2, 0.12, 0.12), ground + Vector3.new(1, height - 0.55, 0), wood, M.Wood, { CanCollide = false })
 	return flag

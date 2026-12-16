@@ -77,7 +77,7 @@ local function buildInterior(model, refs, StoryData)
 	-- Short door curtain (plain cloth, no writing)
 	P(cafe, "CurtainRod", V(8.4, 0.25, 0.25), V(0, 9.9, 21.2), C.darkWood, M.Wood)
 	for i = 1, 2 do
-		P(cafe, "DoorCurtain", V(3.9, 2.8, 0.08), V(-2 + (i - 1) * 4, 8.5, 21.2), C.pink, M.Fabric, { CanCollide = false })
+		P(cafe, "DoorCurtain", V(3.9, 2.8, 0.08), V(-2 + (i - 1) * 4, 8.5, 21.2), C.pink, M.SmoothPlastic, { CanCollide = false })
 	end
 
 	-- Ceiling + wooden beams
@@ -297,7 +297,7 @@ local function buildExterior(model, refs)
 		for i = 0, 7 do
 			local color = (i % 2 == 0) and C.pink or Color3.new(1, 1, 1)
 			local cf = CFrame.new(sx - 13 + 3.25 * (i + 0.5), 12.2, 22.6) * CFrame.Angles(math.rad(25), 0, 0)
-			P(ext, "Awning", V(3.25, 0.2, 4.4), cf, color, M.Fabric)
+			P(ext, "Awning", V(3.25, 0.2, 4.4), cf, color, M.SmoothPlastic)
 		end
 	end
 
@@ -421,7 +421,7 @@ local function buildBedroom(model, refs)
 		Build.make("UICorner", { CornerRadius = UDim.new(1, 0) }, puff)
 	end
 	for _, dx in ipairs({ -4.8, 4.8 }) do
-		P(room, "Curtain", V(1.4, 6.2, 0.4), O + V(4 + dx, 7, -14.5), Color3.fromRGB(255, 180, 200), M.Fabric)
+		P(room, "Curtain", V(1.4, 6.2, 0.4), O + V(4 + dx, 7, -14.5), Color3.fromRGB(255, 180, 200), M.SmoothPlastic)
 	end
 	prompts.window = Build.prompt(sky, "Look outside", "Window")
 

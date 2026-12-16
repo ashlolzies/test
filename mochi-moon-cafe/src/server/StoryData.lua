@@ -335,6 +335,7 @@ StoryData.Escape = {
 StoryData.Endings = {
 	caught = {
 		title = "Employee of the Month",
+		line = "Some cafés never close. Neither does this one.", -- the one line on the ending card
 		kind = "Bad Ending",
 		lines = {
 			{ speaker = "Theo", text = "There you are.", effect = "flicker" },
@@ -345,6 +346,7 @@ StoryData.Endings = {
 	},
 	good = {
 		title = "Last Call",
+		line = "You listened. Someone was watching out for you, too.", -- the one line on the ending card
 		kind = "Good Ending",
 		lines = {
 			{ speaker = "Milo", text = "{name}! Over here!" },
@@ -356,6 +358,7 @@ StoryData.Endings = {
 	},
 	tracked = {
 		title = "Always Open",
+		line = "You got out. He still knows the way to your door.", -- the one line on the ending card
 		kind = "Secret Ending",
 		lines = {
 			{ speaker = "You", text = "(I'm out. I'm actually out.)" },
@@ -366,6 +369,7 @@ StoryData.Endings = {
 	},
 	escaped = {
 		title = "Closing Time",
+		line = "Free, for now. The hooded stranger was right.", -- the one line on the ending card
 		kind = "Ending",
 		lines = {
 			{ speaker = "You", text = "(Cold air. Streetlights. I'm free.)" },

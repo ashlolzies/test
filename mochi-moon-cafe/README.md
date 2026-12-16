@@ -96,7 +96,10 @@ Then, step by step:
 | Press E on an arcade machine | `E pressed: Play Mochi Catch (Arcade) by Name`, `screen got: arcade`, `Mochi Catch started` |
 | Press E on a cushion | `E pressed: Sit (Cushion) by Name`, `Name sat down on a cushion` |
 | Walk into a waiting room | `Name joined waiting room: Table for 2 ...`, `Waiting card shown: Table for 2` |
-| Wait for the countdown | `Countdown finished at Table for 2 ...`, `screen got: loading`, `Started a party game ...`, `Teleporting 1 player(s) to café world #1`, `screen got: fade`, `screen got: title` |
+| Wait for the countdown | `Countdown finished at Table for 2 ...`, `screen got: loading`, `Started a party game ...`, `Put away 1 lobby snack(s) for Name` (only if you had snacks), `Teleporting 1 player(s) to café world #1`, `screen got: fade`, `screen got: title` |
+| A customer comes in | `Customer Hana ordered HoneyLatte`, `Order tickets on screen: 1` |
+| Serve the right drink at the counter | `Name served HoneyLatte to Hana` |
+| Finish the story | `Showing ending card: ...`, `Ending card shown: ...`, then after Continue: `Ending card closed`, `Gave back ... lobby snack(s)` |
 
 ## The lobby map
 
@@ -105,8 +108,9 @@ Then, step by step:
                   |        |        |        |
             ------------ lawn path ------------
                               |
-  [Koi pond + bridge] ---- (big tree) ---- [Break Room] ---- [Shrine]
-                              |
+  [Koi pond + bridge] ======= (big tree) =========+========= [Shrine]
+                              |                  :
+                              |             [Break Room]
         Ramune       |       Shaved Ice
         Taiyaki      |       Dango           <- stalls on both sides of Sakura Street
         Sakura Goods |       Premium
@@ -114,6 +118,10 @@ Then, step by step:
                        "Sakura Street" gate
   [Leaderboards] ------ (spawn plaza) ------ [Lantern Fund + Pip]   <- you start here (south)
 ```
+
+= is a cobble path, : is stepping stones. Every area has a path from the spawn.
+Signs stand only where the paths to far places leave the crossroads
+(Koi Pond, Shrine, Waiting Rooms).
 
 Every building uses the Sakura Goods style: wooden deck, cream plaster wall, slate roof,
 a hanging wooden sign with plain English on it. Colours: soft cream, warm wood, muted pink.
@@ -171,6 +179,8 @@ copy its ID number, and paste it into `Config.ART` in `src/server/Config.lua`.
 | Mochi Catch: mochi | `ART.mochiPiece` | 128 x 128, transparent background | The falling mochi in the game |
 | Mochi Catch: basket | `ART.basketPiece` | 256 x 128, transparent background | The basket you move |
 | Mochi Catch: background | `ART.arcadeBackdrop` | 1024 x 768 | Behind the game |
+| Dialogue box | `ART.dialogueBox` | 600 x 200 PNG, 9-slice (keep 48 px corners, plain middle) | Behind every line of dialogue |
+| Ending picture | `ART.endingCard` | 1600 x 900 | The big picture on the ending card |
 
 ## Hand animations
 

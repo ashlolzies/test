@@ -65,6 +65,8 @@ local ART_SIZES = {
 	mochiPiece = "128 x 128",
 	basketPiece = "256 x 128",
 	arcadeBackdrop = "1024 x 768",
+	dialogueBox = "600 x 200 (9-slice: keep 48 px corners)",
+	endingCard = "1600 x 900",
 }
 
 local Players = game:GetService("Players")
@@ -75,6 +77,21 @@ local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local MarketplaceService = game:GetService("MarketplaceService")
+local StarterGui = game:GetService("StarterGui")
+
+-- The Roblox hotbar (your lobby snacks) hides while the dialogue box or the
+-- waiting card is open, so it never sits on top of them.
+local hotbarBlocks = {}
+local function blockHotbar(reason, on)
+	hotbarBlocks[reason] = on and true or nil
+	local show = next(hotbarBlocks) == nil
+	local ok = pcall(function()
+		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, show)
+	end)
+	if not ok then
+		warn("[MochiMoon] Could not " .. (show and "show" or "hide") .. " the hotbar")
+	end
+end
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
@@ -153,16 +170,14 @@ local function screen(name, order, enabled)
 end
 
 -- The little name tab that sits on the top-left corner of boxes and panels.
--- Slightly crooked, with a thin wine-red thread under the name: the one small
--- "off" detail that shows up everywhere in the game.
-local THREAD = Color3.fromRGB(150, 40, 70)
+-- Soft pink, slightly crooked (the small "off" detail that shows up everywhere).
+local TAB_PINK = Color3.fromRGB(234, 196, 200)
+local TAB_INK = Color3.fromRGB(96, 66, 52)
 local function makeTab(parent, label)
-	local tab = box(parent, { Name = "NameTab", Size = UDim2.fromOffset(0, 38), AutomaticSize = Enum.AutomaticSize.X, Position = UDim2.fromOffset(26, -24), Rotation = -2, BackgroundColor3 = Color3.fromRGB(58, 38, 62), ZIndex = 4 })
-	corner(tab, 14)
-	stroke(tab, BLUSH, 1.5, 0.6)
-	make("UIPadding", { PaddingLeft = UDim.new(0, 20), PaddingRight = UDim.new(0, 20) }, tab)
-	local label_ = text(tab, { Size = UDim2.fromOffset(0, 38), AutomaticSize = Enum.AutomaticSize.X, TextScaled = false, TextSize = 20, FontFace = F_HEAVY, TextColor3 = BLUSH, Text = label, ZIndex = 5 })
-	box(tab, { Size = UDim2.new(1, 6, 0, 2), Position = UDim2.new(0, -3, 1, -8), Rotation = 1.5, BackgroundColor3 = THREAD, BackgroundTransparency = 0.15, ZIndex = 5 })
+	local tab = box(parent, { Name = "NameTab", Size = UDim2.fromOffset(0, 36), AutomaticSize = Enum.AutomaticSize.X, Position = UDim2.fromOffset(26, -22), Rotation = -2, BackgroundColor3 = TAB_PINK, ZIndex = 4 })
+	corner(tab, 12)
+	make("UIPadding", { PaddingLeft = UDim.new(0, 18), PaddingRight = UDim.new(0, 18) }, tab)
+	local label_ = text(tab, { Size = UDim2.fromOffset(0, 36), AutomaticSize = Enum.AutomaticSize.X, TextScaled = false, TextSize = 20, FontFace = F_HEAVY, TextColor3 = TAB_INK, Text = label, ZIndex = 5 })
 	return tab, label_
 end
 
@@ -171,6 +186,10 @@ end
 local artSlots = {}
 local function refreshArtSlot(slot)
 	local id = ART[slot.key] or ""
+	if slot.refresh then
+		slot.refresh(id)
+		return
+	end
 	slot.gui.Image = (id ~= "") and ("rbxassetid://" .. id) or ""
 	slot.gui.BackgroundTransparency = (id ~= "") and 1 or 0
 	slot.placeholder.Visible = id == ""
@@ -1040,9 +1059,44 @@ runSection("HUD", function()
 	local objectiveScale = autoScale(objectivePill)
 	local objectiveLabel = pillLabel(objectivePill, 40, 20)
 
-	local orderPill = pill(hudGui, { Size = UDim2.fromOffset(0, 34), AutomaticSize = Enum.AutomaticSize.X, Position = UDim2.fromOffset(18, 106), Visible = false })
-	autoScale(orderPill)
-	local orderLabel = pillLabel(orderPill, 34, 17)
+	-- Order tickets: one small paper slip per waiting customer, down the left side.
+	-- The slip for the drink in your hands gets a "ready" stamp.
+	local TICKET_PAPER = Color3.fromRGB(250, 242, 228)
+	local TICKET_INK = Color3.fromRGB(110, 74, 58)
+	local TICKET_PINK = Color3.fromRGB(214, 160, 168)
+	local ticketHolder = box(hudGui, { Name = "OrderTickets", Size = UDim2.fromOffset(210, 300), Position = UDim2.fromOffset(18, 112), BackgroundTransparency = 1 })
+	autoScale(ticketHolder)
+	make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, ticketHolder)
+	local tickets = {}
+	local function makeTicket(index)
+		local slip = box(ticketHolder, { Name = "Ticket" .. index, Size = UDim2.fromOffset(196, 58), BackgroundColor3 = TICKET_PAPER, LayoutOrder = index, Rotation = (index % 2 == 0) and 1 or -1 })
+		corner(slip, 6)
+		stroke(slip, Color3.fromRGB(205, 178, 150), 1.5, 0)
+		box(slip, { Size = UDim2.new(0, 6, 1, -12), Position = UDim2.fromOffset(8, 6), BackgroundColor3 = TICKET_PINK })
+		local forWho = text(slip, { Size = UDim2.new(1, -30, 0, 16), Position = UDim2.fromOffset(22, 6), TextScaled = false, TextSize = 14, FontFace = F_SEMI, TextColor3 = TICKET_PINK, TextXAlignment = Enum.TextXAlignment.Left })
+		local what = text(slip, { Size = UDim2.new(1, -30, 0, 24), Position = UDim2.fromOffset(22, 24), TextScaled = false, TextSize = 20, FontFace = F_HEAVY, TextColor3 = TICKET_INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd })
+		local ready = text(slip, { Size = UDim2.fromOffset(56, 20), Position = UDim2.new(1, -8, 0, 6), AnchorPoint = Vector2.new(1, 0), TextScaled = false, TextSize = 13, FontFace = F_HEAVY, TextColor3 = Color3.fromRGB(120, 150, 110), Text = "ready", Visible = false })
+		return { slip = slip, forWho = forWho, what = what, ready = ready }
+	end
+	local lastTicketCount = 0
+	local function showTickets(orders, holding)
+		orders = orders or {}
+		for i, order in ipairs(orders) do
+			local t = tickets[i] or makeTicket(i)
+			tickets[i] = t
+			t.slip.Visible = true
+			t.forWho.Text = "for " .. tostring(order.name or "a customer")
+			t.what.Text = tostring(order.label)
+			t.ready.Visible = holding ~= nil and holding == order.label
+		end
+		for i = #orders + 1, #tickets do
+			tickets[i].slip.Visible = false
+		end
+		if #orders ~= lastTicketCount then
+			print("[MochiMoon] Order tickets on screen: " .. #orders)
+			lastTicketCount = #orders
+		end
+	end
 
 	local timerPill = pill(hudGui, { Size = UDim2.fromOffset(120, 44), Position = UDim2.new(1, -18, 0, 58), AnchorPoint = Vector2.new(1, 0), BackgroundColor3 = Color3.fromRGB(42, 12, 20), Visible = false })
 	autoScale(timerPill)
@@ -1075,15 +1129,7 @@ runSection("HUD", function()
 				tween(objectiveScale, 0.5, { Scale = currentScale() }, Enum.EasingStyle.Back)
 			end
 		end
-		local lines = {}
-		if state.order then
-			table.insert(lines, soft("order  ") .. state.order)
-		end
-		if state.holding then
-			table.insert(lines, soft("holding  ") .. state.holding)
-		end
-		orderPill.Visible = #lines > 0
-		orderLabel.Text = table.concat(lines, "      ")
+		showTickets(state.orders, state.holding)
 		Hands.setHolding(state.holding ~= nil)
 		if state.timer then
 			timerPill.Visible = true
@@ -1105,13 +1151,14 @@ runSection("Waiting room UI", function()
 	waitGui = screen("MochiWaiting", 3, false)
 	local waitHolder = box(waitGui, { Size = UDim2.fromOffset(400, 96), Position = UDim2.new(0.5, 0, 1, -36), AnchorPoint = Vector2.new(0.5, 1), BackgroundTransparency = 1 })
 	autoScale(waitHolder)
-	local waitCard = pill(waitHolder, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 0.18 }, 24)
-	stroke(waitCard, BLUSH, 1.5, 0.75)
+	local waitCard = box(waitHolder, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(250, 242, 228), BackgroundTransparency = 0.03 })
+	corner(waitCard, 18)
+	stroke(waitCard, Color3.fromRGB(196, 160, 128), 2, 0)
 	local _, waitTitle = makeTab(waitHolder, "Table for Two")
-	local waitInfo = text(waitCard, { Size = UDim2.new(1, -48, 0, 22), Position = UDim2.fromOffset(24, 28), TextScaled = false, TextSize = 18, FontFace = F_SEMI, TextXAlignment = Enum.TextXAlignment.Left, Text = "" })
-	local waitBarBack = box(waitCard, { Size = UDim2.new(1, -48, 0, 5), Position = UDim2.fromOffset(24, 66), BackgroundColor3 = Color3.fromRGB(90, 70, 90) })
+	local waitInfo = text(waitCard, { Size = UDim2.new(1, -48, 0, 22), Position = UDim2.fromOffset(24, 28), TextScaled = false, TextSize = 18, FontFace = F_SEMI, TextColor3 = TAB_INK, TextXAlignment = Enum.TextXAlignment.Left, Text = "" })
+	local waitBarBack = box(waitCard, { Size = UDim2.new(1, -48, 0, 5), Position = UDim2.fromOffset(24, 66), BackgroundColor3 = Color3.fromRGB(226, 210, 192) })
 	corner(waitBarBack)
-	local waitBar = box(waitBarBack, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = BLUSH })
+	local waitBar = box(waitBarBack, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(214, 150, 160) })
 	corner(waitBar)
 	local NUMBER_WORDS = { "One", "Two", "Three", "Four", "Five" }
 
@@ -1121,12 +1168,14 @@ runSection("Waiting room UI", function()
 				print("[MochiMoon] Waiting card hidden")
 			end
 			waitGui.Enabled = false
+			blockHotbar("waiting", false)
 			return
 		end
 		if not waitGui.Enabled then
 			print("[MochiMoon] Waiting card shown: Table for " .. tostring(status.capacity))
 		end
 		waitGui.Enabled = true
+		blockHotbar("waiting", true)
 		waitTitle.Text = "Table for " .. (NUMBER_WORDS[status.capacity] or tostring(status.capacity))
 		if status.full then
 			waitInfo.Text = "this table is full, try another one"
@@ -1295,8 +1344,10 @@ runSection("Dialogue box", function()
 	local TextService = game:GetService("TextService")
 
 	local THEMES = {
-		cute = { bg = PILL, bgT = 0.18, tab = Color3.fromRGB(58, 38, 62), text = CREAM, accent = BLUSH, button = PILL, buttonText = CREAM, thread = Color3.fromRGB(150, 40, 70) },
-		dark = { bg = Color3.fromRGB(16, 8, 12), bgT = 0.1, tab = Color3.fromRGB(44, 14, 22), text = Color3.fromRGB(240, 212, 220), accent = Color3.fromRGB(220, 90, 110), button = Color3.fromRGB(40, 12, 20), buttonText = Color3.fromRGB(255, 205, 215), thread = Color3.fromRGB(190, 40, 60) },
+		-- cream paper, warm wood edge, soft brown writing
+		cute = { bg = Color3.fromRGB(250, 242, 228), bgT = 0.03, text = Color3.fromRGB(96, 66, 52), narration = Color3.fromRGB(146, 116, 102), accent = Color3.fromRGB(196, 160, 128), arrow = Color3.fromRGB(214, 150, 160), button = Color3.fromRGB(250, 242, 228), buttonText = Color3.fromRGB(96, 66, 52), art = Color3.new(1, 1, 1), dark = false },
+		-- the same box after dark (story scenes and the bad endings)
+		dark = { bg = Color3.fromRGB(26, 18, 22), bgT = 0.06, text = Color3.fromRGB(236, 214, 216), narration = Color3.fromRGB(196, 172, 178), accent = Color3.fromRGB(110, 70, 78), arrow = Color3.fromRGB(214, 150, 160), button = Color3.fromRGB(36, 24, 30), buttonText = Color3.fromRGB(240, 214, 218), art = Color3.fromRGB(96, 80, 86), dark = true },
 	}
 	theme = THEMES.cute
 
@@ -1336,26 +1387,43 @@ runSection("Dialogue box", function()
 	local clickCatcher = make("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 1 }, dialogueGui)
 	local dialogHolder = box(dialogueGui, { Size = UDim2.fromOffset(BOX_WIDTH, MIN_HEIGHT), Position = UDim2.new(0.5, 0, 1, -30), AnchorPoint = Vector2.new(0.5, 1), BackgroundTransparency = 1, ZIndex = 2 })
 	autoScale(dialogHolder)
-	local dialogBox = box(dialogHolder, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = PILL, ZIndex = 2 })
-	corner(dialogBox, 24)
-	local boxStroke = stroke(dialogBox, BLUSH, 1.5, 0.75)
+	local dialogBox = box(dialogHolder, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = THEMES.cute.bg, ZIndex = 2 })
+	corner(dialogBox, 18)
+	local boxStroke = stroke(dialogBox, THEMES.cute.accent, 2, 0)
+	-- ART.dialogueBox: your own box picture. It stretches like a 9-slice:
+	-- the 48 px corners stay sharp, the middle stretches to fit the text.
+	local boxArt = make("ImageLabel", { Name = "DialogueBoxArt", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Slice, SliceCenter = Rect.new(48, 48, 552, 152), Visible = false, ZIndex = 2 }, dialogBox)
+	local boxArtOn = false
+	local function boxBackgroundT()
+		return boxArtOn and 1 or theme.bgT
+	end
+	artSlots.dialogueBox = artSlots.dialogueBox or {}
+	table.insert(artSlots.dialogueBox, { key = "dialogueBox", refresh = function(id)
+		boxArtOn = id ~= ""
+		boxArt.Image = boxArtOn and ("rbxassetid://" .. id) or ""
+		boxArt.Visible = boxArtOn
+		boxStroke.Enabled = not boxArtOn
+		dialogBox.BackgroundTransparency = boxBackgroundT()
+		if boxArtOn then
+			print("[MochiMoon] Dialogue box uses your picture (ART.dialogueBox)")
+		end
+	end })
 
 	-- the name tab: its own little pill sitting on the top-left corner, slightly crooked
-	local nameTab = box(dialogHolder, { Size = UDim2.fromOffset(0, 38), AutomaticSize = Enum.AutomaticSize.X, Position = UDim2.fromOffset(26, -24), Rotation = -2, BackgroundColor3 = THEMES.cute.tab, ZIndex = 4 })
-	corner(nameTab, 14)
-	stroke(nameTab, BLUSH, 1.5, 0.6)
-	make("UIPadding", { PaddingLeft = UDim.new(0, 20), PaddingRight = UDim.new(0, 20) }, nameTab)
-	local nameText = text(nameTab, { Size = UDim2.fromOffset(0, 38), AutomaticSize = Enum.AutomaticSize.X, TextScaled = false, TextSize = 20, FontFace = F_HEAVY, ZIndex = 5 })
-	-- the "slightly off" detail: a thin wine-red thread stitched under the name, not quite straight
-	local nameThread = box(nameTab, { Size = UDim2.new(1, 6, 0, 2), Position = UDim2.new(0, -3, 1, -8), Rotation = 1.5, BackgroundColor3 = THEMES.cute.thread, BackgroundTransparency = 0.15, ZIndex = 5 })
+	local nameTab = box(dialogHolder, { Size = UDim2.fromOffset(0, 36), AutomaticSize = Enum.AutomaticSize.X, Position = UDim2.fromOffset(28, -20), Rotation = -2, BackgroundColor3 = TAB_PINK, ZIndex = 4 })
+	corner(nameTab, 12)
+	make("UIPadding", { PaddingLeft = UDim.new(0, 18), PaddingRight = UDim.new(0, 18) }, nameTab)
+	local nameText = text(nameTab, { Size = UDim2.fromOffset(0, 36), AutomaticSize = Enum.AutomaticSize.X, TextScaled = false, TextSize = 20, FontFace = F_HEAVY, TextColor3 = TAB_INK, ZIndex = 5 })
 
 	local bodyText = text(dialogBox, { Size = UDim2.new(1, -PAD_X * 2, 1, -(PAD_TOP + PAD_BOTTOM)), Position = UDim2.fromOffset(PAD_X, PAD_TOP), TextScaled = false, TextSize = TEXT_SIZE, FontFace = F_SEMI, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, LineHeight = 1.15, ZIndex = 3 })
 
 	-- the little bouncing arrow (two short bars making a "v"), instead of "tap to continue"
 	arrow = box(dialogBox, { Size = UDim2.fromOffset(22, 14), Position = UDim2.new(1, -26, 1, -16), AnchorPoint = Vector2.new(1, 1), BackgroundTransparency = 1, Visible = false, ZIndex = 4 })
+	local arrowBars = {}
 	for _, side in ipairs({ -1, 1 }) do
-		local bar = box(arrow, { Size = UDim2.fromOffset(13, 3), Position = UDim2.new(0.5, side * 4.5, 0.5, 0), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = side * -38, BackgroundColor3 = BLUSH, ZIndex = 4 })
+		local bar = box(arrow, { Size = UDim2.fromOffset(13, 3), Position = UDim2.new(0.5, side * 4.5, 0.5, 0), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = side * -38, BackgroundColor3 = THEMES.cute.arrow, ZIndex = 4 })
 		corner(bar)
+		table.insert(arrowBars, bar)
 	end
 	RunService.RenderStepped:Connect(function()
 		if arrow.Visible then
@@ -1371,11 +1439,13 @@ runSection("Dialogue box", function()
 	applyTheme = function(name)
 		theme = THEMES[name] or THEMES.cute
 		dialogBox.BackgroundColor3 = theme.bg
-		dialogBox.BackgroundTransparency = theme.bgT
-		nameTab.BackgroundColor3 = theme.tab
-		nameThread.BackgroundColor3 = theme.thread
+		dialogBox.BackgroundTransparency = boxBackgroundT()
 		bodyText.TextColor3 = theme.text
 		boxStroke.Color = theme.accent
+		boxArt.ImageColor3 = theme.art
+		for _, bar in ipairs(arrowBars) do
+			bar.BackgroundColor3 = theme.arrow
+		end
 	end
 	applyTheme("cute")
 
@@ -1407,12 +1477,13 @@ runSection("Dialogue box", function()
 			return
 		end
 		needMouse("dialogue", on)
+		blockHotbar("dialogue", on)
 		if on then
 			dialogueGui.Enabled = true
 			dialogHolder.Position = UDim2.new(0.5, 0, 1, 20)
 			dialogBox.BackgroundTransparency = 1
 			tween(dialogHolder, 0.45, { Position = UDim2.new(0.5, 0, 1, -30) }, Enum.EasingStyle.Quint)
-			tween(dialogBox, 0.45, { BackgroundTransparency = theme.bgT }, Enum.EasingStyle.Quint)
+			tween(dialogBox, 0.45, { BackgroundTransparency = boxBackgroundT() }, Enum.EasingStyle.Quint)
 		else
 			dialogueGui.Enabled = false
 		end
@@ -1472,12 +1543,12 @@ runSection("Dialogue box", function()
 		local picked = Instance.new("BindableEvent")
 		for i, choiceText in ipairs(choices) do
 			local b = make("TextButton", { Size = UDim2.new(1, 0, 0, 48), BackgroundColor3 = theme.button, BackgroundTransparency = 1, AutoButtonColor = false, FontFace = F_BOLD, TextSize = 19, TextColor3 = theme.buttonText, TextTransparency = 1, Text = fillName(choiceText), LayoutOrder = i, ZIndex = 11 }, choiceFrame)
-			corner(b, 16)
-			local line = stroke(b, theme.accent, 1.5, 1)
+			corner(b, 14)
+			local line = stroke(b, theme.accent, 2, 0.4)
 			make("UIPadding", { PaddingLeft = UDim.new(0, 20), PaddingRight = UDim.new(0, 20) }, b)
 			local s = make("UIScale", { Scale = 0.92 }, b)
 			task.delay(i * 0.08, function()
-				tween(b, 0.35, { BackgroundTransparency = PILL_T, TextTransparency = 0 })
+				tween(b, 0.35, { BackgroundTransparency = theme.bgT, TextTransparency = 0 })
 				tween(s, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
 			end)
 			b.MouseEnter:Connect(function()
@@ -1486,7 +1557,7 @@ runSection("Dialogue box", function()
 				tween(s, 0.2, { Scale = 1.03 })
 			end)
 			b.MouseLeave:Connect(function()
-				tween(line, 0.2, { Transparency = 1 })
+				tween(line, 0.2, { Transparency = 0.4 })
 				tween(s, 0.2, { Scale = 1 })
 			end)
 			b.Activated:Connect(function()
@@ -1507,11 +1578,18 @@ runSection("Dialogue box", function()
 		nameTab.Visible = speaker ~= nil
 		if speaker then
 			nameText.Text = speaker.name
-			nameText.TextColor3 = speaker.color
+			-- each person's tab is a soft wash of their colour; the writing stays brown
+			if theme.dark then
+				nameTab.BackgroundColor3 = Color3.fromRGB(52, 36, 42)
+				nameText.TextColor3 = speaker.color
+			else
+				nameTab.BackgroundColor3 = speaker.color:Lerp(CREAM, 0.5)
+				nameText.TextColor3 = TAB_INK
+			end
 		end
 		-- narration (nobody talking) is a little softer
 		bodyText.FontFace = speaker and F_SEMI or F_REG
-		bodyText.TextColor3 = speaker and theme.text or Color3.fromRGB(230, 214, 222)
+		bodyText.TextColor3 = speaker and theme.text or theme.narration
 		if line.effect then
 			handleEffect(line.effect)
 		end
@@ -1560,31 +1638,76 @@ runSection("Dialogue box", function()
 	end
 
 	---------------------------------------------------------------------
-	-- Ending card: the same box, in the middle of the screen
+	-- Ending card: a full-screen cream card that fades in after the last scene.
+	-- Big picture (ART.endingCard), "Ending 1 of 4", the ending's name,
+	-- one line of text, and a Continue button.
 	---------------------------------------------------------------------
 
 	local endingGui = screen("MochiEnding", 45, false)
-	local endingHolder = box(endingGui, { Size = UDim2.fromOffset(620, 150), Position = UDim2.fromScale(0.5, 0.42), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1 })
-	local endingScale = autoScale(endingHolder)
-	local endingBox = box(endingHolder, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = PILL, BackgroundTransparency = 0.18 })
-	corner(endingBox, 24)
-	stroke(endingBox, BLUSH, 1.5, 0.75)
-	local endingTab = box(endingHolder, { Size = UDim2.fromOffset(0, 38), AutomaticSize = Enum.AutomaticSize.X, Position = UDim2.fromOffset(26, -24), Rotation = -2, BackgroundColor3 = THEMES.cute.tab, ZIndex = 3 })
-	corner(endingTab, 14)
-	stroke(endingTab, BLUSH, 1.5, 0.6)
-	make("UIPadding", { PaddingLeft = UDim.new(0, 20), PaddingRight = UDim.new(0, 20) }, endingTab)
-	local endingKind = text(endingTab, { Size = UDim2.fromOffset(0, 38), AutomaticSize = Enum.AutomaticSize.X, TextScaled = false, TextSize = 20, FontFace = F_HEAVY, TextColor3 = BLUSH, ZIndex = 4 })
-	box(endingTab, { Size = UDim2.new(1, 6, 0, 2), Position = UDim2.new(0, -3, 1, -8), Rotation = 1.5, BackgroundColor3 = THEMES.cute.thread, BackgroundTransparency = 0.15, ZIndex = 4 })
-	local endingTitle = text(endingBox, { Size = UDim2.new(1, -60, 0, 56), Position = UDim2.new(0, 30, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), FontFace = F_HEAVY, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 2 })
+	local endingGroup = make("CanvasGroup", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(250, 242, 228), BorderSizePixel = 0, GroupTransparency = 1 }, endingGui)
+	local endingInner = box(endingGroup, { Size = UDim2.fromOffset(900, 700), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1 })
+	local endingScale = autoScale(endingInner)
+	-- the picture: a wood-framed 16:9 slot
+	local endingFrame = box(endingInner, { Size = UDim2.fromOffset(640, 360), Position = UDim2.fromOffset(450, 30), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Color3.fromRGB(196, 160, 128) })
+	corner(endingFrame, 14)
+	local endingPicture = artSlot(endingFrame, "endingCard", "Ending picture", { Size = UDim2.new(1, -12, 1, -12), Position = UDim2.fromOffset(6, 6), ScaleType = Enum.ScaleType.Crop, ZIndex = 2 })
+	corner(endingPicture, 10)
+	local endingNumber = text(endingInner, { Size = UDim2.fromOffset(640, 26), Position = UDim2.fromOffset(450, 414), AnchorPoint = Vector2.new(0.5, 0), TextScaled = false, TextSize = 20, FontFace = F_BOLD, TextColor3 = Color3.fromRGB(214, 150, 160) })
+	local endingTitle = text(endingInner, { Size = UDim2.fromOffset(760, 64), Position = UDim2.fromOffset(450, 444), AnchorPoint = Vector2.new(0.5, 0), TextScaled = false, TextSize = 52, FontFace = F_HEAVY, TextColor3 = Color3.fromRGB(96, 66, 52) })
+	local endingLine = text(endingInner, { Size = UDim2.fromOffset(700, 60), Position = UDim2.fromOffset(450, 516), AnchorPoint = Vector2.new(0.5, 0), TextScaled = false, TextSize = 22, TextWrapped = true, FontFace = F_SEMI, TextColor3 = Color3.fromRGB(146, 116, 102) })
+	local endingButton = make("TextButton", { Size = UDim2.fromOffset(200, 50), Position = UDim2.fromOffset(450, 610), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Color3.fromRGB(234, 196, 200), AutoButtonColor = false, FontFace = F_HEAVY, TextSize = 20, TextColor3 = Color3.fromRGB(96, 66, 52), Text = "Continue" }, endingInner)
+	corner(endingButton, 14)
+	local endingButtonScale = make("UIScale", {}, endingButton)
+	endingButton.MouseEnter:Connect(function()
+		tween(endingButtonScale, 0.2, { Scale = 1.05 })
+	end)
+	endingButton.MouseLeave:Connect(function()
+		tween(endingButtonScale, 0.2, { Scale = 1 })
+	end)
 
-	showEndingCard = function(kind, title, seconds)
-		endingKind.Text = kind or "Ending"
-		endingTitle.Text = title or ""
+	local endingId = nil
+	local endingOpen = false
+	local function closeEnding()
+		if not endingOpen then
+			return
+		end
+		endingOpen = false
+		sfx("click")
+		needMouse("ending", false)
+		blockHotbar("ending", false)
+		if endingId and remotes then
+			remotes.DialogueDone:FireServer(endingId, true)
+		end
+		print("[MochiMoon] Ending card closed")
+		tween(endingGroup, 1.2, { GroupTransparency = 1 }, Enum.EasingStyle.Sine)
+		task.delay(1.25, function()
+			if not endingOpen then
+				endingGui.Enabled = false
+			end
+		end)
+	end
+	endingButton.Activated:Connect(closeEnding)
+
+	showEndingCard = function(card)
+		endingId = card.id
+		endingNumber.Text = (card.kind or "Ending") .. "  -  Ending " .. tostring(card.number or 1) .. " of " .. tostring(card.total or 4)
+		endingTitle.Text = card.title or ""
+		endingLine.Text = fillName(card.line or "")
+		endingGroup.GroupTransparency = 1
 		endingGui.Enabled = true
-		endingScale.Scale = currentScale() * 0.92
-		tween(endingScale, 0.6, { Scale = currentScale() }, Enum.EasingStyle.Back)
-		task.delay(seconds or 5, function()
-			endingGui.Enabled = false
+		endingOpen = true
+		needMouse("ending", true)
+		blockHotbar("ending", true)
+		endingButton.Visible = false
+		print("[MochiMoon] Ending card shown: " .. tostring(card.title))
+		endingScale.Scale = currentScale() * 0.97
+		tween(endingGroup, 1.8, { GroupTransparency = 0 }, Enum.EasingStyle.Sine)
+		tween(endingScale, 2.4, { Scale = currentScale() }, Enum.EasingStyle.Sine)
+		-- the button shows up after a moment so nobody skips it by accident
+		task.delay(2.2, function()
+			if endingOpen then
+				endingButton.Visible = true
+			end
 		end)
 	end
 
@@ -2799,7 +2922,7 @@ runSection("Title screen", function()
 
 	local function spawnPoint()
 		local lobby = workspace:FindFirstChild("SakuraLobby")
-		return lobby and lobby:GetAttribute("SpawnPoint") or Vector3.new(0, 3, 95)
+		return lobby and lobby:GetAttribute("SpawnPoint") or Vector3.new(0, 3, 150)
 	end
 
 	local function shotCFrame(shotTime)
@@ -3057,14 +3180,8 @@ local function handleEffectNow(name, arg)
 		hideLoading()
 		showCard("", title, sub, 4)
 	elseif name == "ending" then
-		local kind, title = "Ending", tostring(arg)
-		if type(arg) == "table" then
-			kind, title = arg[1], arg[2]
-		end
-		fade("out")
-		task.delay(1.4, function()
-			showEndingCard(kind, title, 5)
-		end)
+		local card = type(arg) == "table" and arg or { title = tostring(arg) }
+		showEndingCard(card)
 	elseif name == "lighting" then
 		setMood(arg)
 	elseif name == "flicker" then
