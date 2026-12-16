@@ -71,14 +71,26 @@ under it and send them to me. That part broke, but the rest of the screen keeps 
 When you press Play:
 
 ```
+[MochiMoon] Path check (main street): ground top 0.00, path top 0.25   (one line per path)
+[MochiMoon] Map edge built: hedge, fence and NN trees
+[MochiMoon] Fortune tent built
+[MochiMoon] Studio only: font test sign at the spawn (PatrickHand, Kalam, Fondamento, Merriweather)
+[MochiMoon] Lobby decorations placed
+[MochiMoon] Madame Lune is sitting in her tent
 [MochiMoon] Lobby built!
+[MochiMoon] Sign font: PatrickHand
+[MochiMoon] Collision groups ready (customers pass through each other)
 [MochiMoon] Server ready!
 [MochiMoon] Name joined!
 [MochiMoon] screen part ready: Hands
+[MochiMoon] screen part ready: Hands: reading, koi food, eating
+[MochiMoon] Talking heads ready (no selection box on buttons)
+[MochiMoon] screen part ready: Talking heads
 [MochiMoon] screen part ready: HUD
 [MochiMoon] screen part ready: Waiting room UI
 [MochiMoon] screen part ready: Fades + loading screen
 [MochiMoon] screen part ready: Dialogue box
+[MochiMoon] Studio only: hand test panel ready (bottom right)
 [MochiMoon] screen part ready: Menus, leaderboard, NPC life, Mochi Catch
 [MochiMoon] screen part ready: Title screen
 [MochiMoon] Title screen open (camera film running)
@@ -97,7 +109,13 @@ Then, step by step:
 | Press E on a cushion | `E pressed: Sit (Cushion) by Name`, `Name sat down on a cushion` |
 | Walk into a waiting room | `Name joined waiting room: Table for 2 ...`, `Waiting card shown: Table for 2` |
 | Wait for the countdown | `Countdown finished at Table for 2 ...`, `screen got: loading`, `Started a party game ...`, `Put away 1 lobby snack(s) for Name` (only if you had snacks), `Teleporting 1 player(s) to café world #1`, `screen got: fade`, `screen got: title` |
+| Press E on the koi food bowl | `screen got: koiFeed`, `Hands: tossing koi food`, then `Koi feeding: pellets landed, koi on their way` |
+| Press E at the fortune tent | `Fortune for Name: ...`, `Reading a fortune: ...` (a second try the same day: Madame Lune says come back tomorrow) |
+| Press E on the flyer board | `Reading a flyer: MISSING` (one per flyer) |
+| Buy a snack, then click with it | `screen got: eat`, `Hands: bite of Taiyaki (2 left)` ... `Name finished their Taiyaki` |
+| Win Mochi Catch (catch 25) | `Name won Mochi Catch with 27: +3 petals` |
 | A customer comes in | `Customer Hana ordered HoneyLatte`, `Order tickets on screen: 1` |
+| A customer gets stuck | `Hana stuck for 3s at (x, z): finding a new path`, and if that fails `...moved them straight to their spot` |
 | Serve the right drink at the counter | `Name served HoneyLatte to Hana` |
 | Finish the story | `Showing ending card: ...`, `Ending card shown: ...`, then after Continue: `Ending card closed`, `Gave back ... lobby snack(s)` |
 
@@ -129,14 +147,17 @@ There is no Japanese writing anywhere (signs, banners and clothes are plain or E
 
 ## Lobby people's outfits (catalog slots)
 
-Each person is dressed from parts by default. To use real catalog items instead, open
-`src/server/Config.lua` and fill in `Config.NPC_LOOKS`. Copy the number from an item's web
-address (`roblox.com/catalog/12345678/...`). Leave a slot at `0` to keep the built version.
+Each person is dressed from parts by default and wears a classic Roblox face. To use real
+catalog items instead, open `src/server/People.lua` and fill in the `FACES` list (a face ID,
+plus an optional second "talk" face) and the `OUTFITS` list (shirt, pants, hair, accessories).
+Copy the number from an item's web address (`roblox.com/catalog/12345678/...`).
+Leave a slot empty (`""`) to keep the built version. Each entry has a "mood" note saying which
+kind of face fits that person.
 Only use items with **no writing** on them.
 
 | Person | What they wear (built version) | Slots |
 | --- | --- | --- |
-| Fumiko (Sakura Goods) | cream blouse, soft pink apron, low bun with a flower pin | `shirt`, `pants`, `hair`, `face`, `accessories` |
+| Fumiko (Sakura Goods) | cream blouse, soft pink apron, low bun with a flower pin | `OUTFITS.fumiko`, `FACES.fumiko` |
 | Pip (Lantern Fund) | oversized mustard sweater, shorts, messy hair, paper lantern charm on his belt | same |
 | Mr. Sato (shrine) | plain dark jacket, trousers, grey hair, tired kind eyes | same |
 | Grandma Ume (shrine) | plum cardigan, long skirt, white bun, little bell charm, feather duster | same |
@@ -153,10 +174,10 @@ the Output window and uses the built look instead.
 | --- | --- |
 | All story text and dialogue (lobby people too) | `src/server/StoryData.lua` |
 | Your pictures (logo, buttons, posters, arcade) | `ART` in `src/server/Config.lua` |
-| Group ID, rewards, donations, arcade petals | `src/server/Config.lua` |
+| Group ID, rewards, donations, arcade win score and petals, sign font | `src/server/Config.lua` |
 | Music IDs | `MUSIC` list at the top of `src/client/ClientUI.client.lua` |
 | Sound effect IDs (and Grandma Ume's humming, `SOUNDS.hum`) | `SOUNDS` list right under it |
-| Lobby people's catalog outfits | `NPC_LOOKS` in `src/server/Config.lua` |
+| Faces and catalog outfits for everyone | `FACES` and `OUTFITS` in `src/server/People.lua` |
 
 Any line marked **DRAFT** is placeholder writing. Rewrite it however you like.
 After editing, run `python3 tools/build.py` (or ask Claude to) to rebuild the `.rbxlx`.
@@ -181,13 +202,17 @@ copy its ID number, and paste it into `Config.ART` in `src/server/Config.lua`.
 | Mochi Catch: background | `ART.arcadeBackdrop` | 1024 x 768 | Behind the game |
 | Dialogue box | `ART.dialogueBox` | 600 x 200 PNG, 9-slice (keep 48 px corners, plain middle) | Behind every line of dialogue |
 | Ending picture | `ART.endingCard` | 1600 x 900 | The big picture on the ending card |
+| Missing flyer photo | `ART.missingFlyer` | 400 x 500 | The photo on the MISSING flyers (lobby flyer board) |
+| Photo | `ART.readPhoto` | 600 x 600 | The polaroid you pick up and look at in the escape room |
 
 ## Hand animations
 
-Your hands are copies of your own avatar's hands and lower arms (your skin tone, and your
-shirt if you wear a classic shirt). They only appear while you're doing something.
+Your hands are copies of your own avatar's hands and lower arms, in your skin tone. They are a
+bit smaller and lower than before and come up from the bottom of the screen. They only appear
+while you're doing something.
 
-In Studio, click the **Hand test** button (bottom right, Studio only) to preview each one:
+In Studio, click the **Hand test** button (bottom right, Studio only). A list opens: scroll it
+with the mouse wheel, a finger, or the Up / Down arrow keys. **Close** puts it away.
 
 | Button | What it should look like (for a hand-made version later) |
 | --- | --- |
@@ -198,13 +223,26 @@ In Studio, click the **Hand test** button (bottom right, Studio only) to preview
 | mix | Left hand holds a bowl, right hand whisks in circles |
 | bake | Both hands carry a tray forward into an oven and pull back empty |
 | clean | Right hand wipes in circles with a cloth, left hand rests on the counter |
-| drawer | (for Stage 3) reach out, grab a drawer handle, slide it open |
-| pickup | (for Stage 3) reach down, pick up a key, hold it up |
-| readNote | (for Stage 3) pick up a note and hold it up to read |
-| hold cup / key / note | Shows each held item in the hand |
+| drawer | reach out, grab a drawer handle, slide it open |
+| pickup | reach down, pick up a key, hold it up |
+| readNote | the old quick note pose |
+| holdCup / holdKey / holdNote / putAway | Shows each held item in the hand, or puts it away |
+| eat | Lift the snack to your mouth, a bite comes off (it gets smaller), crumbs fall, the camera bobs while you chew, "nom" |
+| drink | Lift the bottle, tilt it, the level goes down, lower it |
+| read note / fortune / photo / flyer | Pick it up from the table, bring it close, hold it so you can read it, lower it |
+| feed koi | Dip into the bowl, pinch some food, toss it forward |
 
-To replace these with real ones, someone animates a first-person arms rig in the
-Animation Editor (one animation per row, same names) and sends Claude the animation IDs.
+Every note, fortune, photo and flyer in the game uses the reading motion (the line in
+`StoryData.lua` has a `read = { kind = ..., title = ..., body = ... }` part).
+
+Empty sound slots for these (in `SOUNDS` at the top of `ClientUI.client.lua`):
+`bite`, `sip`, `paper`, `toss`, `koiSplash`, `cameraClick`.
+
+## Sign font
+
+World signs and labels use `Config.FONTS.signs` (default `PatrickHand`). In Studio a test
+sign by the spawn shows four built-in fonts with their names, so you can pick one. Roblox has
+no letter-spacing setting, so the "slightly spaced letters" can't be done in code.
 
 ## Things you can change
 

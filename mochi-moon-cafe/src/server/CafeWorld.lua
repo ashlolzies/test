@@ -11,6 +11,9 @@
 
 local Players = game:GetService("Players")
 local Build = require(script.Parent:WaitForChild("Build")) --@inline server/Build.lua
+local People = require(script.Parent:WaitForChild("People")) --@inline server/People.lua
+local PathfindingService = game:GetService("PathfindingService")
+local PhysicsService = game:GetService("PhysicsService")
 
 local CafeWorld = {}
 
@@ -169,7 +172,7 @@ local function buildInterior(model, refs, StoryData)
 		for _, dx in ipairs({ -3.4, 3.4 }) do
 			P(cafe, "ShelfPost", V(0.5, 8.6, 1.6), V(x + dx, 11.5, -19.2), C.wood, M.Wood)
 		end
-		local board = P(cafe, "ShelfSign", V(7.4, 1.4, 0.3), V(x, 15.2, -19.4), C.darkWood, M.Wood)
+		local board = P(cafe, "ShelfSign", V(7.4, 1.4, 0.3), V(x, 15.2, -19.4), Color3.fromRGB(232, 210, 178), M.Wood)
 		Build.sign(board, name, Enum.NormalId.Back, { font = Build.SERIF, color = C.cream })
 		for _, y in ipairs({ 8.2, 11, 13.8 }) do
 			P(cafe, "Shelf", V(7, 0.3, 1.6), V(x, y, -19.2), C.wood, M.Wood)
@@ -306,7 +309,7 @@ local function buildExterior(model, refs)
 	Build.sign(board, "Mochi Moon Café", Enum.NormalId.Back, { font = Build.SERIF, color = Color3.fromRGB(200, 90, 130) })
 	local moon = Build.ball(ext, "Moon", 2.4, V(9.6, 14.6, 21.8), Color3.fromRGB(255, 240, 190), M.Neon)
 	Build.light(moon, 1, 16, Color3.fromRGB(255, 230, 180))
-	local open = P(ext, "OpenSign", V(3.4, 1.5, 0.2), V(-6.5, 6.5, 21.1), Color3.fromRGB(150, 104, 74), M.Wood)
+	local open = P(ext, "OpenSign", V(3.4, 1.5, 0.2), V(-6.5, 6.5, 21.1), Color3.fromRGB(232, 210, 178), M.Wood)
 	Build.sign(open, "OPEN", Enum.NormalId.Back, { color = Color3.fromRGB(255, 240, 225) })
 
 	-- Sakura trees, lanterns, benches, a vending machine
@@ -474,75 +477,82 @@ local function weld(part, to)
 	Build.make("WeldConstraint", { Part0 = part, Part1 = to }, part)
 end
 
--- kind: "theo", "milo", or "customer"
-function CafeWorld.makeCharacter(name, kind, ground, facing, parent, color)
-	local skin = Color3.fromRGB(255, 220, 190)
-	local outfit = color or Color3.fromRGB(170, 210, 255)
-	if kind == "theo" then
-		outfit = Color3.fromRGB(250, 248, 245)
-	elseif kind == "milo" then
-		outfit = Color3.fromRGB(40, 40, 50)
-	end
+---------------------------------------------------------------------
+-- Collision groups: customers pass through each other (and through
+-- players) so nobody blocks the doorway, but never through walls.
+---------------------------------------------------------------------
 
-	local desc = Instance.new("HumanoidDescription")
-	desc.HeadColor = skin
-	desc.LeftArmColor = (kind == "milo") and outfit or skin
-	desc.RightArmColor = (kind == "milo") and outfit or skin
-	desc.TorsoColor = outfit
-	desc.LeftLegColor = Color3.fromRGB(70, 60, 70)
-	desc.RightLegColor = Color3.fromRGB(70, 60, 70)
-
-	local ok, character = pcall(function()
-		return Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
+CafeWorld.CUSTOMER_GROUP = "MochiCustomers"
+CafeWorld.PLAYER_GROUP = "MochiPlayers"
+do
+	local ok, err = pcall(function()
+		for _, group in ipairs({ CafeWorld.CUSTOMER_GROUP, CafeWorld.PLAYER_GROUP }) do
+			if not PhysicsService:IsCollisionGroupRegistered(group) then
+				PhysicsService:RegisterCollisionGroup(group)
+			end
+		end
+		PhysicsService:CollisionGroupSetCollidable(CafeWorld.CUSTOMER_GROUP, CafeWorld.CUSTOMER_GROUP, false)
+		PhysicsService:CollisionGroupSetCollidable(CafeWorld.CUSTOMER_GROUP, CafeWorld.PLAYER_GROUP, false)
 	end)
-	if not ok or not character then
-		warn("[MochiMoon] Couldn't make a character:", character)
-		character = Build.make("Model", { Name = name })
-		local body = P(character, "HumanoidRootPart", V(2, 5, 1), ground + V(0, 2.5, 0), outfit)
-		Build.ball(character, "Head", 2, ground + V(0, 6, 0), skin, M.SmoothPlastic, { Anchored = true })
+	if ok then
+		print("[MochiMoon] Collision groups ready (customers pass through each other)")
+	else
+		warn("[MochiMoon] Collision groups FAILED: " .. tostring(err))
+	end
+end
+
+function CafeWorld.setGroup(model, group)
+	local function set(part)
+		if part:IsA("BasePart") then
+			part.CollisionGroup = group
+		end
+	end
+	for _, part in ipairs(model:GetDescendants()) do
+		set(part)
+	end
+	model.DescendantAdded:Connect(set)
+end
+
+-- kind: "theo", "milo", "hooded", "ichika" or "customer"
+function CafeWorld.makeCharacter(name, kind, ground, facing, parent)
+	local look = (kind == "customer") and People.customerSpec(name, ground, ground + (facing or V(0, 0, -1)))
+		or People.castSpec(kind, name, ground, ground + (facing or V(0, 0, -1)))
+	if kind ~= "theo" then
+		look.walker = true
+	end
+	local person = People.spawn(parent, look)
+	local character = person and person.model
+	if not character then
+		warn("[MochiMoon] Couldn't make " .. tostring(name) .. ", using a plain stand-in")
+		character = Build.make("Model", { Name = name }, parent)
+		local body = P(character, "HumanoidRootPart", V(2, 5, 1), ground + V(0, 2.5, 0), Color3.fromRGB(236, 226, 214))
+		Build.ball(character, "Head", 2, ground + V(0, 6, 0), Color3.fromRGB(234, 196, 170), M.SmoothPlastic, { Anchored = true })
 		character.PrimaryPart = body
 		Build.make("Humanoid", {}, character)
+		return character
 	end
-	character.Name = name
-
-	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local humanoid = person.humanoid
 	humanoid.DisplayName = name
-	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Viewer
-	humanoid.NameDisplayDistance = 50
 	humanoid.WalkSpeed = 11
-	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
-
 	local head = character:FindFirstChild("Head")
-	local torso = character:FindFirstChild("UpperTorso")
-	if kind == "theo" and torso then
-		-- pink apron
-		local apron = P(character, "Apron", V(2.1, 2.4, 0.15), torso.CFrame * CFrame.new(0, -0.5, -0.55), Color3.fromRGB(255, 170, 195), M.Fabric, { Anchored = false, CanCollide = false, Massless = true })
-		weld(apron, torso)
-	elseif kind == "milo" and head then
-		-- dark hood
-		local hood = Build.ball(character, "Hood", 2.1, head.Position + V(0, 0.15, 0.35), Color3.fromRGB(30, 30, 38), M.Fabric, { Anchored = false, CanCollide = false, Massless = true })
-		weld(hood, head)
-	end
-
 	if head then
-		local gui = Build.make("BillboardGui", { Name = "Bubble", Size = UDim2.fromOffset(190, 46), StudsOffset = V(0, 3.4, 0), MaxDistance = 60, Enabled = false }, head)
+		local gui = Build.make("BillboardGui", { Name = "Bubble", Size = UDim2.fromOffset(190, 46), StudsOffset = V(0, 3.4, 0), MaxDistance = 60, Enabled = false, AlwaysOnTop = false }, head)
 		local pill = Build.make("TextLabel", {
 			Name = "Text",
 			Size = UDim2.fromScale(1, 1),
-			BackgroundColor3 = Color3.fromRGB(255, 248, 242),
+			BackgroundColor3 = Color3.fromRGB(250, 242, 228),
 			Text = "",
 			TextScaled = true,
-			FontFace = Build.SOFT,
-			TextColor3 = Color3.fromRGB(120, 70, 90),
+			FontFace = Build.SIGN_FONT,
+			TextColor3 = Color3.fromRGB(96, 66, 52),
 		}, gui)
 		Build.make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, pill)
-		Build.make("UIStroke", { Color = Color3.fromRGB(240, 160, 190), Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, pill)
+		Build.make("UIStroke", { Color = Color3.fromRGB(196, 160, 128), Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, pill)
 		Build.make("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12), PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6) }, pill)
 	end
-
-	local start = ground + V(0, 3.2, 0)
-	character:PivotTo(CFrame.lookAt(start, start + (facing or V(0, 0, -1))))
-	character.Parent = parent
+	if kind == "customer" or kind == "ichika" then
+		CafeWorld.setGroup(character, CafeWorld.CUSTOMER_GROUP)
+	end
 	local root = character:FindFirstChild("HumanoidRootPart")
 	if root and not root.Anchored then
 		pcall(function()
@@ -568,23 +578,78 @@ function CafeWorld.anchor(character, anchored)
 	end
 end
 
+local function flat(a, b)
+	return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
+end
+
+-- Walks along a real path (PathfindingService) with stuck detection:
+-- no progress for 3 seconds -> find a new path; for 8 seconds -> move them to the spot.
 function CafeWorld.walkTo(character, ground, timeout)
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	local root = character:FindFirstChild("HumanoidRootPart")
-	if not humanoid or not root or root.Anchored then
+	if not humanoid or not root then
+		return
+	end
+	if root.Anchored then
 		character:PivotTo(CFrame.new(ground + V(0, 3.2, 0)))
 		return
 	end
-	local done = false
-	local conn = humanoid.MoveToFinished:Connect(function()
-		done = true
-	end)
-	humanoid:MoveTo(ground)
-	local elapsed = 0
-	while not done and elapsed < (timeout or 12) and character.Parent do
-		elapsed += task.wait(0.1)
+	local name = character.Name
+	-- agent: a body 2 studs wide fits the 8-stud café door with room to spare
+	local path = PathfindingService:CreatePath({ AgentRadius = 1.4, AgentHeight = 5.5, AgentCanJump = false, WaypointSpacing = 4 })
+	local function compute()
+		local ok = pcall(function()
+			path:ComputeAsync(root.Position, ground)
+		end)
+		if ok and path.Status == Enum.PathStatus.Success then
+			local list = {}
+			for _, wp in ipairs(path:GetWaypoints()) do
+				table.insert(list, wp.Position)
+			end
+			table.remove(list, 1) -- the first point is where they already stand
+			if #list > 0 then
+				return list
+			end
+		end
+		return { ground } -- no path found: walk straight (stuck detection still watches)
 	end
-	conn:Disconnect()
+	local points = compute()
+	local index = 1
+	local started = os.clock()
+	local best = flat(root.Position, ground)
+	local lastProgress, lastRepath = os.clock(), os.clock()
+	while character.Parent and root.Parent do
+		if flat(root.Position, ground) < 1.6 then
+			break
+		end
+		local target = points[index] or ground
+		humanoid:MoveTo(target)
+		task.wait(0.2)
+		if flat(root.Position, target) < 2 then
+			index += 1
+		end
+		local d = flat(root.Position, ground)
+		if d < best - 0.4 then
+			best = d
+			lastProgress = os.clock()
+		end
+		local stuckFor = os.clock() - lastProgress
+		if stuckFor > 8 or os.clock() - started > (timeout or 30) + 10 then
+			print(string.format("[MochiMoon] %s was stuck for 8s at (%.0f, %.0f): moved them straight to their spot", name, root.Position.X, root.Position.Z))
+			-- same floor height inside and outside, so keep their height and slide them over
+			local pivot = character:GetPivot()
+			character:PivotTo(CFrame.new(ground.X, pivot.Position.Y, ground.Z) * pivot.Rotation)
+			break
+		elseif stuckFor > 3 and os.clock() - lastRepath > 3 then
+			print(string.format("[MochiMoon] %s stuck for 3s at (%.0f, %.0f): finding a new path", name, root.Position.X, root.Position.Z))
+			lastRepath = os.clock()
+			points = compute()
+			index = 1
+		end
+	end
+	if humanoid.Parent and root.Parent then
+		humanoid:MoveTo(root.Position)
+	end
 end
 
 function CafeWorld.face(character, direction)

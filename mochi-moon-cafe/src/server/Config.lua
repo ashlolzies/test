@@ -59,8 +59,8 @@ Config.SHOW_SAMPLE_LEADERBOARD = true
 ---------------------------------------------------------------------
 -- Arcade (Mochi Catch): petals per point, and the most petals per game
 ---------------------------------------------------------------------
-Config.ARCADE_PETALS_PER_POINT = 0.2
-Config.ARCADE_MAX_PETALS = 15
+Config.ARCADE_WIN_SCORE = 25 -- catch this many mochi in 30 seconds to win
+Config.ARCADE_WIN_PETALS = 3 -- petals for a win
 
 ---------------------------------------------------------------------
 -- ART: your own pictures. Upload an image (Creator Hub > Development Items >
@@ -84,6 +84,10 @@ Config.ART = {
 	basketPiece = "", -- "Mochi Catch: basket"       256 x 128, transparent background
 	arcadeBackdrop = "", -- "Mochi Catch: background" 1024 x 768
 
+	-- Lobby story props
+	missingFlyer = "", -- "Missing flyer photo"  400 x 500 (a blurry photo for the MISSING flyers)
+	readPhoto = "", -- "Photo" you pick up and look at (escape room polaroid)  600 x 600
+
 	-- Screens
 	dialogueBox = "", -- "Dialogue box"   600 x 200 PNG. It stretches like a 9-slice: keep the
 	--                    outer 48 px on every side for the corners and edges, and keep the
@@ -92,23 +96,19 @@ Config.ART = {
 }
 
 ---------------------------------------------------------------------
--- NPC LOOKS: catalog IDs for each lobby person, so you can swap in your own picks.
--- Find an item on the Roblox Marketplace, copy the number from its web address
--- (roblox.com/catalog/12345678/...) and paste it in. 0 = use the built look.
--- Each slot you fill replaces just that part of the built look:
---   shirt / pants  : classic clothing IDs (no Japanese text on clothes, please)
---   hair           : one hair accessory ID
---   face           : a face ID
---   accessories    : a list of accessory IDs, e.g. { 1234, 5678 }
+-- NPC faces and outfits now live in ONE place: the FACES and OUTFITS lists at
+-- the top of src/server/People.lua (one entry per person, empty ID slots).
 ---------------------------------------------------------------------
-Config.NPC_LOOKS = {
-	fumiko = { shirt = 0, pants = 0, hair = 0, face = 0, accessories = {} }, -- Sakura Goods shopkeeper
-	pip = { shirt = 0, pants = 0, hair = 0, face = 0, accessories = {} }, -- lantern fund kid
-	sato = { shirt = 0, pants = 0, hair = 0, face = 0, accessories = {} }, -- shrine keeper
-	ume = { shirt = 0, pants = 0, hair = 0, face = 0, accessories = {} }, -- grandma at the shrine
-	hina = { shirt = 0, pants = 0, hair = 0, face = 0, accessories = {} }, -- koi dock
-	daichi = { shirt = 0, pants = 0, hair = 0, face = 0, accessories = {} }, -- Break Room
-	kenji = { shirt = 0, pants = 0, hair = 0, face = 0, accessories = {} }, -- delivery walker
+
+---------------------------------------------------------------------
+-- FONTS: the font for world signs, stall names, billboards, banners and
+-- floating name tags (NOT buttons or dialogue boxes). Change it in one line.
+-- Use the name of any built-in Roblox font, e.g. "PatrickHand", "Kalam",
+-- "Merriweather", "Fondamento". The Studio-only font test sign in the
+-- lobby shows a few side by side.
+---------------------------------------------------------------------
+Config.FONTS = {
+	signs = "PatrickHand",
 }
 
 return Config

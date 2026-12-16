@@ -22,10 +22,23 @@ local MarketplaceService = game:GetService("MarketplaceService")
 
 local StoryData = require(script.Parent:WaitForChild("StoryData")) --@inline server/StoryData.lua
 local Build = require(script.Parent:WaitForChild("Build")) --@inline server/Build.lua
-local CafeWorld = require(script.Parent:WaitForChild("CafeWorld")) --@inline server/CafeWorld.lua
 local People = require(script.Parent:WaitForChild("People")) --@inline server/People.lua
+local CafeWorld = require(script.Parent:WaitForChild("CafeWorld")) --@inline server/CafeWorld.lua
 local Lobby = require(script.Parent:WaitForChild("Lobby")) --@inline server/Lobby.lua
 local Config = require(script.Parent:WaitForChild("Config")) --@inline server/Config.lua
+
+-- the one font for world signs (Config.FONTS.signs)
+do
+	local ok, font = pcall(function()
+		return Font.fromEnum(Enum.Font[Config.FONTS.signs])
+	end)
+	if ok and font then
+		Build.SIGN_FONT = font
+		print("[MochiMoon] Sign font: " .. Config.FONTS.signs)
+	else
+		warn("[MochiMoon] Sign font '" .. tostring(Config.FONTS and Config.FONTS.signs) .. "' is not a Roblox font, using PatrickHand")
+	end
+end
 
 ---------------------------------------------------------------------
 -- Setup
@@ -101,7 +114,7 @@ local profiles = {} -- player -> everything we remember about them
 local checkGroup, rewardsReady -- (written further down)
 local arcadeTimes, talkIndex = {}, {}
 
-local SAVED_FIELDS = { "solo", "endings", "petals", "items", "playtime", "longestRun", "spent", "revives", "daily", "claimed", "chapters", "settings", "arcadeBest" }
+local SAVED_FIELDS = { "solo", "endings", "petals", "items", "playtime", "longestRun", "spent", "revives", "daily", "claimed", "chapters", "settings", "arcadeBest", "fortuneDay" }
 
 local function newProfile()
 	return {
@@ -119,6 +132,7 @@ local function newProfile()
 		chapters = 0, -- chapters finished
 		settings = { music = 0.6, sfx = 0.8, bob = true, textSpeed = "normal" },
 		arcadeBest = 0,
+		fortuneDay = 0,
 	}
 end
 
@@ -271,14 +285,24 @@ local function giveSnack(player, item)
 	local tool = Build.make("Tool", { Name = item, CanBeDropped = false, ToolTip = "Click to eat" })
 	tool:SetAttribute("LobbySnack", true)
 	SNACK_LOOKS[item](tool)
-	local bites = 3
+	-- each click is one bite (or sip): the screen plays the animation and shows "nom"
+	local BITES = 3
+	local bites = BITES
+	local busyUntil = 0
+	local drink = item == "Ramune"
 	tool.Activated:Connect(function()
+		if os.clock() < busyUntil or bites <= 0 then
+			return
+		end
+		busyUntil = os.clock() + 1.8
 		bites -= 1
+		EffectRemote:FireClient(player, "eat", { item = item, drink = drink, left = bites, total = BITES })
 		if bites <= 0 then
-			whisper(player, "That was delicious.")
-			tool:Destroy()
-		else
-			whisper(player, "*nom*")
+			print("[MochiMoon] " .. player.Name .. " finished their " .. item)
+			task.delay(1.8, function()
+				tool:Destroy() -- gone from the hotbar once it is finished
+				whisper(player, drink and "Empty bottle. The marble rattles." or "That was delicious.")
+			end)
 		end
 	end)
 	tool.Parent = backpack
@@ -419,18 +443,45 @@ for _, snack in ipairs(LobbyWorld.snacks) do
 	end)
 end
 
-local fortuneCooldown = {}
+-- One free fortune a day at Madame Lune's tent. The paper comes up in your hands.
 LobbyWorld.fortunePrompt.Triggered:Connect(function(player)
-	if fortuneCooldown[player] and os.clock() - fortuneCooldown[player] < 15 then
-		whisper(player, "Let the spirits rest a moment.")
+	local profile = profiles[player]
+	if not profile then
 		return
 	end
-	fortuneCooldown[player] = os.clock()
+	local day = math.floor(os.time() / 86400)
+	if profile.fortuneDay == day then
+		lobbyTalk(player, {
+			{ speaker = "Madame Lune", text = "One fortune a day, dear. The cards need their sleep. Come back tomorrow." },
+		})
+		return
+	end
+	profile.fortuneDay = day
+	local list = StoryData.Fortunes
+	-- the three strange ones only come up now and then
+	local pick = list[math.random(#list)]
+	if pick.odd and math.random() < 0.5 then
+		pick = list[math.random(#list)]
+	end
+	print("[MochiMoon] Fortune for " .. player.Name .. ": " .. pick.text .. (pick.odd and " (one of the strange ones)" or ""))
 	lobbyTalk(player, {
-		{ text = "You shake the old wooden box. A thin stick slides out, and the shrine keeper hands you a folded paper." },
-		{ speaker = "Note", text = StoryData.Fortunes[math.random(#StoryData.Fortunes)] },
+		{ speaker = "Madame Lune", text = "Pick a slip, any slip. No peeking first." },
+		{ text = "You take a paper slip from the rack and unfold it.", read = { kind = "fortune", title = pick.title, body = pick.text } },
+		{ speaker = "Madame Lune", text = pick.odd and "...Hm. Keep that one somewhere safe." or "Lovely. Keep it in your pocket." },
 	})
+	saveProfile(player)
 end)
+
+if LobbyWorld.flyerPrompt then
+	LobbyWorld.flyerPrompt.Triggered:Connect(function(player)
+		local lines = {}
+		for _, flyer in ipairs(LobbyWorld.flyers) do
+			table.insert(lines, { text = "You peel a flyer off the board.", read = { kind = "flyer", title = flyer.title, body = flyer.body } })
+		end
+		table.insert(lines, { speaker = "You", text = "(Two of them mention the café. That has to be a coincidence.)" })
+		lobbyTalk(player, lines)
+	end)
+end
 
 local bellBusy = false
 local function swingBell()
@@ -455,15 +506,36 @@ LobbyWorld.bellPrompt.Triggered:Connect(function(player)
 	end
 end)
 
+-- Feeding the koi: your hands toss a pinch of food, then the koi come up for it
+local koiCooldown = {}
 LobbyWorld.koiPrompt.Triggered:Connect(function(player)
-	LobbyWorld.feedUntil = os.clock() + 12
-	whisper(player, "The koi rush over, mouths open.")
+	if koiCooldown[player] and os.clock() - koiCooldown[player] < 8 then
+		whisper(player, "The koi are still chewing. Give them a moment.")
+		return
+	end
+	koiCooldown[player] = os.clock()
+	EffectRemote:FireClient(player, "koiFeed")
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	-- the food lands a few studs in front of you, on the water
+	local spot = LobbyWorld.dockSpot
+	if root then
+		local ahead = root.Position + root.CFrame.LookVector * 6
+		spot = Vector3.new(ahead.X, LobbyWorld.waterLevel, ahead.Z)
+		if (spot - LobbyWorld.pondCenter).Magnitude > 16 then
+			spot = Vector3.new(LobbyWorld.dockSpot.X, LobbyWorld.waterLevel, LobbyWorld.dockSpot.Z)
+		end
+	end
+	task.delay(1.4, function()
+		Lobby.feedKoi(LobbyWorld, spot)
+	end)
 end)
 
 LobbyWorld.noticePrompt.Triggered:Connect(function(player)
 	local lines = {}
 	for _, notice in ipairs(StoryData.Notices) do
-		table.insert(lines, { speaker = "Note", text = notice.title .. ": " .. string.gsub(notice.body, "\n", " ") })
+		local body = string.gsub(notice.body, "\n", " ")
+		table.insert(lines, { speaker = "Note", text = notice.title .. ": " .. body, read = { kind = (notice.title == "MISSING") and "flyer" or "note", title = notice.title, body = body } })
 	end
 	table.insert(lines, { speaker = "You", text = "(The missing poster is new. The tape is still shiny.)" })
 	lobbyTalk(player, lines)
@@ -672,7 +744,7 @@ local function sendAndWait(session, targets, lines, hasChoice)
 end
 
 local function forClient(line)
-	local out = { speaker = line.speaker, text = line.text, effect = line.effect }
+	local out = { speaker = line.speaker, text = line.text, effect = line.effect, read = line.read }
 	if line.choices then
 		out.choices = {}
 		for i, choice in ipairs(line.choices) do
@@ -910,14 +982,6 @@ end
 ---------------------------------------------------------------------
 
 local CUSTOMER_NAMES = { "Hana", "Ren", "Yuki", "Sora", "Mei", "Kai", "Momo", "Riku", "Aoi", "Nana", "Haru", "Koko" }
-local OUTFITS = {
-	Color3.fromRGB(170, 210, 255),
-	Color3.fromRGB(200, 240, 200),
-	Color3.fromRGB(255, 225, 160),
-	Color3.fromRGB(220, 195, 255),
-	Color3.fromRGB(255, 200, 175),
-	Color3.fromRGB(255, 190, 210),
-}
 
 local function availableItems(session)
 	local list = {}
@@ -930,33 +994,63 @@ local function availableItems(session)
 	return list
 end
 
--- Up to three customers wait side by side at the counter, each with an order.
-local COUNTER_SPOTS = { 0, -5.5, 5.5 }
+-- Three spots at the counter, then a short line behind them (in the aisle,
+-- well inside the café so nobody ever waits in the doorway).
+local SPOT_OFFSETS = {
+	Vector3.new(0, 0, 0), Vector3.new(-5.5, 0, 0), Vector3.new(5.5, 0, 0), -- at the counter
+	Vector3.new(-1.5, 0, 5), Vector3.new(-1.5, 0, 9), -- the line
+}
+local COUNTER_COUNT = 3
+
+local function spotTaken(session, index)
+	for _, entry in ipairs(session.queue) do
+		if entry.spot == index then
+			return true
+		end
+	end
+	return false
+end
 
 local function freeSpot(session)
-	for index in ipairs(COUNTER_SPOTS) do
-		local used = false
-		for _, entry in ipairs(session.queue) do
-			if entry.spot == index then
-				used = true
-			end
-		end
-		if not used then
+	for index = 1, #SPOT_OFFSETS do
+		if not spotTaken(session, index) then
 			return index
 		end
 	end
 	return nil
 end
 
+-- when a counter spot opens, the first person in line steps up (and the line moves forward)
+local function moveLineUp(session)
+	for index = 1, #SPOT_OFFSETS do
+		if not spotTaken(session, index) then
+			local nextUp
+			for _, entry in ipairs(session.queue) do
+				if entry.spot > index and not entry.served and (not nextUp or entry.spot < nextUp.spot) then
+					nextUp = entry
+				end
+			end
+			if nextUp then
+				print("[MochiMoon] " .. nextUp.name .. " moves up the line to spot " .. index)
+				nextUp.spot = index
+			end
+		end
+	end
+end
+
 local function runCustomer(session, entry)
 	local world = session.world
 	local info = StoryData.Menu[entry.order]
-	local npc = CafeWorld.makeCharacter(entry.name, "customer", world.customerDoor, Vector3.new(0, 0, -1), world.npcFolder, OUTFITS[math.random(#OUTFITS)])
-	CafeWorld.walkTo(npc, world.customerSpot + Vector3.new(COUNTER_SPOTS[entry.spot], 0, 0), 14)
-	CafeWorld.face(npc, Vector3.new(0, 0, -1))
+	local npc = CafeWorld.makeCharacter(entry.name, "customer", world.customerDoor, Vector3.new(0, 0, -1), world.npcFolder)
+	entry.npc = npc
 	CafeWorld.setBubble(npc, info.label)
-
+	local standingAt = nil
 	while alive(session) and not entry.served do
+		if standingAt ~= entry.spot then
+			standingAt = entry.spot
+			CafeWorld.walkTo(npc, world.customerSpot + SPOT_OFFSETS[standingAt], 30)
+			CafeWorld.face(npc, Vector3.new(0, 0, -1))
+		end
 		task.wait(0.2)
 	end
 	if not alive(session) then
@@ -978,8 +1072,10 @@ local function runCustomer(session, entry)
 	if index then
 		table.remove(session.queue, index)
 	end
+	moveLineUp(session)
 	sendHUD(session)
-	CafeWorld.walkTo(npc, world.customerDoor, 14)
+	CafeWorld.setBubble(npc, nil)
+	CafeWorld.walkTo(npc, world.customerDoor, 30)
 	npc:Destroy()
 end
 
@@ -1009,12 +1105,12 @@ end
 
 local function runSpecialCustomer(session, special)
 	local world = session.world
-	local npc = CafeWorld.makeCharacter("???", "milo", world.customerDoor, Vector3.new(0, 0, -1), world.npcFolder)
+	local npc = CafeWorld.makeCharacter("???", "hooded", world.customerDoor, Vector3.new(0, 0, -1), world.npcFolder)
 	local humanoid = npc:FindFirstChildOfClass("Humanoid")
 	if humanoid then
 		humanoid.WalkSpeed = 7 -- walks in slowly...
 	end
-	CafeWorld.walkTo(npc, world.customerSpot, 18)
+	CafeWorld.walkTo(npc, world.customerSpot, 30)
 	CafeWorld.face(npc, Vector3.new(0, 0, -1))
 	CafeWorld.setBubble(npc, "...")
 	runDialogue(session, special.lines)
@@ -1022,7 +1118,7 @@ local function runSpecialCustomer(session, special)
 	if humanoid then
 		humanoid.WalkSpeed = 13
 	end
-	CafeWorld.walkTo(npc, world.customerDoor, 14)
+	CafeWorld.walkTo(npc, world.customerDoor, 30)
 	npc:Destroy()
 	task.wait(1)
 end
@@ -1877,7 +1973,7 @@ for _, cabinet in ipairs(LobbyWorld.arcade or {}) do
 			return
 		end
 		arcadeTimes[player] = os.clock()
-		EffectRemote:FireClient(player, "arcade", { best = profiles[player] and profiles[player].arcadeBest or 0 })
+		EffectRemote:FireClient(player, "arcade", { best = profiles[player] and profiles[player].arcadeBest or 0, winScore = Config.ARCADE_WIN_SCORE })
 	end)
 end
 
@@ -1902,9 +1998,12 @@ MenuActions.arcade = function(player, score)
 			cabinet.best.Text = "best: " .. arcadeRecord.name .. "  " .. score
 		end
 	end
-	local petals = math.min(math.floor(score * Config.ARCADE_PETALS_PER_POINT), Config.ARCADE_MAX_PETALS)
-	if petals > 0 then
-		addPetals(player, petals, "Mochi Catch")
+	-- a win (catching enough mochi) gives 3 petals, to spend at Sakura Goods
+	if score >= Config.ARCADE_WIN_SCORE then
+		print("[MochiMoon] " .. player.Name .. " won Mochi Catch with " .. score .. ": +" .. Config.ARCADE_WIN_PETALS .. " petals")
+		addPetals(player, Config.ARCADE_WIN_PETALS, "Mochi Catch win")
+	else
+		print("[MochiMoon] " .. player.Name .. " scored " .. score .. " at Mochi Catch (not a win)")
 	end
 end
 
@@ -2034,6 +2133,7 @@ local function onPlayerAdded(player)
 
 	local function onCharacter(character)
 		local area = playerArea[player]
+		CafeWorld.setGroup(character, CafeWorld.PLAYER_GROUP) -- customers walk through players
 		character:WaitForChild("HumanoidRootPart", 5)
 		character:WaitForChild("Head", 5)
 		if area then

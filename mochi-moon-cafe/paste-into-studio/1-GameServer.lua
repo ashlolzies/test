@@ -315,7 +315,7 @@ local StoryData = (function()
 		},
 		plushie = {
 			{ text = "Your bunny plushie. The seam on its back has been stitched shut with pink thread." },
-			{ text = "Something hard is inside. A name tag: MILO, Employee of the Month." },
+			{ text = "Something hard is inside. A name tag: MILO, Employee of the Month.", read = { kind = "note", title = "MILO", body = "Employee of the Month. Scratched on the back: the code is the day he hired you" } },
 			{
 				text = "Scratched on the back, in tiny letters: \"the code is the day he hired you\"",
 				choices = {
@@ -326,13 +326,13 @@ local StoryData = (function()
 		},
 		calendar = {
 			{ text = "A calendar. One day is circled in pink, again and again, until the paper tore." },
-			{ text = "Underneath it says: \"Day One. They finally came.\"" },
+			{ text = "Underneath it says: \"Day One. They finally came.\"", read = { kind = "note", title = "Day One", body = "They finally came." } },
 			{ speaker = "You", text = "(The day I started... that could be the code.)" },
 		},
 		polaroids = {
 			{ text = "A corkboard covered in polaroids." },
 			{ text = "You walking home. You at the café window. You waiting for the bus." },
-			{ text = "You, asleep.", effect = "flicker" },
+			{ text = "You, asleep.", effect = "flicker", read = { kind = "photo", body = "you, asleep" } },
 			{ speaker = "You", text = "(When did he take these?)" },
 		},
 		drawerLocked = {
@@ -341,7 +341,7 @@ local StoryData = (function()
 		drawer = {
 			{ text = "Click. The drawer slides open." },
 			{ text = "A pink notebook and a heart-shaped key." },
-			{ speaker = "Note", text = "\"Day Three. Left a note on their locker and blamed it on Milo. Now they'll let me walk them home.\"" },
+			{ speaker = "Note", text = "\"Day Three. Left a note on their locker and blamed it on Milo. Now they'll let me walk them home.\"", read = { kind = "note", title = "Day Three", body = "Left a note on their locker and blamed it on Milo. Now they'll let me walk them home." } },
 			{ speaker = "You", text = "(It was him. It was always him.)", effect = "flicker" },
 			{ text = "You take the key." },
 		},
@@ -444,17 +444,32 @@ local StoryData = (function()
 		{ title = "MISSING", body = "Milo Arai, 19\nlast seen leaving work\non Sakura Street\nplease call if seen" },
 	}
 
+	-- Madame Lune's fortune slips. Mostly cute. The three marked odd = true are
+	-- slightly wrong on purpose (they pay off later in the story).
 	StoryData.Fortunes = {
-		"Great Blessing. Something sweet is waiting for you.",
-		"Blessing. A new job will change your life.",
-		"Small Blessing. Wear something pink today.",
-		"Blessing. A stranger will tell you the truth.",
-		"Small Blessing. Drink your tea slowly.",
-		"Uncertain. Someone is thinking about you. Constantly.",
-		"Blessing. You will be remembered forever.",
-		"Curse. Do not stay late.",
-		"Great Blessing. Your favorite flavor is strawberry.",
-		"Uncertain. Count the photos on the wall.",
+		{ title = "Great Blessing", text = "Something sweet is waiting for you around the corner." },
+		{ title = "Blessing", text = "A new job will change your life." },
+		{ title = "Small Blessing", text = "Wear something pink today. It suits you." },
+		{ title = "Blessing", text = "A stranger will tell you the truth. Listen." },
+		{ title = "Small Blessing", text = "Drink your tea slowly. Good things take time." },
+		{ title = "Great Blessing", text = "Your favourite flavour is strawberry. (Correct.)" },
+		{ title = "Blessing", text = "A cat will choose you as its friend this week." },
+		{ title = "Small Blessing", text = "The next lantern you see is for you." },
+		{ title = "Blessing", text = "Someone is proud of you. Say thank you." },
+		{ title = "Small Blessing", text = "Try the shaved ice. Trust the shaved ice." },
+		{ title = "Great Blessing", text = "Lucky colour: cream. Lucky number: 7." },
+		{ title = "Blessing", text = "A small kindness today comes back to you tomorrow." },
+		{ title = "Small Blessing", text = "You will win at Mochi Catch. Eventually." },
+		{ title = "Blessing", text = "Your plants are happy. Water them anyway." },
+		{ title = "Small Blessing", text = "Take the long way home. The flowers are nice." },
+		{ title = "Blessing", text = "A friend is thinking of a joke to tell you." },
+		{ title = "Great Blessing", text = "Petals will find their way into your pockets." },
+		{ title = "Small Blessing", text = "Bring an umbrella. Or don't. It's only a little rain." },
+		{ title = "Blessing", text = "Something you lost will turn up in a funny place." },
+		{ title = "Small Blessing", text = "Say hello to the koi. They remember faces." },
+		{ title = "Uncertain", text = "Someone already knows your coffee order. And your shift times.", odd = true },
+		{ title = "Curse", text = "Do not stay after closing. Whatever he says.", odd = true },
+		{ title = "Uncertain", text = "Count the photos on the café wall. Then count them again.", odd = true },
 	}
 
 	-- Things to buy at the Sakura Goods stall (with petals you collect)
@@ -477,6 +492,30 @@ local StoryData = (function()
 	---------------------------------------------------------------------
 
 	StoryData.LobbyPeople = {
+		madame = {
+			name = "Madame Lune", -- the fortune teller in the tent by the shrine path
+			talk = {
+				{ { speaker = "Madame Lune", text = "The cards like you. That is rarer than you would think." } },
+			},
+		},
+		walkerA = {
+			name = "Aiko", -- out for a walk
+			talk = {
+				{ -- DRAFT
+					{ speaker = "Aiko", text = "Have you seen the flyers on the board? Another one went up this week." },
+					{ speaker = "Aiko", text = "I'm sure it's nothing. People move away all the time." },
+				},
+			},
+		},
+		walkerB = {
+			name = "Taro", -- walking his evening loop
+			talk = {
+				{ -- DRAFT
+					{ speaker = "Taro", text = "Evening! I walk this loop every night. Fountain, koi, shrine, home." },
+					{ speaker = "Taro", text = "The café lights stay on very late, don't they?" },
+				},
+			},
+		},
 		fumiko = {
 			name = "Fumiko", -- runs the Sakura Goods stall
 			talk = {
@@ -589,6 +628,11 @@ local Build = (function()
 	Build.SERIF = Font.new(NUNITO, Enum.FontWeight.Heavy) -- big signs and titles
 	Build.SOFT = Font.new(NUNITO, Enum.FontWeight.Bold) -- labels
 	Build.HAND = Font.new(NUNITO, Enum.FontWeight.SemiBold) -- notes and handwriting
+	-- World signs, stall names, billboards, banners and floating name tags use ONE font.
+	-- GameServer sets this from Config.FONTS.signs before anything is built.
+	Build.SIGN_FONT = Font.fromEnum(Enum.Font.PatrickHand)
+	Build.SIGN_INK = Color3.fromRGB(88, 58, 44) -- dark warm brown, no outline
+	Build.SIGN_INK_LIGHT = Color3.fromRGB(252, 240, 222) -- for the rare dark board
 
 	function Build.make(className, props, parent)
 		local inst = Instance.new(className)
@@ -662,8 +706,8 @@ local Build = (function()
 			BackgroundTransparency = options.bg and 0 or 1,
 			Text = text,
 			TextScaled = true,
-			FontFace = options.font or Build.SERIF,
-			TextColor3 = options.color or Color3.fromRGB(90, 60, 70),
+			FontFace = Build.SIGN_FONT,
+			TextColor3 = options.onDark and Build.SIGN_INK_LIGHT or Build.SIGN_INK,
 		}, gui)
 		Build.make("UIPadding", {
 			PaddingLeft = UDim.new(0.05, 0),
@@ -676,31 +720,37 @@ local Build = (function()
 
 	-- Floating text above a part
 	function Build.label(part, text, offsetY, width, height)
+		-- AlwaysOnTop = false: walls and counters in front of it hide it
 		local gui = Build.make("BillboardGui", {
 			Size = UDim2.fromOffset(width or 220, height or 50),
 			StudsOffset = Vector3.new(0, offsetY or 3, 0),
-			MaxDistance = 90,
+			MaxDistance = 60,
+			AlwaysOnTop = false,
+			LightInfluence = 0.3,
 		}, part)
-		return Build.make("TextLabel", {
+		local label = Build.make("TextLabel", {
 			Name = "Label",
 			Size = UDim2.fromScale(1, 1),
-			BackgroundTransparency = 1,
+			BackgroundColor3 = Color3.fromRGB(250, 242, 228),
+			BackgroundTransparency = 0.12,
 			Text = text,
 			TextScaled = true,
-			FontFace = Build.SOFT,
-			TextColor3 = Color3.fromRGB(255, 248, 240),
-			TextStrokeTransparency = 0.55,
-			TextStrokeColor3 = Color3.fromRGB(60, 30, 40),
+			FontFace = Build.SIGN_FONT,
+			TextColor3 = Build.SIGN_INK,
 		}, gui)
+		Build.make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, label)
+		Build.make("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4) }, label)
+		return label
 	end
 
-	function Build.prompt(part, actionText, objectText, hold, distance)
+	function Build.prompt(part, actionText, objectText, hold, distance, seeThrough)
+		-- RequiresLineOfSight: the "E" prompt does not show through walls and counters
 		local prompt = Build.make("ProximityPrompt", {
 			ActionText = actionText,
 			ObjectText = objectText or "",
 			HoldDuration = hold or 0,
 			MaxActivationDistance = distance or 10,
-			RequiresLineOfSight = false,
+			RequiresLineOfSight = not seeThrough,
 		}, part)
 		-- every E press shows up in the Output window, so you can see the server got it
 		prompt.Triggered:Connect(function(player)
@@ -946,7 +996,7 @@ local Build = (function()
 			local x = -width / 2 + (i + 0.5) * (width / strips)
 			Build.part(stall, "Roof", Vector3.new(width / strips, 0.2, 6), cf * CFrame.new(x, 9.2, -1.2) * CFrame.Angles(math.rad(-14), 0, 0), (i % 2 == 0) and clothA or clothB, M.SmoothPlastic)
 		end
-		local signPart = Build.part(stall, "Sign", Vector3.new(width * 0.7, 1.6, 0.25), cf * CFrame.new(0, 8, 1.4), Color3.fromRGB(70, 48, 40), M.Wood)
+		local signPart = Build.part(stall, "Sign", Vector3.new(width * 0.7, 1.6, 0.25), cf * CFrame.new(0, 8, 1.4), Color3.fromRGB(232, 210, 178), M.Wood)
 		Build.sign(signPart, name, Enum.NormalId.Front, { color = Color3.fromRGB(255, 236, 210) })
 		Build.sign(signPart, name, Enum.NormalId.Back, { color = Color3.fromRGB(255, 236, 210) })
 		Build.paperLantern(stall, (cf * CFrame.new(width / 2 - 0.6, 6.4, 1.4)).Position, Color3.fromRGB(255, 150, 160))
@@ -1013,13 +1063,16 @@ local Build = (function()
 		else
 			local frame = Build.make("Frame", { Name = "Placeholder_" .. label, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(150, 104, 74), BorderSizePixel = 0 }, gui)
 			local inner = Build.make("Frame", { Size = UDim2.new(1, -12, 1, -12), Position = UDim2.fromOffset(6, 6), BorderSizePixel = 0,
-				BackgroundColor3 = style.dark and Color3.fromRGB(52, 38, 54) or Color3.fromRGB(248, 238, 222) }, frame)
+				BackgroundColor3 = style.dark and Color3.fromRGB(70, 52, 44) or Color3.fromRGB(248, 238, 222) }, frame)
 			Build.make("UICorner", { CornerRadius = UDim.new(0, 6) }, inner)
-			local ink = style.dark and Color3.fromRGB(246, 210, 214) or Color3.fromRGB(110, 74, 58)
-			Build.make("TextLabel", { Size = UDim2.fromScale(0.9, style.sub and 0.5 or 0.7), Position = UDim2.fromScale(0.05, style.sub and 0.12 or 0.15), BackgroundTransparency = 1,
+			local ink = style.dark and Color3.fromRGB(248, 232, 214) or Color3.fromRGB(110, 74, 58)
+			-- style.top = true keeps the writing in the top part (room for something underneath)
+			local titleH = style.top and 0.32 or (style.sub and 0.5 or 0.7)
+			local titleY = style.top and 0.06 or (style.sub and 0.12 or 0.15)
+			Build.make("TextLabel", { Size = UDim2.fromScale(0.9, titleH), Position = UDim2.fromScale(0.05, titleY), BackgroundTransparency = 1,
 				Text = style.title or label, TextScaled = true, FontFace = Build.SOFT, TextColor3 = ink }, inner)
 			if style.sub then
-				Build.make("TextLabel", { Size = UDim2.fromScale(0.8, 0.2), Position = UDim2.fromScale(0.1, 0.66), BackgroundTransparency = 1,
+				Build.make("TextLabel", { Size = UDim2.fromScale(0.8, style.top and 0.16 or 0.2), Position = UDim2.fromScale(0.1, style.top and 0.42 or 0.66), BackgroundTransparency = 1,
 					Text = style.sub, TextScaled = true, FontFace = Build.SOFT, TextColor3 = Color3.fromRGB(214, 160, 168) }, inner)
 			end
 		end
@@ -1063,6 +1116,725 @@ local Build = (function()
 
 	return Build
 end)()
+local People = (function()
+	--[[
+		People: every character in the game (lobby people, Theo, Milo, customers).
+
+		Each person is a normal R15 Roblox character with a classic Roblox face
+		(from the FACES list below) and clothes built from parts. Paste catalog
+		IDs into FACES and OUTFITS to use real Roblox items instead
+		(each slot you fill replaces the part-built version of that slot).
+
+		They play Roblox's standard idle/walk animations, and each has an "Action"
+		that the player's screen layers on top (see ClientUI, "Lobby people").
+	]]
+
+	local Players = game:GetService("Players")
+	local Build = Build -- (already loaded above)
+
+	local People = {}
+
+	local M = Enum.Material
+	local V = Vector3.new
+	local CF = CFrame.new
+	local A = CFrame.Angles
+	local rad = math.rad
+
+	-- Roblox's own default R15 animations (free to use in any game)
+	People.ANIM = {
+		idle = "rbxassetid://507766388",
+		walk = "rbxassetid://507777826",
+	}
+
+	local EYE = Color3.fromRGB(58, 40, 50)
+	local BLUSH = Color3.fromRGB(240, 165, 178)
+
+	local function weld(part, target)
+		Build.make("WeldConstraint", { Part0 = part, Part1 = target }, part)
+	end
+
+	-- a part stuck to a body part (offset is in that body part's space)
+	local function attach(model, target, name, size, offset, color, material, shape)
+		if not target then
+			return nil
+		end
+		local p = Build.part(model, name, size, target.CFrame * offset, color, material or M.SmoothPlastic, { Anchored = false, CanCollide = false, CanQuery = false, CanTouch = false, Massless = true, CastShadow = false, Shape = shape })
+		weld(p, target)
+		return p
+	end
+
+	-- a soft rounded blob (an ellipsoid) stuck to a body part
+	local function blob(model, target, name, size, offset, color, material)
+		local p = attach(model, target, name, V(1, 1, 1), offset, color, material or M.SmoothPlastic)
+		if p then
+			p.Size = size
+			Build.make("SpecialMesh", { MeshType = Enum.MeshType.Sphere }, p)
+		end
+		return p
+	end
+
+	---------------------------------------------------------------------
+	-- Hair (all relative to the head size, so it fits any head)
+	---------------------------------------------------------------------
+
+	local function hairCap(model, head, color)
+		local h = head.Size
+		blob(model, head, "Hair", V(h.X * 1.1, h.Y * 0.72, h.Z * 1.12), CF(0, h.Y * 0.22, h.Z * 0.1), color)
+	end
+
+	local HAIR = {
+		lowBun = function(model, head, color, accent)
+			local h = head.Size
+			hairCap(model, head, color)
+			blob(model, head, "Fringe", V(h.X * 0.98, h.Y * 0.26, h.Z * 0.32), CF(0, h.Y * 0.4, -h.Z * 0.34) * A(rad(-12), 0, rad(3)), color)
+			blob(model, head, "Bun", V(h.X * 0.5, h.Y * 0.46, h.Z * 0.42), CF(0, -h.Y * 0.12, h.Z * 0.6), color)
+			if accent then -- small flower pin by the bun
+				for i = 0, 4 do
+					local a = i / 5 * math.pi * 2
+					attach(model, head, "Petal", V(0.13, 0.13, 0.06), CF(h.X * 0.26 + math.cos(a) * 0.08, h.Y * 0.02 + math.sin(a) * 0.08, h.Z * 0.5) * A(0, rad(30), 0), accent, M.SmoothPlastic, Enum.PartType.Ball)
+				end
+				attach(model, head, "PinCentre", V(0.08, 0.08, 0.08), CF(h.X * 0.26, h.Y * 0.02, h.Z * 0.48), Color3.fromRGB(255, 225, 150), M.SmoothPlastic, Enum.PartType.Ball)
+			end
+		end,
+		topBun = function(model, head, color)
+			local h = head.Size
+			hairCap(model, head, color)
+			blob(model, head, "Fringe", V(h.X * 0.96, h.Y * 0.22, h.Z * 0.3), CF(0, h.Y * 0.42, -h.Z * 0.34) * A(rad(-14), 0, 0), color)
+			blob(model, head, "Bun", V(h.X * 0.5, h.Y * 0.42, h.Z * 0.5), CF(0, h.Y * 0.62, h.Z * 0.1), color)
+		end,
+		messy = function(model, head, color)
+			local h = head.Size
+			hairCap(model, head, color)
+			for i, t in ipairs({ { -0.28, 0.5, -0.32, 25, 10 }, { 0.05, 0.56, -0.36, -15, -8 }, { 0.3, 0.48, -0.28, 10, -20 }, { -0.1, 0.62, 0.05, 30, 15 }, { 0.22, 0.58, 0.2, -25, 5 } }) do
+				blob(model, head, "Tuft" .. i, V(h.X * 0.34, h.Y * 0.24, h.Z * 0.42), CF(h.X * t[1], h.Y * t[2], h.Z * t[3]) * A(rad(t[4]), rad(t[5] * 2), rad(t[5])), color)
+			end
+		end,
+		short = function(model, head, color)
+			local h = head.Size
+			blob(model, head, "Hair", V(h.X * 1.08, h.Y * 0.6, h.Z * 1.08), CF(0, h.Y * 0.28, h.Z * 0.08), color)
+			blob(model, head, "Sides", V(h.X * 1.06, h.Y * 0.36, h.Z * 0.7), CF(0, h.Y * 0.06, h.Z * 0.22), color)
+		end,
+		ponytail = function(model, head, color)
+			local h = head.Size
+			hairCap(model, head, color)
+			blob(model, head, "Fringe", V(h.X * 0.98, h.Y * 0.24, h.Z * 0.3), CF(h.X * 0.06, h.Y * 0.4, -h.Z * 0.34) * A(rad(-10), 0, rad(-6)), color)
+			blob(model, head, "Tie", V(h.X * 0.26, h.Y * 0.24, h.Z * 0.24), CF(0, h.Y * 0.08, h.Z * 0.6), Color3.fromRGB(240, 200, 120))
+			blob(model, head, "Tail", V(h.X * 0.36, h.Y * 0.95, h.Z * 0.3), CF(h.X * 0.04, -h.Y * 0.38, h.Z * 0.66) * A(rad(-12), 0, rad(4)), color)
+			-- a few loose strands by the face
+			blob(model, head, "Strand", V(h.X * 0.1, h.Y * 0.5, h.Z * 0.1), CF(-h.X * 0.47, h.Y * 0.05, -h.Z * 0.15), color)
+		end,
+	}
+
+	---------------------------------------------------------------------
+	-- FACES: one classic Roblox face per person (no face parts are built in code).
+	-- Paste a catalog face ID (the number in roblox.com/catalog/<ID>/...) into "face".
+	-- "talk" is optional: a second face to swap to while they speak.
+	-- Empty = Roblox's default face. "mood" says which kind of face to pick.
+	---------------------------------------------------------------------
+
+	People.FACES = {
+		theo = { face = "", talk = "", mood = "warm, polite smile, slightly too still" },
+		fumiko = { face = "", talk = "", mood = "cheerful open smile" },
+		pip = { face = "", talk = "", mood = "sleepy or cheeky grin" },
+		sato = { face = "", talk = "", mood = "stern, thin mouth, neutral" },
+		ume = { face = "", talk = "", mood = "gentle closed-eye smile" },
+		hina = { face = "", talk = "", mood = "shy small smile" },
+		daichi = { face = "", talk = "", mood = "confident smirk" },
+		kenji = { face = "", talk = "", mood = "plain, friendly, a bit bored" },
+		milo = { face = "", talk = "", mood = "tired and worried" },
+		hooded = { face = "", talk = "", mood = "blank neutral" },
+		redHerring = { face = "", talk = "", mood = "wide-eyed, unsettling neutral" },
+		madame = { face = "", talk = "", mood = "knowing half-smile (the fortune teller)" },
+		-- wandering lobby people
+		walkerA = { face = "", talk = "", mood = "content, humming" },
+		walkerB = { face = "", talk = "", mood = "busy, looking at a list" },
+		-- café customers (by name)
+		Hana = { face = "", talk = "", mood = "sweet smile" },
+		Ren = { face = "", talk = "", mood = "sleepy" },
+		Yuki = { face = "", talk = "", mood = "polite smile" },
+		Sora = { face = "", talk = "", mood = "big grin" },
+		Mei = { face = "", talk = "", mood = "shy" },
+		Kai = { face = "", talk = "", mood = "cool, smirk" },
+		Momo = { face = "", talk = "", mood = "excited" },
+		Riku = { face = "", talk = "", mood = "tired student" },
+		Aoi = { face = "", talk = "", mood = "calm" },
+		Nana = { face = "", talk = "", mood = "chatty smile" },
+		Haru = { face = "", talk = "", mood = "grumpy" },
+		Koko = { face = "", talk = "", mood = "dreamy" },
+		Ichika = { face = "", talk = "", mood = "nervous, keeps glancing at the door (story customer)" },
+	}
+
+	---------------------------------------------------------------------
+	-- OUTFITS: catalog IDs for each person (leave "" to use the built look).
+	-- shirt / pants = classic clothing IDs, hair = a hair accessory ID,
+	-- accessories = a list of hat/accessory IDs.
+	---------------------------------------------------------------------
+
+	People.OUTFITS = {
+		theo = { shirt = "", pants = "", hair = "", accessories = {} },
+		fumiko = { shirt = "", pants = "", hair = "", accessories = {} },
+		pip = { shirt = "", pants = "", hair = "", accessories = {} },
+		sato = { shirt = "", pants = "", hair = "", accessories = {} },
+		ume = { shirt = "", pants = "", hair = "", accessories = {} },
+		hina = { shirt = "", pants = "", hair = "", accessories = {} },
+		daichi = { shirt = "", pants = "", hair = "", accessories = {} },
+		kenji = { shirt = "", pants = "", hair = "", accessories = {} },
+		milo = { shirt = "", pants = "", hair = "", accessories = {} },
+		madame = { shirt = "", pants = "", hair = "", accessories = {} },
+		walkerA = { shirt = "", pants = "", hair = "", accessories = {} },
+		walkerB = { shirt = "", pants = "", hair = "", accessories = {} },
+		customer = { shirt = "", pants = "", hair = "", accessories = {} }, -- used for every customer
+	}
+
+	---------------------------------------------------------------------
+	-- Clothes
+	---------------------------------------------------------------------
+
+	local function colorPart(model, name, color)
+		local p = model:FindFirstChild(name)
+		if p and p:IsA("BasePart") then
+			p.Color = color
+		end
+	end
+
+	-- look = { skin, top, sleeves ("long"/"short"), bottom, legs ("long"/"shorts"/"skirt"), shoes, socks }
+	local function colorBody(model, look)
+		local bodyColors = model:FindFirstChildOfClass("BodyColors")
+		if bodyColors then
+			bodyColors:Destroy() -- so our colours stick
+		end
+		local skin = look.skin
+		colorPart(model, "Head", skin)
+		if look.top then
+			colorPart(model, "UpperTorso", look.top)
+			for _, side in ipairs({ "Left", "Right" }) do
+				colorPart(model, side .. "UpperArm", look.sleeve or look.top)
+				colorPart(model, side .. "LowerArm", (look.sleeves == "short") and skin or (look.sleeve or look.top))
+				colorPart(model, side .. "Hand", skin)
+			end
+		end
+		if look.bottom then
+			colorPart(model, "LowerTorso", look.bottom)
+			for _, side in ipairs({ "Left", "Right" }) do
+				colorPart(model, side .. "UpperLeg", look.bottom)
+				colorPart(model, side .. "LowerLeg", (look.legs == "shorts") and (look.socks or skin) or look.bottom)
+				colorPart(model, side .. "Foot", look.shoes or Color3.fromRGB(90, 70, 60))
+			end
+		end
+	end
+
+	local function part(model, name)
+		return model:FindFirstChild(name)
+	end
+
+	-- Outfit pieces. Each takes (model, look) and adds parts.
+	local PIECES = {}
+
+	PIECES.apron = function(model, look)
+		local torso, hips = part(model, "UpperTorso"), part(model, "LowerTorso")
+		if not torso then
+			return
+		end
+		local s = torso.Size
+		attach(model, torso, "ApronBib", V(s.X * 0.62, s.Y * 0.62, 0.08), CF(0, -s.Y * 0.12, -s.Z / 2 - 0.04), look.apron, M.SmoothPlastic)
+		attach(model, torso, "ApronStrapL", V(0.12, s.Y * 0.5, 0.06), CF(-s.X * 0.26, s.Y * 0.22, -s.Z / 2 - 0.03) * A(0, 0, rad(-8)), look.apron, M.SmoothPlastic)
+		attach(model, torso, "ApronStrapR", V(0.12, s.Y * 0.5, 0.06), CF(s.X * 0.26, s.Y * 0.22, -s.Z / 2 - 0.03) * A(0, 0, rad(8)), look.apron, M.SmoothPlastic)
+		if hips then
+			attach(model, hips, "ApronSkirt", V(hips.Size.X * 1.02, 1.9, 0.08), CF(0, -0.75, -hips.Size.Z / 2 - 0.06), look.apron, M.SmoothPlastic)
+			attach(model, hips, "ApronTie", V(hips.Size.X * 1.06, 0.2, hips.Size.Z * 1.12), CF(0, hips.Size.Y * 0.3, 0), look.apron, M.SmoothPlastic)
+			attach(model, hips, "ApronBow", V(0.5, 0.3, 0.15), CF(0, hips.Size.Y * 0.3, hips.Size.Z / 2 + 0.1), look.apron, M.SmoothPlastic)
+			attach(model, hips, "ApronPocket", V(0.8, 0.45, 0.04), CF(0.2, -0.4, -hips.Size.Z / 2 - 0.12), Color3.fromRGB(255, 246, 238), M.SmoothPlastic)
+		end
+		-- a collar for the blouse
+		attach(model, torso, "Collar", V(s.X * 0.5, 0.18, s.Z * 0.9), CF(0, s.Y * 0.47, -0.05), Color3.fromRGB(255, 250, 244), M.SmoothPlastic)
+	end
+
+	PIECES.sweater = function(model, look) -- oversized, a bit long
+		local torso, hips = part(model, "UpperTorso"), part(model, "LowerTorso")
+		if not torso then
+			return
+		end
+		local s = torso.Size
+		attach(model, torso, "SweaterBody", V(s.X * 1.12, s.Y * 1.02, s.Z * 1.18), CF(0, -0.02, 0), look.top, M.SmoothPlastic)
+		if hips then
+			attach(model, hips, "SweaterHem", V(hips.Size.X * 1.16, hips.Size.Y * 0.9, hips.Size.Z * 1.2), CF(0, hips.Size.Y * 0.1, 0), look.top:Lerp(Color3.new(0, 0, 0), 0.08), M.SmoothPlastic)
+		end
+		for _, side in ipairs({ "Left", "Right" }) do
+			local arm = part(model, side .. "LowerArm")
+			if arm then
+				attach(model, arm, "Cuff", V(arm.Size.X * 1.25, 0.3, arm.Size.Z * 1.25), CF(0, -arm.Size.Y * 0.38, 0), look.top:Lerp(Color3.new(0, 0, 0), 0.08), M.SmoothPlastic)
+			end
+		end
+		attach(model, torso, "Neckband", V(s.X * 0.55, 0.16, s.Z * 0.95), CF(0, s.Y * 0.5, 0), look.top:Lerp(Color3.new(0, 0, 0), 0.1), M.SmoothPlastic)
+	end
+
+	PIECES.jacket = function(model, look) -- plain dark jacket over a pale shirt
+		local torso = part(model, "UpperTorso")
+		if not torso then
+			return
+		end
+		local s = torso.Size
+		attach(model, torso, "ShirtFront", V(s.X * 0.22, s.Y * 0.9, 0.06), CF(0, 0, -s.Z / 2 - 0.02), look.inner, M.Fabric)
+		attach(model, torso, "LapelL", V(0.14, s.Y * 0.55, 0.07), CF(-s.X * 0.14, s.Y * 0.18, -s.Z / 2 - 0.04) * A(0, 0, rad(-14)), look.top:Lerp(Color3.new(0, 0, 0), 0.25), M.Fabric)
+		attach(model, torso, "LapelR", V(0.14, s.Y * 0.55, 0.07), CF(s.X * 0.14, s.Y * 0.18, -s.Z / 2 - 0.04) * A(0, 0, rad(14)), look.top:Lerp(Color3.new(0, 0, 0), 0.25), M.Fabric)
+		attach(model, torso, "Pocket", V(0.4, 0.06, 0.06), CF(-s.X * 0.28, -s.Y * 0.2, -s.Z / 2 - 0.03), look.top:Lerp(Color3.new(0, 0, 0), 0.25), M.Fabric)
+	end
+
+	PIECES.cardigan = function(model, look) -- open cardigan over a pale top, little bell charm
+		local torso = part(model, "UpperTorso")
+		if not torso then
+			return
+		end
+		local s = torso.Size
+		attach(model, torso, "TopFront", V(s.X * 0.3, s.Y * 0.95, 0.06), CF(0, 0, -s.Z / 2 - 0.02), look.inner, M.Fabric)
+		for i = 0, 2 do
+			attach(model, torso, "Button", V(0.1, 0.1, 0.06), CF(-s.X * 0.2, s.Y * (0.25 - i * 0.25), -s.Z / 2 - 0.03), Color3.fromRGB(235, 220, 200), M.SmoothPlastic, Enum.PartType.Ball)
+		end
+		attach(model, torso, "BellCord", V(0.04, 0.45, 0.04), CF(s.X * 0.22, s.Y * 0.05, -s.Z / 2 - 0.04), Color3.fromRGB(200, 150, 160), M.Fabric)
+		attach(model, torso, "Bell", V(0.18, 0.18, 0.18), CF(s.X * 0.22, -s.Y * 0.18, -s.Z / 2 - 0.08), Color3.fromRGB(220, 185, 110), M.Metal, Enum.PartType.Ball)
+	end
+
+	PIECES.longSkirt = function(model, look)
+		local hips = part(model, "LowerTorso")
+		local foot = part(model, "LeftFoot")
+		if not hips or not foot then
+			return
+		end
+		local top = hips.Position.Y + hips.Size.Y * 0.3
+		local bottom = foot.Position.Y + foot.Size.Y * 0.9
+		local height = top - bottom
+		attach(model, hips, "SkirtTop", V(hips.Size.X * 1.08, height * 0.5, hips.Size.Z * 1.15), CF(0, hips.Size.Y * 0.3 - height * 0.25, 0), look.skirt, M.Fabric)
+		attach(model, hips, "SkirtBottom", V(hips.Size.X * 1.22, height * 0.52, hips.Size.Z * 1.35), CF(0, hips.Size.Y * 0.3 - height * 0.74, 0), look.skirt, M.Fabric)
+	end
+
+	PIECES.hoodie = function(model, look)
+		local torso, head = part(model, "UpperTorso"), part(model, "Head")
+		if not torso then
+			return
+		end
+		local s = torso.Size
+		attach(model, torso, "Hood", V(s.X * 0.75, 0.55, 0.5), CF(0, s.Y * 0.42, s.Z / 2 + 0.12) * A(rad(-15), 0, 0), look.top:Lerp(Color3.new(0, 0, 0), 0.06), M.SmoothPlastic)
+		attach(model, torso, "HoodiePocket", V(s.X * 0.6, s.Y * 0.3, 0.06), CF(0, -s.Y * 0.3, -s.Z / 2 - 0.03), look.top:Lerp(Color3.new(0, 0, 0), 0.08), M.SmoothPlastic)
+		for _, side in ipairs({ -1, 1 }) do
+			attach(model, torso, "String", V(0.05, s.Y * 0.35, 0.05), CF(side * 0.16, s.Y * 0.2, -s.Z / 2 - 0.05), Color3.fromRGB(250, 248, 245), M.SmoothPlastic)
+		end
+		local _ = head
+	end
+
+	PIECES.rolledJeans = function(model, look)
+		for _, side in ipairs({ "Left", "Right" }) do
+			local leg = part(model, side .. "LowerLeg")
+			if leg then
+				attach(model, leg, "Cuff", V(leg.Size.X * 1.18, 0.3, leg.Size.Z * 1.18), CF(0, -leg.Size.Y * 0.32, 0), look.bottom:Lerp(Color3.new(1, 1, 1), 0.25), M.SmoothPlastic)
+			end
+		end
+	end
+
+	PIECES.graphicTee = function(model, look) -- a faded print with no words (a moon and a little hill)
+		local torso = part(model, "UpperTorso")
+		if not torso then
+			return
+		end
+		local s = torso.Size
+		attach(model, torso, "PrintBack", V(s.X * 0.5, s.Y * 0.45, 0.04), CF(0, s.Y * 0.02, -s.Z / 2 - 0.02), look.print, M.SmoothPlastic)
+		attach(model, torso, "PrintMoon", V(0.06, 0.32, 0.32), CF(s.X * 0.1, s.Y * 0.1, -s.Z / 2 - 0.05) * A(0, rad(90), 0), look.print2, M.SmoothPlastic, Enum.PartType.Cylinder)
+		attach(model, torso, "PrintHill", V(s.X * 0.46, s.Y * 0.12, 0.05), CF(0, -s.Y * 0.12, -s.Z / 2 - 0.045), look.print2:Lerp(look.print, 0.5), M.SmoothPlastic)
+	end
+
+	PIECES.cargoShorts = function(model, look)
+		for _, side in ipairs({ "Left", "Right" }) do
+			local leg = part(model, side .. "UpperLeg")
+			if leg then
+				local x = (side == "Left") and -1 or 1
+				attach(model, leg, "Pocket", V(0.08, leg.Size.Y * 0.35, leg.Size.Z * 0.6), CF(x * leg.Size.X / 2 + x * 0.04, -leg.Size.Y * 0.1, 0), look.bottom:Lerp(Color3.new(0, 0, 0), 0.15), M.SmoothPlastic)
+			end
+		end
+	end
+
+	PIECES.sneakers = function(model, look)
+		for _, side in ipairs({ "Left", "Right" }) do
+			local foot = part(model, side .. "Foot")
+			if foot then
+				attach(model, foot, "Sole", V(foot.Size.X * 1.06, 0.1, foot.Size.Z * 1.08), CF(0, -foot.Size.Y / 2 + 0.03, 0), look.sole or Color3.fromRGB(240, 238, 232), M.SmoothPlastic)
+			end
+		end
+	end
+
+	PIECES.lanternCharm = function(model, look) -- a belt with a little paper lantern hanging off it (Pip)
+		local hips = part(model, "LowerTorso")
+		if not hips then
+			return
+		end
+		attach(model, hips, "Belt", V(hips.Size.X * 1.2, 0.18, hips.Size.Z * 1.22), CF(0, hips.Size.Y * 0.1, 0), Color3.fromRGB(110, 76, 58), M.SmoothPlastic)
+		attach(model, hips, "CharmCord", V(0.04, 0.3, 0.04), CF(hips.Size.X * 0.55, -0.1, -0.1), Color3.fromRGB(110, 76, 58), M.SmoothPlastic)
+		blob(model, hips, "CharmLantern", V(0.26, 0.32, 0.26), CF(hips.Size.X * 0.55, -0.38, -0.1), Color3.fromRGB(255, 226, 190), M.SmoothPlastic)
+		attach(model, hips, "CharmCap", V(0.18, 0.05, 0.18), CF(hips.Size.X * 0.55, -0.22, -0.1), Color3.fromRGB(110, 76, 58), M.Wood)
+	end
+
+	PIECES.headband = function(model, look)
+		local head = part(model, "Head")
+		if head then
+			local h = head.Size
+			attach(model, head, "Headband", V(h.X * 1.1, h.Y * 0.16, h.Z * 1.12), CF(0, h.Y * 0.3, 0.02), look.headband, M.SmoothPlastic)
+		end
+	end
+
+	PIECES.fishingCap = function(model, look) -- pushed back on the head
+		local head = part(model, "Head")
+		if head then
+			local h = head.Size
+			local tilt = CF(0, h.Y * 0.48, h.Z * 0.12) * A(rad(-20), 0, rad(-4))
+			blob(model, head, "CapCrown", V(h.X * 1.08, h.Y * 0.42, h.Z * 1.08), tilt, look.cap, M.SmoothPlastic)
+			attach(model, head, "CapBrim", V(h.X * 0.82, 0.07, h.Z * 0.5), tilt * CF(0, -h.Y * 0.08, -h.Z * 0.6) * A(rad(-8), 0, 0), look.cap:Lerp(Color3.new(0, 0, 0), 0.12), M.SmoothPlastic)
+		end
+	end
+
+	PIECES.deliveryCap = function(model, look)
+		local head = part(model, "Head")
+		if head then
+			local h = head.Size
+			blob(model, head, "CapCrown", V(h.X * 1.08, h.Y * 0.45, h.Z * 1.08), CF(0, h.Y * 0.45, 0.02), look.cap, M.SmoothPlastic)
+			attach(model, head, "CapBrim", V(h.X * 0.85, 0.07, h.Z * 0.5), CF(0, h.Y * 0.3, -h.Z * 0.62), look.cap, M.SmoothPlastic)
+		end
+	end
+
+	---------------------------------------------------------------------
+	-- Things held in the hands
+	---------------------------------------------------------------------
+
+	local PROPS = {
+		broom = function(model, hand)
+			attach(model, hand, "BroomHandle", V(0.22, 5, 0.22), CF(0, -1.6, -0.2), Color3.fromRGB(170, 130, 90), M.Wood)
+			attach(model, hand, "BroomHead", V(1.1, 0.9, 0.35), CF(0, -4.3, -0.2), Color3.fromRGB(205, 175, 110), M.SmoothPlastic)
+		end,
+		cloth = function(model, hand)
+			attach(model, hand, "Cloth", V(0.7, 0.12, 0.6), CF(0, -0.2, -0.1), Color3.fromRGB(190, 210, 225), M.SmoothPlastic)
+		end,
+		jar = function(model, hand)
+			attach(model, hand, "Jar", V(0.9, 0.9, 0.9), CF(0, -0.35, -0.5) * A(0, 0, rad(90)), Color3.fromRGB(225, 238, 240), M.Glass, Enum.PartType.Cylinder)
+		end,
+		foodBag = function(model, hand)
+			attach(model, hand, "FoodBag", V(0.6, 0.8, 0.4), CF(0, -0.45, 0), Color3.fromRGB(240, 215, 165), M.SmoothPlastic)
+		end,
+		duster = function(model, hand)
+			attach(model, hand, "DusterHandle", V(0.12, 1.2, 0.12), CF(0, -0.4, -0.2), Color3.fromRGB(150, 104, 74), M.Wood)
+			blob(model, hand, "DusterTop", V(0.5, 0.6, 0.5), CF(0, -1.1, -0.2), Color3.fromRGB(240, 225, 215), M.SmoothPlastic)
+		end,
+	}
+
+	---------------------------------------------------------------------
+	-- Making a person
+	---------------------------------------------------------------------
+
+	--[[
+		spec = {
+			id, name, ground (Vector3 on the floor), facing (Vector3 to look at),
+			look = { skin, top, sleeve, sleeves, bottom, legs, shoes, socks, ... },
+			hair = { "lowBun", color, accent }, pieces = { "apron", ... },
+			small = true (kids), prop = "broom", carry = true, action = "sweep", walker = true,
+			noPrompt = true (no Talk prompt), faceId / outfitId (which FACES / OUTFITS entry)
+		}
+	]]
+	local function filled(v)
+		return v ~= nil and v ~= 0 and v ~= "" and not (type(v) == "table" and #v == 0)
+	end
+
+	function People.spawn(parent, spec)
+		local look = spec.look or {}
+		local catalog = {}
+		for k, v in pairs(People.OUTFITS[spec.outfitId or spec.id] or {}) do
+			catalog[k] = v
+		end
+		local faceInfo = People.FACES[spec.faceId or spec.id] or {}
+		if filled(faceInfo.face) then
+			catalog.face = faceInfo.face
+		end
+		local function has(slot)
+			local v = catalog[slot]
+			return v ~= nil and v ~= 0 and v ~= "" and not (type(v) == "table" and #v == 0)
+		end
+
+		local desc = Instance.new("HumanoidDescription")
+		local skin = look.skin or Color3.fromRGB(234, 196, 170)
+		for _, prop in ipairs({ "HeadColor", "LeftArmColor", "RightArmColor", "TorsoColor", "LeftLegColor", "RightLegColor" }) do
+			desc[prop] = skin
+		end
+		if spec.small then -- children are a bit shorter
+			desc.HeightScale = 0.82
+			desc.WidthScale = 0.88
+			desc.DepthScale = 0.88
+			desc.HeadScale = 1.05
+		end
+		local plain = desc:Clone()
+		if has("shirt") then
+			desc.Shirt = catalog.shirt
+		end
+		if has("pants") then
+			desc.Pants = catalog.pants
+		end
+		if has("face") then
+			desc.Face = catalog.face
+		end
+		if has("hair") then
+			desc.HairAccessory = tostring(catalog.hair)
+		end
+		if has("accessories") then
+			local ids = {}
+			for _, id in ipairs(catalog.accessories) do
+				table.insert(ids, tostring(id))
+			end
+			desc.HatAccessory = table.concat(ids, ",")
+		end
+
+		local ok, model = pcall(function()
+			return Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
+		end)
+		if not ok or not model then
+			-- a catalog ID didn't load: fall back to the part-built look
+			warn("[MochiMoon] Couldn't load the catalog items for " .. tostring(spec.name) .. ", using the built look:", model)
+			catalog = {}
+			ok, model = pcall(function()
+				return Players:CreateHumanoidModelFromDescription(plain, Enum.HumanoidRigType.R15)
+			end)
+			if not ok or not model then
+				warn("[MochiMoon] Couldn't make NPC " .. tostring(spec.name) .. ":", model)
+				return nil
+			end
+		end
+		model.Name = spec.name
+		local humanoid = model:FindFirstChildOfClass("Humanoid")
+		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+		humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+		humanoid.WalkSpeed = 7
+		local root = model:FindFirstChild("HumanoidRootPart")
+		local head = model:FindFirstChild("Head")
+
+		-- Stand exactly on the floor: measure where the feet really are, then move the whole body
+		model:PivotTo(CFrame.lookAt(spec.ground + V(0, 5, 0), V(spec.facing.X, spec.ground.Y + 5, spec.facing.Z)))
+		local lowest = math.huge
+		for _, p in ipairs(model:GetChildren()) do
+			if p:IsA("BasePart") and (p.Name:find("Foot") or p.Name:find("Leg")) then
+				lowest = math.min(lowest, p.Position.Y - p.Size.Y / 2)
+			end
+		end
+		if lowest < math.huge then
+			model:PivotTo(model:GetPivot() + V(0, spec.ground.Y - lowest, 0))
+			-- the Humanoid needs to know its leg length too (for walking people)
+			humanoid.HipHeight = (root.Position.Y - root.Size.Y / 2) - spec.ground.Y
+		end
+		root.Anchored = not spec.walker
+
+		-- Colours + part-built clothes, hair and face (skipped for any slot you gave a catalog ID)
+		colorBody(model, {
+			skin = skin,
+			top = not has("shirt") and look.top or nil,
+			sleeve = look.sleeve,
+			sleeves = look.sleeves,
+			bottom = not has("pants") and look.bottom or nil,
+			legs = look.legs,
+			shoes = look.shoes,
+			socks = look.socks,
+		})
+		for _, pieceName in ipairs(spec.pieces or {}) do
+			local builder = PIECES[pieceName]
+			local isTop = pieceName == "apron" or pieceName == "sweater" or pieceName == "jacket" or pieceName == "cardigan" or pieceName == "hoodie" or pieceName == "graphicTee"
+			local isBottom = pieceName == "longSkirt" or pieceName == "rolledJeans" or pieceName == "cargoShorts"
+			if builder and not (isTop and has("shirt")) and not (isBottom and has("pants")) then
+				builder(model, look)
+			end
+		end
+		if head and spec.hair and not has("hair") and HAIR[spec.hair[1]] then
+			HAIR[spec.hair[1]](model, head, spec.hair[2], spec.hair[3])
+		end
+		-- the face: Roblox's classic face decal (default, or the FACES id). Nothing built in code.
+		if head and not head:FindFirstChildOfClass("Decal") then
+			Build.make("Decal", { Name = "face", Face = Enum.NormalId.Front, Texture = "rbxasset://textures/face.png" }, head)
+		end
+		if spec.prop and PROPS[spec.prop] then
+			PROPS[spec.prop](model, model:FindFirstChild("RightHand"))
+		end
+		local torso = model:FindFirstChild("UpperTorso")
+		if spec.carry and torso then
+			attach(model, torso, "DeliveryBox", V(1.6, 1, 1.1), CF(0, -0.4, -1.05), Color3.fromRGB(205, 165, 120), M.Cardboard)
+			attach(model, torso, "BoxRibbon", V(1.62, 0.15, 1.12), CF(0, -0.15, -1.05), Color3.fromRGB(220, 150, 165), M.SmoothPlastic)
+		end
+		model.Parent = parent
+
+		model:SetAttribute("Action", spec.action or "idle")
+		model:SetAttribute("Person", spec.id)
+		model:SetAttribute("SpeakerName", spec.name) -- the screen bobs their head while they talk
+		game:GetService("CollectionService"):AddTag(model, "MochiNPC")
+		-- an optional talking face: load its picture once so the screen can swap to it
+		if head and filled(faceInfo.talk) then
+			task.spawn(function()
+				local ok, asset = pcall(function()
+					return game:GetService("InsertService"):LoadAsset(tonumber(faceInfo.talk))
+				end)
+				local decal = ok and asset and asset:FindFirstChildWhichIsA("Decal", true)
+				local current = head:FindFirstChildOfClass("Decal")
+				if decal and current then
+					model:SetAttribute("FaceTexture", current.Texture)
+					model:SetAttribute("TalkTexture", decal.Texture)
+					print("[MochiMoon] Talking face loaded for " .. tostring(spec.name))
+				else
+					warn("[MochiMoon] Could not load the talking face for " .. tostring(spec.name) .. " (it will just bob)")
+				end
+				if asset then
+					asset:Destroy()
+				end
+			end)
+		end
+
+		-- Roblox's standard idle animation, so they breathe and shift their weight
+		local animator = humanoid:FindFirstChildOfClass("Animator") or Build.make("Animator", {}, humanoid)
+		local walkTrack
+		pcall(function()
+			local idleTrack = animator:LoadAnimation(Build.make("Animation", { AnimationId = People.ANIM.idle }))
+			idleTrack.Looped = true
+			idleTrack.Priority = Enum.AnimationPriority.Idle
+			idleTrack:Play(0.3)
+			if spec.walker then
+				walkTrack = animator:LoadAnimation(Build.make("Animation", { AnimationId = People.ANIM.walk }))
+				walkTrack.Looped = true
+				walkTrack.Priority = Enum.AnimationPriority.Movement
+			end
+		end)
+
+		-- walkers play the walk animation whenever they move
+		if walkTrack then
+			humanoid.Running:Connect(function(speed)
+				if speed > 0.5 and not walkTrack.IsPlaying then
+					walkTrack:Play(0.2)
+					walkTrack:AdjustSpeed(math.clamp(speed / 12, 0.5, 1.4))
+				elseif speed <= 0.5 and walkTrack.IsPlaying then
+					walkTrack:Stop(0.3)
+				end
+			end)
+		end
+
+		local prompt
+		if not spec.noPrompt then
+			prompt = Build.prompt(root, "Talk", spec.name, 0, 10, true) -- (inside the body, so no line-of-sight check)
+			prompt.UIOffset = Vector2.new(0, 60)
+			prompt.Exclusivity = Enum.ProximityPromptExclusivity.OnePerButton
+		end
+
+		return { model = model, humanoid = humanoid, root = root, prompt = prompt, walkTrack = walkTrack, spec = spec }
+	end
+	---------------------------------------------------------------------
+	-- Café cast + customers (built the same way as the lobby people)
+	---------------------------------------------------------------------
+
+	local SKINS = { Color3.fromRGB(246, 220, 200), Color3.fromRGB(234, 196, 170), Color3.fromRGB(214, 168, 136), Color3.fromRGB(176, 128, 96), Color3.fromRGB(140, 98, 72), Color3.fromRGB(250, 228, 214) }
+	local TOPS = { Color3.fromRGB(196, 214, 232), Color3.fromRGB(214, 228, 200), Color3.fromRGB(246, 226, 178), Color3.fromRGB(222, 206, 238), Color3.fromRGB(244, 204, 186), Color3.fromRGB(240, 200, 212), Color3.fromRGB(150, 160, 176), Color3.fromRGB(196, 168, 140), Color3.fromRGB(236, 232, 224), Color3.fromRGB(120, 140, 120) }
+	local BOTTOMS = { Color3.fromRGB(80, 90, 116), Color3.fromRGB(110, 96, 82), Color3.fromRGB(70, 66, 76), Color3.fromRGB(150, 140, 120), Color3.fromRGB(96, 118, 150), Color3.fromRGB(150, 120, 120) }
+	local HAIRS = { { "short", Color3.fromRGB(50, 38, 34) }, { "ponytail", Color3.fromRGB(88, 60, 48) }, { "messy", Color3.fromRGB(60, 42, 36) }, { "lowBun", Color3.fromRGB(70, 50, 46) }, { "short", Color3.fromRGB(140, 100, 70) }, { "ponytail", Color3.fromRGB(30, 26, 26) }, { "messy", Color3.fromRGB(180, 140, 100) } }
+	local TOP_PIECES = { {}, { "sweater" }, { "hoodie" }, { "graphicTee" }, {} }
+
+	-- A customer: a steady look from their name, so Sora always looks like Sora.
+	function People.customerSpec(name, ground, facing)
+		local seed = 0
+		for i = 1, #name do
+			seed = (seed * 31 + string.byte(name, i)) % 100000
+		end
+		local rng = Random.new(seed)
+		local function pick(list)
+			return list[rng:NextInteger(1, #list)]
+		end
+		local top = pick(TOPS)
+		local hair = pick(HAIRS)
+		local pieces = {}
+		for _, piece in ipairs(pick(TOP_PIECES)) do
+			table.insert(pieces, piece)
+		end
+		local short = rng:NextNumber() < 0.35
+		if rng:NextNumber() < 0.5 then
+			table.insert(pieces, "sneakers")
+		end
+		return {
+			id = name, faceId = name, outfitId = "customer", name = name, ground = ground, facing = facing,
+			walker = true, noPrompt = true,
+			look = { skin = pick(SKINS), top = top, print = Color3.fromRGB(250, 244, 232), print2 = pick(TOPS), sleeves = short and "short" or "long", bottom = pick(BOTTOMS), legs = (rng:NextNumber() < 0.25) and "shorts" or "long", socks = Color3.fromRGB(246, 240, 230), shoes = Color3.fromRGB(80, 66, 60), sole = Color3.fromRGB(240, 236, 230) },
+			hair = hair, pieces = pieces,
+		}
+	end
+
+	-- The story cast in the café
+	function People.castSpec(kind, name, ground, facing)
+		if kind == "theo" then
+			return { id = "theo", name = name or "Theo", ground = ground, facing = facing, noPrompt = true,
+				look = { skin = Color3.fromRGB(238, 206, 182), top = Color3.fromRGB(248, 244, 236), bottom = Color3.fromRGB(96, 80, 72), shoes = Color3.fromRGB(70, 52, 46), apron = Color3.fromRGB(236, 178, 192) },
+				hair = { "short", Color3.fromRGB(120, 84, 58) }, pieces = { "apron" } }
+		elseif kind == "milo" or kind == "hooded" then
+			return { id = "milo", faceId = (kind == "hooded") and "hooded" or "milo", name = name or "Milo", ground = ground, facing = facing, noPrompt = true, walker = true,
+				look = { skin = Color3.fromRGB(226, 190, 160), top = Color3.fromRGB(78, 82, 92), bottom = Color3.fromRGB(58, 62, 76), shoes = Color3.fromRGB(40, 36, 36), sole = Color3.fromRGB(200, 196, 190) },
+				hair = { "messy", Color3.fromRGB(46, 36, 32) }, pieces = { "hoodie", "sneakers" } }
+		elseif kind == "ichika" then
+			return { id = "Ichika", faceId = "Ichika", outfitId = "customer", name = name or "Ichika", ground = ground, facing = facing, noPrompt = true, walker = true,
+				look = { skin = Color3.fromRGB(240, 212, 192), top = Color3.fromRGB(214, 200, 182), bottom = Color3.fromRGB(110, 100, 104), shoes = Color3.fromRGB(90, 70, 64) },
+				hair = { "lowBun", Color3.fromRGB(40, 32, 30), Color3.fromRGB(200, 170, 120) }, pieces = { "sweater" } }
+		end
+		return People.customerSpec(name or "Guest", ground, facing)
+	end
+
+	-- Walk between points at a relaxed pace, pausing at each one.
+	-- Stops when someone talks to them (person.busy = true).
+	function People.wander(person, points, pause)
+		task.spawn(function()
+			local index = 1
+			while person.model.Parent do
+				if person.busy then
+					task.wait(0.5)
+				else
+					local target = points[index]
+					index = index % #points + 1
+					person.humanoid:MoveTo(target)
+					local reached = false
+					local conn = person.humanoid.MoveToFinished:Connect(function()
+						reached = true
+					end)
+					local start = os.clock()
+					while not reached and os.clock() - start < 20 and not person.busy do
+						task.wait(0.2)
+					end
+					conn:Disconnect()
+					if person.busy then
+						person.humanoid:MoveTo(person.root.Position)
+					end
+					task.wait(pause or 4)
+				end
+			end
+		end)
+	end
+
+	-- Turn smoothly to look at a player while talking
+	function People.faceTowards(person, position)
+		if not person.root then
+			return
+		end
+		local from = person.root.Position
+		local look = Vector3.new(position.X, from.Y, position.Z)
+		if (look - from).Magnitude < 0.1 then
+			return
+		end
+		if person.root.Anchored then
+			local goal = CFrame.lookAt(from, look)
+			task.spawn(function()
+				local start = person.root.CFrame
+				for i = 1, 12 do
+					local a = i / 12
+					a = a * a * (3 - 2 * a)
+					person.root.CFrame = start:Lerp(goal, a)
+					task.wait(1 / 30)
+				end
+			end)
+		else
+			person.humanoid:MoveTo(from + (look - from).Unit * 0.1)
+		end
+	end
+
+	return People
+end)()
 local CafeWorld = (function()
 	--[[
 		CafeWorld
@@ -1077,6 +1849,9 @@ local CafeWorld = (function()
 
 	local Players = game:GetService("Players")
 	local Build = Build -- (already loaded above)
+	local People = People -- (already loaded above)
+	local PathfindingService = game:GetService("PathfindingService")
+	local PhysicsService = game:GetService("PhysicsService")
 
 	local CafeWorld = {}
 
@@ -1235,7 +2010,7 @@ local CafeWorld = (function()
 			for _, dx in ipairs({ -3.4, 3.4 }) do
 				P(cafe, "ShelfPost", V(0.5, 8.6, 1.6), V(x + dx, 11.5, -19.2), C.wood, M.Wood)
 			end
-			local board = P(cafe, "ShelfSign", V(7.4, 1.4, 0.3), V(x, 15.2, -19.4), C.darkWood, M.Wood)
+			local board = P(cafe, "ShelfSign", V(7.4, 1.4, 0.3), V(x, 15.2, -19.4), Color3.fromRGB(232, 210, 178), M.Wood)
 			Build.sign(board, name, Enum.NormalId.Back, { font = Build.SERIF, color = C.cream })
 			for _, y in ipairs({ 8.2, 11, 13.8 }) do
 				P(cafe, "Shelf", V(7, 0.3, 1.6), V(x, y, -19.2), C.wood, M.Wood)
@@ -1372,7 +2147,7 @@ local CafeWorld = (function()
 		Build.sign(board, "Mochi Moon Café", Enum.NormalId.Back, { font = Build.SERIF, color = Color3.fromRGB(200, 90, 130) })
 		local moon = Build.ball(ext, "Moon", 2.4, V(9.6, 14.6, 21.8), Color3.fromRGB(255, 240, 190), M.Neon)
 		Build.light(moon, 1, 16, Color3.fromRGB(255, 230, 180))
-		local open = P(ext, "OpenSign", V(3.4, 1.5, 0.2), V(-6.5, 6.5, 21.1), Color3.fromRGB(150, 104, 74), M.Wood)
+		local open = P(ext, "OpenSign", V(3.4, 1.5, 0.2), V(-6.5, 6.5, 21.1), Color3.fromRGB(232, 210, 178), M.Wood)
 		Build.sign(open, "OPEN", Enum.NormalId.Back, { color = Color3.fromRGB(255, 240, 225) })
 
 		-- Sakura trees, lanterns, benches, a vending machine
@@ -1540,75 +2315,82 @@ local CafeWorld = (function()
 		Build.make("WeldConstraint", { Part0 = part, Part1 = to }, part)
 	end
 
-	-- kind: "theo", "milo", or "customer"
-	function CafeWorld.makeCharacter(name, kind, ground, facing, parent, color)
-		local skin = Color3.fromRGB(255, 220, 190)
-		local outfit = color or Color3.fromRGB(170, 210, 255)
-		if kind == "theo" then
-			outfit = Color3.fromRGB(250, 248, 245)
-		elseif kind == "milo" then
-			outfit = Color3.fromRGB(40, 40, 50)
-		end
+	---------------------------------------------------------------------
+	-- Collision groups: customers pass through each other (and through
+	-- players) so nobody blocks the doorway, but never through walls.
+	---------------------------------------------------------------------
 
-		local desc = Instance.new("HumanoidDescription")
-		desc.HeadColor = skin
-		desc.LeftArmColor = (kind == "milo") and outfit or skin
-		desc.RightArmColor = (kind == "milo") and outfit or skin
-		desc.TorsoColor = outfit
-		desc.LeftLegColor = Color3.fromRGB(70, 60, 70)
-		desc.RightLegColor = Color3.fromRGB(70, 60, 70)
-
-		local ok, character = pcall(function()
-			return Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
+	CafeWorld.CUSTOMER_GROUP = "MochiCustomers"
+	CafeWorld.PLAYER_GROUP = "MochiPlayers"
+	do
+		local ok, err = pcall(function()
+			for _, group in ipairs({ CafeWorld.CUSTOMER_GROUP, CafeWorld.PLAYER_GROUP }) do
+				if not PhysicsService:IsCollisionGroupRegistered(group) then
+					PhysicsService:RegisterCollisionGroup(group)
+				end
+			end
+			PhysicsService:CollisionGroupSetCollidable(CafeWorld.CUSTOMER_GROUP, CafeWorld.CUSTOMER_GROUP, false)
+			PhysicsService:CollisionGroupSetCollidable(CafeWorld.CUSTOMER_GROUP, CafeWorld.PLAYER_GROUP, false)
 		end)
-		if not ok or not character then
-			warn("[MochiMoon] Couldn't make a character:", character)
-			character = Build.make("Model", { Name = name })
-			local body = P(character, "HumanoidRootPart", V(2, 5, 1), ground + V(0, 2.5, 0), outfit)
-			Build.ball(character, "Head", 2, ground + V(0, 6, 0), skin, M.SmoothPlastic, { Anchored = true })
+		if ok then
+			print("[MochiMoon] Collision groups ready (customers pass through each other)")
+		else
+			warn("[MochiMoon] Collision groups FAILED: " .. tostring(err))
+		end
+	end
+
+	function CafeWorld.setGroup(model, group)
+		local function set(part)
+			if part:IsA("BasePart") then
+				part.CollisionGroup = group
+			end
+		end
+		for _, part in ipairs(model:GetDescendants()) do
+			set(part)
+		end
+		model.DescendantAdded:Connect(set)
+	end
+
+	-- kind: "theo", "milo", "hooded", "ichika" or "customer"
+	function CafeWorld.makeCharacter(name, kind, ground, facing, parent)
+		local look = (kind == "customer") and People.customerSpec(name, ground, ground + (facing or V(0, 0, -1)))
+			or People.castSpec(kind, name, ground, ground + (facing or V(0, 0, -1)))
+		if kind ~= "theo" then
+			look.walker = true
+		end
+		local person = People.spawn(parent, look)
+		local character = person and person.model
+		if not character then
+			warn("[MochiMoon] Couldn't make " .. tostring(name) .. ", using a plain stand-in")
+			character = Build.make("Model", { Name = name }, parent)
+			local body = P(character, "HumanoidRootPart", V(2, 5, 1), ground + V(0, 2.5, 0), Color3.fromRGB(236, 226, 214))
+			Build.ball(character, "Head", 2, ground + V(0, 6, 0), Color3.fromRGB(234, 196, 170), M.SmoothPlastic, { Anchored = true })
 			character.PrimaryPart = body
 			Build.make("Humanoid", {}, character)
+			return character
 		end
-		character.Name = name
-
-		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		local humanoid = person.humanoid
 		humanoid.DisplayName = name
-		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Viewer
-		humanoid.NameDisplayDistance = 50
 		humanoid.WalkSpeed = 11
-		humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
-
 		local head = character:FindFirstChild("Head")
-		local torso = character:FindFirstChild("UpperTorso")
-		if kind == "theo" and torso then
-			-- pink apron
-			local apron = P(character, "Apron", V(2.1, 2.4, 0.15), torso.CFrame * CFrame.new(0, -0.5, -0.55), Color3.fromRGB(255, 170, 195), M.Fabric, { Anchored = false, CanCollide = false, Massless = true })
-			weld(apron, torso)
-		elseif kind == "milo" and head then
-			-- dark hood
-			local hood = Build.ball(character, "Hood", 2.1, head.Position + V(0, 0.15, 0.35), Color3.fromRGB(30, 30, 38), M.Fabric, { Anchored = false, CanCollide = false, Massless = true })
-			weld(hood, head)
-		end
-
 		if head then
-			local gui = Build.make("BillboardGui", { Name = "Bubble", Size = UDim2.fromOffset(190, 46), StudsOffset = V(0, 3.4, 0), MaxDistance = 60, Enabled = false }, head)
+			local gui = Build.make("BillboardGui", { Name = "Bubble", Size = UDim2.fromOffset(190, 46), StudsOffset = V(0, 3.4, 0), MaxDistance = 60, Enabled = false, AlwaysOnTop = false }, head)
 			local pill = Build.make("TextLabel", {
 				Name = "Text",
 				Size = UDim2.fromScale(1, 1),
-				BackgroundColor3 = Color3.fromRGB(255, 248, 242),
+				BackgroundColor3 = Color3.fromRGB(250, 242, 228),
 				Text = "",
 				TextScaled = true,
-				FontFace = Build.SOFT,
-				TextColor3 = Color3.fromRGB(120, 70, 90),
+				FontFace = Build.SIGN_FONT,
+				TextColor3 = Color3.fromRGB(96, 66, 52),
 			}, gui)
 			Build.make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, pill)
-			Build.make("UIStroke", { Color = Color3.fromRGB(240, 160, 190), Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, pill)
+			Build.make("UIStroke", { Color = Color3.fromRGB(196, 160, 128), Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, pill)
 			Build.make("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12), PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6) }, pill)
 		end
-
-		local start = ground + V(0, 3.2, 0)
-		character:PivotTo(CFrame.lookAt(start, start + (facing or V(0, 0, -1))))
-		character.Parent = parent
+		if kind == "customer" or kind == "ichika" then
+			CafeWorld.setGroup(character, CafeWorld.CUSTOMER_GROUP)
+		end
 		local root = character:FindFirstChild("HumanoidRootPart")
 		if root and not root.Anchored then
 			pcall(function()
@@ -1634,23 +2416,78 @@ local CafeWorld = (function()
 		end
 	end
 
+	local function flat(a, b)
+		return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
+	end
+
+	-- Walks along a real path (PathfindingService) with stuck detection:
+	-- no progress for 3 seconds -> find a new path; for 8 seconds -> move them to the spot.
 	function CafeWorld.walkTo(character, ground, timeout)
 		local humanoid = character:FindFirstChildOfClass("Humanoid")
 		local root = character:FindFirstChild("HumanoidRootPart")
-		if not humanoid or not root or root.Anchored then
+		if not humanoid or not root then
+			return
+		end
+		if root.Anchored then
 			character:PivotTo(CFrame.new(ground + V(0, 3.2, 0)))
 			return
 		end
-		local done = false
-		local conn = humanoid.MoveToFinished:Connect(function()
-			done = true
-		end)
-		humanoid:MoveTo(ground)
-		local elapsed = 0
-		while not done and elapsed < (timeout or 12) and character.Parent do
-			elapsed += task.wait(0.1)
+		local name = character.Name
+		-- agent: a body 2 studs wide fits the 8-stud café door with room to spare
+		local path = PathfindingService:CreatePath({ AgentRadius = 1.4, AgentHeight = 5.5, AgentCanJump = false, WaypointSpacing = 4 })
+		local function compute()
+			local ok = pcall(function()
+				path:ComputeAsync(root.Position, ground)
+			end)
+			if ok and path.Status == Enum.PathStatus.Success then
+				local list = {}
+				for _, wp in ipairs(path:GetWaypoints()) do
+					table.insert(list, wp.Position)
+				end
+				table.remove(list, 1) -- the first point is where they already stand
+				if #list > 0 then
+					return list
+				end
+			end
+			return { ground } -- no path found: walk straight (stuck detection still watches)
 		end
-		conn:Disconnect()
+		local points = compute()
+		local index = 1
+		local started = os.clock()
+		local best = flat(root.Position, ground)
+		local lastProgress, lastRepath = os.clock(), os.clock()
+		while character.Parent and root.Parent do
+			if flat(root.Position, ground) < 1.6 then
+				break
+			end
+			local target = points[index] or ground
+			humanoid:MoveTo(target)
+			task.wait(0.2)
+			if flat(root.Position, target) < 2 then
+				index += 1
+			end
+			local d = flat(root.Position, ground)
+			if d < best - 0.4 then
+				best = d
+				lastProgress = os.clock()
+			end
+			local stuckFor = os.clock() - lastProgress
+			if stuckFor > 8 or os.clock() - started > (timeout or 30) + 10 then
+				print(string.format("[MochiMoon] %s was stuck for 8s at (%.0f, %.0f): moved them straight to their spot", name, root.Position.X, root.Position.Z))
+				-- same floor height inside and outside, so keep their height and slide them over
+				local pivot = character:GetPivot()
+				character:PivotTo(CFrame.new(ground.X, pivot.Position.Y, ground.Z) * pivot.Rotation)
+				break
+			elseif stuckFor > 3 and os.clock() - lastRepath > 3 then
+				print(string.format("[MochiMoon] %s stuck for 3s at (%.0f, %.0f): finding a new path", name, root.Position.X, root.Position.Z))
+				lastRepath = os.clock()
+				points = compute()
+				index = 1
+			end
+		end
+		if humanoid.Parent and root.Parent then
+			humanoid:MoveTo(root.Position)
+		end
 	end
 
 	function CafeWorld.face(character, direction)
@@ -1699,676 +2536,6 @@ local CafeWorld = (function()
 
 	return CafeWorld
 end)()
-local People = (function()
-	--[[
-		People: the lobby characters (and later the café's).
-
-		Each person is a normal R15 Roblox character, dressed from parts so they
-		look like a real character: clothes, hair, a face, little accessories.
-		If you put catalog IDs into Config.NPC_LOOKS, those are used instead
-		(each slot you fill replaces the part-built version of that slot).
-
-		They play Roblox's standard idle/walk animations, and each has an "Action"
-		that the player's screen layers on top (see ClientUI, "Lobby people").
-	]]
-
-	local Players = game:GetService("Players")
-	local Build = Build -- (already loaded above)
-
-	local People = {}
-
-	local M = Enum.Material
-	local V = Vector3.new
-	local CF = CFrame.new
-	local A = CFrame.Angles
-	local rad = math.rad
-
-	-- Roblox's own default R15 animations (free to use in any game)
-	People.ANIM = {
-		idle = "rbxassetid://507766388",
-		walk = "rbxassetid://507777826",
-	}
-
-	local EYE = Color3.fromRGB(58, 40, 50)
-	local BLUSH = Color3.fromRGB(240, 165, 178)
-
-	local function weld(part, target)
-		Build.make("WeldConstraint", { Part0 = part, Part1 = target }, part)
-	end
-
-	-- a part stuck to a body part (offset is in that body part's space)
-	local function attach(model, target, name, size, offset, color, material, shape)
-		if not target then
-			return nil
-		end
-		local p = Build.part(model, name, size, target.CFrame * offset, color, material or M.SmoothPlastic, { Anchored = false, CanCollide = false, CanQuery = false, CanTouch = false, Massless = true, CastShadow = false, Shape = shape })
-		weld(p, target)
-		return p
-	end
-
-	-- a soft rounded blob (an ellipsoid) stuck to a body part
-	local function blob(model, target, name, size, offset, color, material)
-		local p = attach(model, target, name, V(1, 1, 1), offset, color, material or M.SmoothPlastic)
-		if p then
-			p.Size = size
-			Build.make("SpecialMesh", { MeshType = Enum.MeshType.Sphere }, p)
-		end
-		return p
-	end
-
-	---------------------------------------------------------------------
-	-- Hair (all relative to the head size, so it fits any head)
-	---------------------------------------------------------------------
-
-	local function hairCap(model, head, color)
-		local h = head.Size
-		blob(model, head, "Hair", V(h.X * 1.1, h.Y * 0.72, h.Z * 1.12), CF(0, h.Y * 0.22, h.Z * 0.1), color)
-	end
-
-	local HAIR = {
-		lowBun = function(model, head, color, accent)
-			local h = head.Size
-			hairCap(model, head, color)
-			blob(model, head, "Fringe", V(h.X * 0.98, h.Y * 0.26, h.Z * 0.32), CF(0, h.Y * 0.4, -h.Z * 0.34) * A(rad(-12), 0, rad(3)), color)
-			blob(model, head, "Bun", V(h.X * 0.5, h.Y * 0.46, h.Z * 0.42), CF(0, -h.Y * 0.12, h.Z * 0.6), color)
-			if accent then -- small flower pin by the bun
-				for i = 0, 4 do
-					local a = i / 5 * math.pi * 2
-					attach(model, head, "Petal", V(0.13, 0.13, 0.06), CF(h.X * 0.26 + math.cos(a) * 0.08, h.Y * 0.02 + math.sin(a) * 0.08, h.Z * 0.5) * A(0, rad(30), 0), accent, M.SmoothPlastic, Enum.PartType.Ball)
-				end
-				attach(model, head, "PinCentre", V(0.08, 0.08, 0.08), CF(h.X * 0.26, h.Y * 0.02, h.Z * 0.48), Color3.fromRGB(255, 225, 150), M.SmoothPlastic, Enum.PartType.Ball)
-			end
-		end,
-		topBun = function(model, head, color)
-			local h = head.Size
-			hairCap(model, head, color)
-			blob(model, head, "Fringe", V(h.X * 0.96, h.Y * 0.22, h.Z * 0.3), CF(0, h.Y * 0.42, -h.Z * 0.34) * A(rad(-14), 0, 0), color)
-			blob(model, head, "Bun", V(h.X * 0.5, h.Y * 0.42, h.Z * 0.5), CF(0, h.Y * 0.62, h.Z * 0.1), color)
-		end,
-		messy = function(model, head, color)
-			local h = head.Size
-			hairCap(model, head, color)
-			for i, t in ipairs({ { -0.28, 0.5, -0.32, 25, 10 }, { 0.05, 0.56, -0.36, -15, -8 }, { 0.3, 0.48, -0.28, 10, -20 }, { -0.1, 0.62, 0.05, 30, 15 }, { 0.22, 0.58, 0.2, -25, 5 } }) do
-				blob(model, head, "Tuft" .. i, V(h.X * 0.34, h.Y * 0.24, h.Z * 0.42), CF(h.X * t[1], h.Y * t[2], h.Z * t[3]) * A(rad(t[4]), rad(t[5] * 2), rad(t[5])), color)
-			end
-		end,
-		short = function(model, head, color)
-			local h = head.Size
-			blob(model, head, "Hair", V(h.X * 1.08, h.Y * 0.6, h.Z * 1.08), CF(0, h.Y * 0.28, h.Z * 0.08), color)
-			blob(model, head, "Sides", V(h.X * 1.06, h.Y * 0.36, h.Z * 0.7), CF(0, h.Y * 0.06, h.Z * 0.22), color)
-		end,
-		ponytail = function(model, head, color)
-			local h = head.Size
-			hairCap(model, head, color)
-			blob(model, head, "Fringe", V(h.X * 0.98, h.Y * 0.24, h.Z * 0.3), CF(h.X * 0.06, h.Y * 0.4, -h.Z * 0.34) * A(rad(-10), 0, rad(-6)), color)
-			blob(model, head, "Tie", V(h.X * 0.26, h.Y * 0.24, h.Z * 0.24), CF(0, h.Y * 0.08, h.Z * 0.6), Color3.fromRGB(240, 200, 120))
-			blob(model, head, "Tail", V(h.X * 0.36, h.Y * 0.95, h.Z * 0.3), CF(h.X * 0.04, -h.Y * 0.38, h.Z * 0.66) * A(rad(-12), 0, rad(4)), color)
-			-- a few loose strands by the face
-			blob(model, head, "Strand", V(h.X * 0.1, h.Y * 0.5, h.Z * 0.1), CF(-h.X * 0.47, h.Y * 0.05, -h.Z * 0.15), color)
-		end,
-	}
-
-	---------------------------------------------------------------------
-	-- Faces (small parts on the front of the head)
-	---------------------------------------------------------------------
-
-	local function faceFolder(model, head)
-		-- clear Roblox's own face first (decals, a face texture, expression controls) so only ours shows
-		for _, child in ipairs(head:GetChildren()) do
-			if child:IsA("Decal") or child:IsA("FaceControls") then
-				child:Destroy()
-			end
-		end
-		if head:IsA("MeshPart") then
-			pcall(function()
-				head.TextureID = ""
-			end)
-		end
-		local folder = Build.make("Folder", { Name = "Face" }, model)
-		return folder, head.Size
-	end
-
-	-- Face pieces sit just OUTSIDE the front of the head's box (the head's round surface is always
-	-- inside that box, so nothing pokes through and flickers). "front" lifts a piece one layer up
-	-- when it overlaps another piece (a shine on an eye, the second half of a smile).
-	local FACE_DEPTH = 0.02
-	local function feature(folder, head, name, size, x, y, color, rot, shape, front)
-		local h = head.Size
-		local layer = 0
-		if front and front > 0 then
-			layer = front >= 0.015 and 2 or 1
-		end
-		local z = -h.Z * 0.5 - 0.012 - FACE_DEPTH / 2 - layer * 0.014
-		return attach(folder, head, name, V(size.X, size.Y, FACE_DEPTH), CF(x * h.X, y * h.Y, z) * A(0, 0, rad(rot or 0)), color or EYE, M.SmoothPlastic, shape)
-	end
-
-	-- blush is a solid colour (see-through parts on a face flicker)
-	local function cheek(head)
-		return head.Color:Lerp(BLUSH, 0.55)
-	end
-
-	local FACES = {
-		-- warm closed-eye smile (Fumiko). Two mouths: the client swaps them.
-		gentle = function(model, head)
-			local f = faceFolder(model, head)
-			for _, side in ipairs({ -1, 1 }) do
-				feature(f, head, "EyeArcA", V(0.11, 0.035, 0.05), side * 0.2 - 0.04, 0.06, EYE, 18)
-				feature(f, head, "EyeArcB", V(0.11, 0.035, 0.05), side * 0.2 + 0.04, 0.06, EYE, -18, nil, 0.006)
-				feature(f, head, "Cheek", V(0.16, 0.08, 0.04), side * 0.3, -0.06, cheek(head))
-			end
-			local smile = Build.make("Folder", { Name = "MouthSmile" }, f)
-			feature(smile, head, "SmileL", V(0.13, 0.035, 0.05), -0.05, -0.17, EYE, -16)
-			feature(smile, head, "SmileR", V(0.13, 0.035, 0.05), 0.05, -0.17, EYE, 16, nil, 0.006)
-			local flat = Build.make("Folder", { Name = "MouthFlat" }, f)
-			feature(flat, head, "Flat", V(0.16, 0.03, 0.05), 0, -0.17, EYE).Transparency = 1
-		end,
-		bright = function(model, head) -- big round eyes, little open mouth (Pip)
-			local f = faceFolder(model, head)
-			for _, side in ipairs({ -1, 1 }) do
-				feature(f, head, "Eye", V(0.13, 0.17, 0.05), side * 0.19, 0.06, EYE, 0, Enum.PartType.Block)
-				feature(f, head, "Shine", V(0.04, 0.04, 0.05), side * 0.19 + 0.03, 0.1, Color3.new(1, 1, 1), 0, nil, 0.02)
-				feature(f, head, "Cheek", V(0.15, 0.08, 0.04), side * 0.31, -0.07, cheek(head))
-			end
-			feature(f, head, "Mouth", V(0.09, 0.07, 0.05), 0, -0.17, Color3.fromRGB(150, 70, 80))
-		end,
-		tired = function(model, head, skin) -- kind but tired (Mr. Sato)
-			local f = faceFolder(model, head)
-			local shade = skin and skin:Lerp(Color3.fromRGB(120, 90, 90), 0.35) or Color3.fromRGB(180, 140, 130)
-			for _, side in ipairs({ -1, 1 }) do
-				feature(f, head, "Eye", V(0.1, 0.07, 0.05), side * 0.19, 0.05, EYE)
-				feature(f, head, "Lid", V(0.13, 0.03, 0.05), side * 0.19, 0.095, shade, side * -6, nil, 0.012)
-				feature(f, head, "UnderEye", V(0.12, 0.025, 0.04), side * 0.19, -0.005, shade)
-				feature(f, head, "Brow", V(0.14, 0.035, 0.05), side * 0.2, 0.17, Color3.fromRGB(170, 170, 170), side * 8)
-			end
-			feature(f, head, "Mouth", V(0.14, 0.03, 0.05), 0, -0.18, EYE, 2)
-		end,
-		cozy = function(model, head) -- happy closed eyes, rosy cheeks (Grandma Ume)
-			local f = faceFolder(model, head)
-			for _, side in ipairs({ -1, 1 }) do
-				feature(f, head, "EyeArcA", V(0.1, 0.03, 0.05), side * 0.19 - 0.035, 0.05, EYE, 20)
-				feature(f, head, "EyeArcB", V(0.1, 0.03, 0.05), side * 0.19 + 0.035, 0.05, EYE, -20, nil, 0.006)
-				feature(f, head, "Cheek", V(0.17, 0.09, 0.04), side * 0.3, -0.07, cheek(head))
-			end
-			feature(f, head, "MouthL", V(0.08, 0.03, 0.05), -0.03, -0.18, EYE, -14)
-			feature(f, head, "MouthR", V(0.08, 0.03, 0.05), 0.03, -0.18, EYE, 14, nil, 0.006)
-		end,
-		relaxed = function(model, head) -- half-lidded, small smile (Hina)
-			local f = faceFolder(model, head)
-			for _, side in ipairs({ -1, 1 }) do
-				feature(f, head, "Eye", V(0.12, 0.09, 0.05), side * 0.19, 0.04, EYE)
-				feature(f, head, "Lash", V(0.15, 0.03, 0.05), side * 0.2, 0.09, EYE, side * -8, nil, 0.012)
-			end
-			feature(f, head, "Mouth", V(0.11, 0.03, 0.05), 0.02, -0.17, EYE, -6)
-		end,
-		grin = function(model, head) -- friendly grin (Daichi)
-			local f = faceFolder(model, head)
-			for _, side in ipairs({ -1, 1 }) do
-				feature(f, head, "Eye", V(0.11, 0.15, 0.05), side * 0.19, 0.06, EYE)
-				feature(f, head, "Brow", V(0.14, 0.035, 0.05), side * 0.2, 0.18, EYE, side * -10)
-			end
-			feature(f, head, "Grin", V(0.24, 0.07, 0.05), 0, -0.17, Color3.fromRGB(255, 250, 245))
-			feature(f, head, "GrinLine", V(0.26, 0.025, 0.05), 0, -0.135, EYE, 0, nil, 0.012)
-		end,
-		plain = function(model, head) -- (Kenji)
-			local f = faceFolder(model, head)
-			for _, side in ipairs({ -1, 1 }) do
-				feature(f, head, "Eye", V(0.1, 0.13, 0.05), side * 0.19, 0.05, EYE)
-			end
-			feature(f, head, "Mouth", V(0.12, 0.03, 0.05), 0, -0.17, EYE)
-		end,
-	}
-
-	---------------------------------------------------------------------
-	-- Clothes
-	---------------------------------------------------------------------
-
-	local function colorPart(model, name, color)
-		local p = model:FindFirstChild(name)
-		if p and p:IsA("BasePart") then
-			p.Color = color
-		end
-	end
-
-	-- look = { skin, top, sleeves ("long"/"short"), bottom, legs ("long"/"shorts"/"skirt"), shoes, socks }
-	local function colorBody(model, look)
-		local bodyColors = model:FindFirstChildOfClass("BodyColors")
-		if bodyColors then
-			bodyColors:Destroy() -- so our colours stick
-		end
-		local skin = look.skin
-		colorPart(model, "Head", skin)
-		if look.top then
-			colorPart(model, "UpperTorso", look.top)
-			for _, side in ipairs({ "Left", "Right" }) do
-				colorPart(model, side .. "UpperArm", look.sleeve or look.top)
-				colorPart(model, side .. "LowerArm", (look.sleeves == "short") and skin or (look.sleeve or look.top))
-				colorPart(model, side .. "Hand", skin)
-			end
-		end
-		if look.bottom then
-			colorPart(model, "LowerTorso", look.bottom)
-			for _, side in ipairs({ "Left", "Right" }) do
-				colorPart(model, side .. "UpperLeg", look.bottom)
-				colorPart(model, side .. "LowerLeg", (look.legs == "shorts") and (look.socks or skin) or look.bottom)
-				colorPart(model, side .. "Foot", look.shoes or Color3.fromRGB(90, 70, 60))
-			end
-		end
-	end
-
-	local function part(model, name)
-		return model:FindFirstChild(name)
-	end
-
-	-- Outfit pieces. Each takes (model, look) and adds parts.
-	local PIECES = {}
-
-	PIECES.apron = function(model, look)
-		local torso, hips = part(model, "UpperTorso"), part(model, "LowerTorso")
-		if not torso then
-			return
-		end
-		local s = torso.Size
-		attach(model, torso, "ApronBib", V(s.X * 0.62, s.Y * 0.62, 0.08), CF(0, -s.Y * 0.12, -s.Z / 2 - 0.04), look.apron, M.Fabric)
-		attach(model, torso, "ApronStrapL", V(0.12, s.Y * 0.5, 0.06), CF(-s.X * 0.26, s.Y * 0.22, -s.Z / 2 - 0.03) * A(0, 0, rad(-8)), look.apron, M.Fabric)
-		attach(model, torso, "ApronStrapR", V(0.12, s.Y * 0.5, 0.06), CF(s.X * 0.26, s.Y * 0.22, -s.Z / 2 - 0.03) * A(0, 0, rad(8)), look.apron, M.Fabric)
-		if hips then
-			attach(model, hips, "ApronSkirt", V(hips.Size.X * 1.02, 1.9, 0.08), CF(0, -0.75, -hips.Size.Z / 2 - 0.06), look.apron, M.Fabric)
-			attach(model, hips, "ApronTie", V(hips.Size.X * 1.06, 0.2, hips.Size.Z * 1.12), CF(0, hips.Size.Y * 0.3, 0), look.apron, M.Fabric)
-			attach(model, hips, "ApronBow", V(0.5, 0.3, 0.15), CF(0, hips.Size.Y * 0.3, hips.Size.Z / 2 + 0.1), look.apron, M.Fabric)
-			attach(model, hips, "ApronPocket", V(0.8, 0.45, 0.04), CF(0.2, -0.4, -hips.Size.Z / 2 - 0.12), Color3.fromRGB(255, 246, 238), M.Fabric)
-		end
-		-- a collar for the blouse
-		attach(model, torso, "Collar", V(s.X * 0.5, 0.18, s.Z * 0.9), CF(0, s.Y * 0.47, -0.05), Color3.fromRGB(255, 250, 244), M.Fabric)
-	end
-
-	PIECES.sweater = function(model, look) -- oversized, a bit long
-		local torso, hips = part(model, "UpperTorso"), part(model, "LowerTorso")
-		if not torso then
-			return
-		end
-		local s = torso.Size
-		attach(model, torso, "SweaterBody", V(s.X * 1.12, s.Y * 1.02, s.Z * 1.18), CF(0, -0.02, 0), look.top, M.Fabric)
-		if hips then
-			attach(model, hips, "SweaterHem", V(hips.Size.X * 1.16, hips.Size.Y * 0.9, hips.Size.Z * 1.2), CF(0, hips.Size.Y * 0.1, 0), look.top:Lerp(Color3.new(0, 0, 0), 0.08), M.Fabric)
-		end
-		for _, side in ipairs({ "Left", "Right" }) do
-			local arm = part(model, side .. "LowerArm")
-			if arm then
-				attach(model, arm, "Cuff", V(arm.Size.X * 1.25, 0.3, arm.Size.Z * 1.25), CF(0, -arm.Size.Y * 0.38, 0), look.top:Lerp(Color3.new(0, 0, 0), 0.08), M.Fabric)
-			end
-		end
-		attach(model, torso, "Neckband", V(s.X * 0.55, 0.16, s.Z * 0.95), CF(0, s.Y * 0.5, 0), look.top:Lerp(Color3.new(0, 0, 0), 0.1), M.Fabric)
-	end
-
-	PIECES.jacket = function(model, look) -- plain dark jacket over a pale shirt
-		local torso = part(model, "UpperTorso")
-		if not torso then
-			return
-		end
-		local s = torso.Size
-		attach(model, torso, "ShirtFront", V(s.X * 0.22, s.Y * 0.9, 0.06), CF(0, 0, -s.Z / 2 - 0.02), look.inner, M.Fabric)
-		attach(model, torso, "LapelL", V(0.14, s.Y * 0.55, 0.07), CF(-s.X * 0.14, s.Y * 0.18, -s.Z / 2 - 0.04) * A(0, 0, rad(-14)), look.top:Lerp(Color3.new(0, 0, 0), 0.25), M.Fabric)
-		attach(model, torso, "LapelR", V(0.14, s.Y * 0.55, 0.07), CF(s.X * 0.14, s.Y * 0.18, -s.Z / 2 - 0.04) * A(0, 0, rad(14)), look.top:Lerp(Color3.new(0, 0, 0), 0.25), M.Fabric)
-		attach(model, torso, "Pocket", V(0.4, 0.06, 0.06), CF(-s.X * 0.28, -s.Y * 0.2, -s.Z / 2 - 0.03), look.top:Lerp(Color3.new(0, 0, 0), 0.25), M.Fabric)
-	end
-
-	PIECES.cardigan = function(model, look) -- open cardigan over a pale top, little bell charm
-		local torso = part(model, "UpperTorso")
-		if not torso then
-			return
-		end
-		local s = torso.Size
-		attach(model, torso, "TopFront", V(s.X * 0.3, s.Y * 0.95, 0.06), CF(0, 0, -s.Z / 2 - 0.02), look.inner, M.Fabric)
-		for i = 0, 2 do
-			attach(model, torso, "Button", V(0.1, 0.1, 0.06), CF(-s.X * 0.2, s.Y * (0.25 - i * 0.25), -s.Z / 2 - 0.03), Color3.fromRGB(235, 220, 200), M.SmoothPlastic, Enum.PartType.Ball)
-		end
-		attach(model, torso, "BellCord", V(0.04, 0.45, 0.04), CF(s.X * 0.22, s.Y * 0.05, -s.Z / 2 - 0.04), Color3.fromRGB(200, 150, 160), M.Fabric)
-		attach(model, torso, "Bell", V(0.18, 0.18, 0.18), CF(s.X * 0.22, -s.Y * 0.18, -s.Z / 2 - 0.08), Color3.fromRGB(220, 185, 110), M.Metal, Enum.PartType.Ball)
-	end
-
-	PIECES.longSkirt = function(model, look)
-		local hips = part(model, "LowerTorso")
-		local foot = part(model, "LeftFoot")
-		if not hips or not foot then
-			return
-		end
-		local top = hips.Position.Y + hips.Size.Y * 0.3
-		local bottom = foot.Position.Y + foot.Size.Y * 0.9
-		local height = top - bottom
-		attach(model, hips, "SkirtTop", V(hips.Size.X * 1.08, height * 0.5, hips.Size.Z * 1.15), CF(0, hips.Size.Y * 0.3 - height * 0.25, 0), look.skirt, M.Fabric)
-		attach(model, hips, "SkirtBottom", V(hips.Size.X * 1.22, height * 0.52, hips.Size.Z * 1.35), CF(0, hips.Size.Y * 0.3 - height * 0.74, 0), look.skirt, M.Fabric)
-	end
-
-	PIECES.hoodie = function(model, look)
-		local torso, head = part(model, "UpperTorso"), part(model, "Head")
-		if not torso then
-			return
-		end
-		local s = torso.Size
-		attach(model, torso, "Hood", V(s.X * 0.75, 0.55, 0.5), CF(0, s.Y * 0.42, s.Z / 2 + 0.12) * A(rad(-15), 0, 0), look.top:Lerp(Color3.new(0, 0, 0), 0.06), M.Fabric)
-		attach(model, torso, "HoodiePocket", V(s.X * 0.6, s.Y * 0.3, 0.06), CF(0, -s.Y * 0.3, -s.Z / 2 - 0.03), look.top:Lerp(Color3.new(0, 0, 0), 0.08), M.Fabric)
-		for _, side in ipairs({ -1, 1 }) do
-			attach(model, torso, "String", V(0.05, s.Y * 0.35, 0.05), CF(side * 0.16, s.Y * 0.2, -s.Z / 2 - 0.05), Color3.fromRGB(250, 248, 245), M.Fabric)
-		end
-		local _ = head
-	end
-
-	PIECES.rolledJeans = function(model, look)
-		for _, side in ipairs({ "Left", "Right" }) do
-			local leg = part(model, side .. "LowerLeg")
-			if leg then
-				attach(model, leg, "Cuff", V(leg.Size.X * 1.18, 0.3, leg.Size.Z * 1.18), CF(0, -leg.Size.Y * 0.32, 0), look.bottom:Lerp(Color3.new(1, 1, 1), 0.25), M.Fabric)
-			end
-		end
-	end
-
-	PIECES.graphicTee = function(model, look) -- a faded print with no words (a moon and a little hill)
-		local torso = part(model, "UpperTorso")
-		if not torso then
-			return
-		end
-		local s = torso.Size
-		attach(model, torso, "PrintBack", V(s.X * 0.5, s.Y * 0.45, 0.04), CF(0, s.Y * 0.02, -s.Z / 2 - 0.02), look.print, M.Fabric)
-		attach(model, torso, "PrintMoon", V(0.06, 0.32, 0.32), CF(s.X * 0.1, s.Y * 0.1, -s.Z / 2 - 0.05) * A(0, rad(90), 0), look.print2, M.Fabric, Enum.PartType.Cylinder)
-		attach(model, torso, "PrintHill", V(s.X * 0.46, s.Y * 0.12, 0.05), CF(0, -s.Y * 0.12, -s.Z / 2 - 0.045), look.print2:Lerp(look.print, 0.5), M.Fabric)
-	end
-
-	PIECES.cargoShorts = function(model, look)
-		for _, side in ipairs({ "Left", "Right" }) do
-			local leg = part(model, side .. "UpperLeg")
-			if leg then
-				local x = (side == "Left") and -1 or 1
-				attach(model, leg, "Pocket", V(0.08, leg.Size.Y * 0.35, leg.Size.Z * 0.6), CF(x * leg.Size.X / 2 + x * 0.04, -leg.Size.Y * 0.1, 0), look.bottom:Lerp(Color3.new(0, 0, 0), 0.15), M.Fabric)
-			end
-		end
-	end
-
-	PIECES.sneakers = function(model, look)
-		for _, side in ipairs({ "Left", "Right" }) do
-			local foot = part(model, side .. "Foot")
-			if foot then
-				attach(model, foot, "Sole", V(foot.Size.X * 1.06, 0.1, foot.Size.Z * 1.08), CF(0, -foot.Size.Y / 2 + 0.03, 0), look.sole or Color3.fromRGB(240, 238, 232), M.SmoothPlastic)
-			end
-		end
-	end
-
-	PIECES.lanternCharm = function(model, look) -- a belt with a little paper lantern hanging off it (Pip)
-		local hips = part(model, "LowerTorso")
-		if not hips then
-			return
-		end
-		attach(model, hips, "Belt", V(hips.Size.X * 1.2, 0.18, hips.Size.Z * 1.22), CF(0, hips.Size.Y * 0.1, 0), Color3.fromRGB(110, 76, 58), M.Fabric)
-		attach(model, hips, "CharmCord", V(0.04, 0.3, 0.04), CF(hips.Size.X * 0.55, -0.1, -0.1), Color3.fromRGB(110, 76, 58), M.Fabric)
-		blob(model, hips, "CharmLantern", V(0.26, 0.32, 0.26), CF(hips.Size.X * 0.55, -0.38, -0.1), Color3.fromRGB(255, 226, 190), M.SmoothPlastic)
-		attach(model, hips, "CharmCap", V(0.18, 0.05, 0.18), CF(hips.Size.X * 0.55, -0.22, -0.1), Color3.fromRGB(110, 76, 58), M.Wood)
-	end
-
-	PIECES.headband = function(model, look)
-		local head = part(model, "Head")
-		if head then
-			local h = head.Size
-			attach(model, head, "Headband", V(h.X * 1.1, h.Y * 0.16, h.Z * 1.12), CF(0, h.Y * 0.3, 0.02), look.headband, M.Fabric)
-		end
-	end
-
-	PIECES.fishingCap = function(model, look) -- pushed back on the head
-		local head = part(model, "Head")
-		if head then
-			local h = head.Size
-			local tilt = CF(0, h.Y * 0.48, h.Z * 0.12) * A(rad(-20), 0, rad(-4))
-			blob(model, head, "CapCrown", V(h.X * 1.08, h.Y * 0.42, h.Z * 1.08), tilt, look.cap, M.Fabric)
-			attach(model, head, "CapBrim", V(h.X * 0.82, 0.07, h.Z * 0.5), tilt * CF(0, -h.Y * 0.08, -h.Z * 0.6) * A(rad(-8), 0, 0), look.cap:Lerp(Color3.new(0, 0, 0), 0.12), M.Fabric)
-		end
-	end
-
-	PIECES.deliveryCap = function(model, look)
-		local head = part(model, "Head")
-		if head then
-			local h = head.Size
-			blob(model, head, "CapCrown", V(h.X * 1.08, h.Y * 0.45, h.Z * 1.08), CF(0, h.Y * 0.45, 0.02), look.cap, M.Fabric)
-			attach(model, head, "CapBrim", V(h.X * 0.85, 0.07, h.Z * 0.5), CF(0, h.Y * 0.3, -h.Z * 0.62), look.cap, M.Fabric)
-		end
-	end
-
-	---------------------------------------------------------------------
-	-- Things held in the hands
-	---------------------------------------------------------------------
-
-	local PROPS = {
-		broom = function(model, hand)
-			attach(model, hand, "BroomHandle", V(0.22, 5, 0.22), CF(0, -1.6, -0.2), Color3.fromRGB(170, 130, 90), M.Wood)
-			attach(model, hand, "BroomHead", V(1.1, 0.9, 0.35), CF(0, -4.3, -0.2), Color3.fromRGB(205, 175, 110), M.Fabric)
-		end,
-		cloth = function(model, hand)
-			attach(model, hand, "Cloth", V(0.7, 0.12, 0.6), CF(0, -0.2, -0.1), Color3.fromRGB(190, 210, 225), M.Fabric)
-		end,
-		jar = function(model, hand)
-			attach(model, hand, "Jar", V(0.9, 0.9, 0.9), CF(0, -0.35, -0.5) * A(0, 0, rad(90)), Color3.fromRGB(225, 238, 240), M.Glass, Enum.PartType.Cylinder)
-		end,
-		foodBag = function(model, hand)
-			attach(model, hand, "FoodBag", V(0.6, 0.8, 0.4), CF(0, -0.45, 0), Color3.fromRGB(240, 215, 165), M.Fabric)
-		end,
-		duster = function(model, hand)
-			attach(model, hand, "DusterHandle", V(0.12, 1.2, 0.12), CF(0, -0.4, -0.2), Color3.fromRGB(150, 104, 74), M.Wood)
-			blob(model, hand, "DusterTop", V(0.5, 0.6, 0.5), CF(0, -1.1, -0.2), Color3.fromRGB(240, 225, 215), M.Fabric)
-		end,
-	}
-
-	---------------------------------------------------------------------
-	-- Making a person
-	---------------------------------------------------------------------
-
-	--[[
-		spec = {
-			id, name, ground (Vector3 on the floor), facing (Vector3 to look at),
-			look = { skin, top, sleeve, sleeves, bottom, legs, shoes, socks, ... },
-			hair = { "lowBun", color, accent }, face = "gentle", pieces = { "apron", ... },
-			small = true (kids), prop = "broom", carry = true, action = "sweep", walker = true,
-			catalog = Config.NPC_LOOKS[id]  (optional catalog IDs)
-		}
-	]]
-	function People.spawn(parent, spec)
-		local look = spec.look or {}
-		local catalog = spec.catalog or {}
-		local function has(slot)
-			local v = catalog[slot]
-			return v ~= nil and v ~= 0 and v ~= "" and not (type(v) == "table" and #v == 0)
-		end
-
-		local desc = Instance.new("HumanoidDescription")
-		local skin = look.skin or Color3.fromRGB(234, 196, 170)
-		for _, prop in ipairs({ "HeadColor", "LeftArmColor", "RightArmColor", "TorsoColor", "LeftLegColor", "RightLegColor" }) do
-			desc[prop] = skin
-		end
-		if spec.small then -- children are a bit shorter
-			desc.HeightScale = 0.82
-			desc.WidthScale = 0.88
-			desc.DepthScale = 0.88
-			desc.HeadScale = 1.05
-		end
-		local plain = desc:Clone()
-		if has("shirt") then
-			desc.Shirt = catalog.shirt
-		end
-		if has("pants") then
-			desc.Pants = catalog.pants
-		end
-		if has("face") then
-			desc.Face = catalog.face
-		end
-		if has("hair") then
-			desc.HairAccessory = tostring(catalog.hair)
-		end
-		if has("accessories") then
-			local ids = {}
-			for _, id in ipairs(catalog.accessories) do
-				table.insert(ids, tostring(id))
-			end
-			desc.HatAccessory = table.concat(ids, ",")
-		end
-
-		local ok, model = pcall(function()
-			return Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
-		end)
-		if not ok or not model then
-			-- a catalog ID didn't load: fall back to the part-built look
-			warn("[MochiMoon] Couldn't load the catalog items for " .. tostring(spec.name) .. ", using the built look:", model)
-			catalog = {}
-			ok, model = pcall(function()
-				return Players:CreateHumanoidModelFromDescription(plain, Enum.HumanoidRigType.R15)
-			end)
-			if not ok or not model then
-				warn("[MochiMoon] Couldn't make NPC " .. tostring(spec.name) .. ":", model)
-				return nil
-			end
-		end
-		model.Name = spec.name
-		local humanoid = model:FindFirstChildOfClass("Humanoid")
-		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
-		humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
-		humanoid.WalkSpeed = 7
-		local root = model:FindFirstChild("HumanoidRootPart")
-		local head = model:FindFirstChild("Head")
-
-		-- Stand exactly on the floor: measure where the feet really are, then move the whole body
-		model:PivotTo(CFrame.lookAt(spec.ground + V(0, 5, 0), V(spec.facing.X, spec.ground.Y + 5, spec.facing.Z)))
-		local lowest = math.huge
-		for _, p in ipairs(model:GetChildren()) do
-			if p:IsA("BasePart") and (p.Name:find("Foot") or p.Name:find("Leg")) then
-				lowest = math.min(lowest, p.Position.Y - p.Size.Y / 2)
-			end
-		end
-		if lowest < math.huge then
-			model:PivotTo(model:GetPivot() + V(0, spec.ground.Y - lowest, 0))
-			-- the Humanoid needs to know its leg length too (for walking people)
-			humanoid.HipHeight = (root.Position.Y - root.Size.Y / 2) - spec.ground.Y
-		end
-		root.Anchored = not spec.walker
-
-		-- Colours + part-built clothes, hair and face (skipped for any slot you gave a catalog ID)
-		colorBody(model, {
-			skin = skin,
-			top = not has("shirt") and look.top or nil,
-			sleeve = look.sleeve,
-			sleeves = look.sleeves,
-			bottom = not has("pants") and look.bottom or nil,
-			legs = look.legs,
-			shoes = look.shoes,
-			socks = look.socks,
-		})
-		for _, pieceName in ipairs(spec.pieces or {}) do
-			local builder = PIECES[pieceName]
-			local isTop = pieceName == "apron" or pieceName == "sweater" or pieceName == "jacket" or pieceName == "cardigan" or pieceName == "hoodie" or pieceName == "graphicTee"
-			local isBottom = pieceName == "longSkirt" or pieceName == "rolledJeans" or pieceName == "cargoShorts"
-			if builder and not (isTop and has("shirt")) and not (isBottom and has("pants")) then
-				builder(model, look)
-			end
-		end
-		if head and spec.hair and not has("hair") and HAIR[spec.hair[1]] then
-			HAIR[spec.hair[1]](model, head, spec.hair[2], spec.hair[3])
-		end
-		if head and spec.face and not has("face") and FACES[spec.face] then
-			FACES[spec.face](model, head, skin)
-		end
-		if spec.prop and PROPS[spec.prop] then
-			PROPS[spec.prop](model, model:FindFirstChild("RightHand"))
-		end
-		local torso = model:FindFirstChild("UpperTorso")
-		if spec.carry and torso then
-			attach(model, torso, "DeliveryBox", V(1.6, 1, 1.1), CF(0, -0.4, -1.05), Color3.fromRGB(205, 165, 120), M.Cardboard)
-			attach(model, torso, "BoxRibbon", V(1.62, 0.15, 1.12), CF(0, -0.15, -1.05), Color3.fromRGB(220, 150, 165), M.Fabric)
-		end
-		model.Parent = parent
-
-		model:SetAttribute("Action", spec.action or "idle")
-		model:SetAttribute("Person", spec.id)
-
-		-- Roblox's standard idle animation, so they breathe and shift their weight
-		local animator = humanoid:FindFirstChildOfClass("Animator") or Build.make("Animator", {}, humanoid)
-		local walkTrack
-		pcall(function()
-			local idleTrack = animator:LoadAnimation(Build.make("Animation", { AnimationId = People.ANIM.idle }))
-			idleTrack.Looped = true
-			idleTrack.Priority = Enum.AnimationPriority.Idle
-			idleTrack:Play(0.3)
-			if spec.walker then
-				walkTrack = animator:LoadAnimation(Build.make("Animation", { AnimationId = People.ANIM.walk }))
-				walkTrack.Looped = true
-				walkTrack.Priority = Enum.AnimationPriority.Movement
-			end
-		end)
-
-		local prompt = Build.prompt(root, "Talk", spec.name, 0, 10)
-		prompt.UIOffset = Vector2.new(0, 60)
-		prompt.Exclusivity = Enum.ProximityPromptExclusivity.OnePerButton
-
-		return { model = model, humanoid = humanoid, root = root, prompt = prompt, walkTrack = walkTrack, spec = spec }
-	end
-	-- Walk between points at a relaxed pace, pausing at each one.
-	-- Stops when someone talks to them (person.busy = true).
-	function People.wander(person, points, pause)
-		task.spawn(function()
-			local index = 1
-			while person.model.Parent do
-				if person.busy then
-					task.wait(0.5)
-				else
-					local target = points[index]
-					index = index % #points + 1
-					if person.walkTrack then
-						person.walkTrack:Play(0.25)
-						person.walkTrack:AdjustSpeed(person.humanoid.WalkSpeed / 12)
-					end
-					person.humanoid:MoveTo(target)
-					local reached = false
-					local conn = person.humanoid.MoveToFinished:Connect(function()
-						reached = true
-					end)
-					local start = os.clock()
-					while not reached and os.clock() - start < 20 and not person.busy do
-						task.wait(0.2)
-					end
-					conn:Disconnect()
-					if person.busy then
-						person.humanoid:MoveTo(person.root.Position)
-					end
-					if person.walkTrack then
-						person.walkTrack:Stop(0.35)
-					end
-					task.wait(pause or 4)
-				end
-			end
-		end)
-	end
-
-	-- Turn smoothly to look at a player while talking
-	function People.faceTowards(person, position)
-		if not person.root then
-			return
-		end
-		local from = person.root.Position
-		local look = Vector3.new(position.X, from.Y, position.Z)
-		if (look - from).Magnitude < 0.1 then
-			return
-		end
-		if person.root.Anchored then
-			local goal = CFrame.lookAt(from, look)
-			task.spawn(function()
-				local start = person.root.CFrame
-				for i = 1, 12 do
-					local a = i / 12
-					a = a * a * (3 - 2 * a)
-					person.root.CFrame = start:Lerp(goal, a)
-					task.wait(1 / 30)
-				end
-			end)
-		else
-			person.humanoid:MoveTo(from + (look - from).Unit * 0.1)
-		end
-	end
-
-	return People
-end)()
 local Lobby = (function()
 	--[[
 		Lobby: "Sakura Street", a quiet little lantern festival at dusk.
@@ -2402,8 +2569,8 @@ local Lobby = (function()
 	local WOOD = Color3.fromRGB(150, 104, 74)
 	local DECK = Color3.fromRGB(170, 120, 85)
 	local DARK_WOOD = Color3.fromRGB(100, 70, 55)
-	local SIGN_WOOD = Color3.fromRGB(110, 76, 58)
-	local SIGN_TEXT = Color3.fromRGB(255, 236, 214)
+	local SIGN_WOOD = Color3.fromRGB(232, 210, 178) -- painted light wood, so the brown letters read
+	local SIGN_TEXT = Color3.fromRGB(88, 58, 44)
 	local LIGHT_WOOD = Color3.fromRGB(230, 205, 175)
 	local ROOF = Color3.fromRGB(70, 58, 62)
 	local RIDGE = Color3.fromRGB(55, 45, 48)
@@ -2421,15 +2588,19 @@ local Lobby = (function()
 	local HUTS = { { 2, "Table for Two" }, { 3, "Table for Three" }, { 4, "Table for Four" }, { 5, "Table for Five" } }
 
 	-- where everything is
-	local SPAWN = V(0, 0, 150)
+	-- (everything is about 25% closer to the crossroads than before; the shrine did not move)
+	local SPAWN = V(0, 0, 115)
 	local CROSS = V(0, 0, 10)
-	local POND = V(-140, 0, 10)
-	local SHRINE = V(150, 0, 10)
-	local BREAK_ROOM = V(70, 0, 46)
-	local HUT_Z = -120
-	local HUT_XS = { -78, -26, 26, 78 }
-	local LAWN_Z = -90 -- the path in front of the waiting rooms
-	local STALL_ZS = { 104, 74, 44 } -- market rows, south to north
+	local POND = V(-105, 0, 10)
+	local SHRINE = V(150, 0, 10) -- DO NOT MOVE: the shrine stays exactly where it is
+	local BREAK_ROOM = V(52, 0, 37)
+	local FORTUNE = V(96, 0, 27) -- the fortune teller's tent, beside the shrine path
+	local HUT_Z = -88
+	local HUT_XS = { -58, -19.5, 19.5, 58 }
+	local LAWN_Z = -65 -- the path in front of the waiting rooms
+	local STALL_ZS = { 80, 58, 36 } -- market rows, south to north
+	local EDGE = { west = -160, east = 196, north = -108, south = 148 } -- the hedge around the map
+	local buildEdge, decorateLobby -- (defined further down)
 	local STALL_X = 18
 
 	-- small parts you can't bump into
@@ -2446,47 +2617,78 @@ local Lobby = (function()
 	-- Paths: a soft sandy bed with flat stones on top
 	---------------------------------------------------------------------
 
-	local function pathLine(parent, from, to, width)
+	local TERRAIN -- set in Lobby.build
+	local PATH_COBBLE = Color3.fromRGB(180, 170, 160) -- warm grey, never green
+	local PATH_COBBLE2 = Color3.fromRGB(162, 152, 144)
+	local PATH_MORTAR = Color3.fromRGB(128, 118, 110)
+	local PATH_BORDER = Color3.fromRGB(140, 130, 122)
+	local PATH_LIFT = 0.25 -- the cobbles' tops sit this far above the grass
+
+	-- the top of the ground (terrain) under a spot, ignoring the lobby's own parts
+	local function groundTop(parent, pos)
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = { parent }
+		local hit = workspace:Raycast(V(pos.X, 60, pos.Z), V(0, -120, 0), params)
+		return hit and hit.Position.Y or 0
+	end
+
+	-- A cobbled path: warm grey cobbles, a darker mortar bed, border stones on both edges.
+	-- The grass under it is swapped for bare ground, so grass blades never cover the stones.
+	-- label: printed with the measured heights. keepWidth: for the narrow paths round the pond.
+	local function pathLine(parent, from, to, width, label, keepWidth)
 		local dir = V(to.X - from.X, 0, to.Z - from.Z)
 		local length = dir.Magnitude
 		if length < 0.5 then
 			return
 		end
+		width = keepWidth and width or math.clamp(width, 6, 8)
 		local forward = dir.Unit
 		local side = V(-forward.Z, 0, forward.X)
 		local mid = (from + to) / 2
-		local darker = PATH_STONE:Lerp(Color3.fromRGB(120, 112, 108), 0.35)
-		if width <= 4 then
-			-- narrow paths: round stepping stones set into the grass
-			local steps = math.max(1, math.floor(length / 3.3))
-			for i = 0, steps do
-				local pos = from + forward * (i * length / steps) + side * (((i % 2) * 2 - 1) * 0.45)
-				local size = 2.5 + ((i * 37) % 5) * 0.15
-				Build.cylinder(parent, "SteppingStone", 0.35, size, V(pos.X, 0.02, pos.Z), (i % 3 == 0) and darker or PATH_STONE, M.Slate)
-			end
-			return
+		local base = groundTop(parent.Parent or parent, mid)
+		local along = CFrame.lookAt(V(mid.X, 0, mid.Z), V(to.X, 0, to.Z))
+		if TERRAIN and not keepWidth then
+			pcall(function()
+				TERRAIN:FillBlock(along * CF(0, base - 2, 0), V(width + 2, 4, length + 2), M.Ground)
+			end)
 		end
-		-- wide paths: rows of cobbles on a packed-earth bed
-		P(parent, "PathBed", V(width + 1.2, 0.3, length + 1.2), CFrame.lookAt(V(mid.X, 0.05, mid.Z), V(to.X, 0.05, to.Z)), PATH_BED, M.Ground)
-		local perRow = math.max(2, math.ceil(width / 2.5))
+		local top = base + PATH_LIFT
+		if label then
+			print(string.format("[MochiMoon] Path check (%s): ground top %.2f, path top %.2f", label, base, top))
+		end
+		-- the mortar bed (shows in the gaps between cobbles)
+		P(parent, "PathBed", V(width + 0.4, 0.3, length + 0.6), along * CF(0, top - 0.17, 0), PATH_MORTAR, M.Slate)
+		-- rows of cobbles, every other row shifted half a stone
+		local perRow = math.max(2, math.floor(width / 2.2))
 		local stoneW = width / perRow
-		local rows = math.floor(length / 2.1)
+		local rows = math.floor(length / 2)
 		for i = 0, rows do
 			local center = from + forward * (i * length / math.max(rows, 1))
 			local shift = (i % 2 == 0) and 0 or stoneW * 0.5
-			for j = 0, perRow - 1 do
-				local across = -width / 2 + stoneW * (j + 0.5) + shift
-				if across < width / 2 then
-					local w = stoneW - 0.3
-					if across + w / 2 > width / 2 then
-						w = (width / 2 - (across - w / 2))
-						across = width / 2 - w / 2
-					end
-					local pos = center + side * across
-					local turn = (((i * 7 + j * 13) % 5) - 2) * 2.5
-					local tone = ((i * 3 + j * 5) % 4 == 0) and darker or PATH_STONE
-					P(parent, "Cobble", V(w, 0.4, 1.8), CFrame.lookAt(V(pos.X, 0.15, pos.Z), V(pos.X + dir.X, 0.15, pos.Z + dir.Z)) * CFrame.Angles(0, math.rad(turn), 0), tone, M.Slate)
+			for k = 0, perRow - 1 do
+				local across = -width / 2 + stoneW * (k + 0.5) + shift
+				local w = stoneW - 0.28
+				if across + w / 2 > width / 2 then
+					w = width / 2 - (across - w / 2)
+					across = width / 2 - w / 2
 				end
+				if w > 0.4 then
+					local pos = center + side * across
+					local turn = (((i * 7 + k * 13) % 5) - 2) * 2.5
+					local tone = ((i * 3 + k * 5) % 3 == 0) and PATH_COBBLE2 or PATH_COBBLE
+					P(parent, "Cobble", V(w, 0.4, 1.7), CFrame.lookAt(V(pos.X, top - 0.2, pos.Z), V(pos.X + dir.X, top - 0.2, pos.Z + dir.Z)) * CFrame.Angles(0, math.rad(turn), 0), tone, M.Slate)
+				end
+			end
+		end
+		-- border stones along both edges
+		local steps = math.floor(length / 2.2)
+		for i = 0, steps do
+			local center = from + forward * (i * length / math.max(steps, 1))
+			for _, sgn in ipairs({ -1, 1 }) do
+				local pos = center + side * sgn * (width / 2 + 0.45)
+				local h = 0.5 + ((i * 11 + (sgn + 1) * 3) % 3) * 0.06
+				P(parent, "BorderStone", V(0.9, h, 1.9), CFrame.lookAt(V(pos.X, top + h / 2 - 0.2, pos.Z), V(pos.X + dir.X, top + h / 2 - 0.2, pos.Z + dir.Z)), PATH_BORDER, M.Slate)
 			end
 		end
 	end
@@ -2572,7 +2774,8 @@ local Lobby = (function()
 		if not terrain then
 			return nil
 		end
-		terrain:FillBlock(CF(0, -6, 0), V(440, 12, 440), M.Grass)
+		-- wide enough that the edge of the grass is never visible past the hedge
+		terrain:FillBlock(CF(0, -6, 0), V(760, 12, 760), M.Grass)
 		for i, x in ipairs({ -170, -40, 90, 200 }) do
 			local radius = 95 + (i % 2) * 25
 			local center = V(x, -40, -320)
@@ -2998,8 +3201,8 @@ local Lobby = (function()
 			P(room, "Cabinet", V(3.4, 6.4, 2.6), base * CF(0, 3.2, 0), body, M.SmoothPlastic)
 			P(room, "CabinetSide", V(3.5, 6.5, 0.3), base * CF(0, 3.2, -1.2), CREAM, M.SmoothPlastic)
 			local screen = P(room, "Screen", V(2.6, 2, 0.1), base * CF(0, 4.3, 1.32) * CFrame.Angles(math.rad(-10), 0, 0), Color3.fromRGB(32, 24, 34), M.SmoothPlastic, { CanCollide = false })
-			local screenGui = Build.artSurface(screen, Enum.NormalId.Back, Config.ART.arcadeScreen, "Arcade attract screen", { dark = true, title = "Mochi Catch", sub = "press E to play" })
-			local best = Build.make("TextLabel", { Name = "Best", Size = UDim2.fromScale(1, 0.22), Position = UDim2.fromScale(0, 0.78), BackgroundTransparency = 0.3, BackgroundColor3 = Color3.fromRGB(40, 28, 40), BorderSizePixel = 0, Text = "best: nobody yet", TextScaled = true, FontFace = Build.SOFT, TextColor3 = SIGN_TEXT }, screenGui)
+			local screenGui = Build.artSurface(screen, Enum.NormalId.Back, Config.ART.arcadeScreen, "Arcade attract screen", { dark = true, top = true, title = "Mochi Catch", sub = "press E to play" })
+			local best = Build.make("TextLabel", { Name = "Best", Size = UDim2.fromScale(1, 0.2), Position = UDim2.fromScale(0, 0.76), BackgroundTransparency = 0.2, BackgroundColor3 = Color3.fromRGB(240, 226, 206), BorderSizePixel = 0, Text = "best: nobody yet", TextScaled = true, FontFace = Build.SOFT, TextColor3 = SIGN_TEXT }, screenGui)
 			local marquee = P(room, "Marquee", V(3.4, 0.9, 0.2), base * CF(0, 6.1, 1.4), CREAM, M.SmoothPlastic, { CanCollide = false })
 			Build.artSurface(marquee, Enum.NormalId.Back, Config.ART.arcadeMarquee, "Arcade sign", { title = "Mochi Catch" })
 			local panel = P(room, "Controls", V(3.2, 0.3, 1.2), base * CF(0, 3.1, 1.9) * CFrame.Angles(math.rad(15), 0, 0), Color3.fromRGB(60, 46, 50), M.SmoothPlastic)
@@ -3342,7 +3545,12 @@ local Lobby = (function()
 			if inPond(c, pos, 2) and math.abs(pos.X - c.X) > 4.5 then
 				Build.cylinder(pond, "LilyPad", 0.08, 2 + (k % 3) * 0.5, pos, Color3.fromRGB(120, 168, 104), M.SmoothPlastic, { CanCollide = false })
 				if k % 3 == 0 then
-					Build.ball(pond, "Lotus", 0.8, pos + V(0, 0.35, 0), Color3.fromRGB(250, 200, 214), M.SmoothPlastic, { CanCollide = false })
+					-- a lotus: a ring of pointed petals round a little yellow middle
+					for petal = 0, 5 do
+						local leaf = P(pond, "LotusPetal", V(0.32, 0.5, 0.1), CFrame.new(pos + V(0, 0.3, 0)) * CFrame.Angles(0, petal * math.pi / 3, 0) * CF(0, 0, -0.2) * CFrame.Angles(math.rad(-30), 0, 0), Color3.fromRGB(250, 206, 218), M.SmoothPlastic, { CanCollide = false })
+						leaf.Shape = Enum.PartType.Wedge
+					end
+					Build.ball(pond, "LotusMiddle", 0.25, pos + V(0, 0.3, 0), Color3.fromRGB(246, 214, 120), M.SmoothPlastic, { CanCollide = false })
 				end
 			end
 		end
@@ -3366,17 +3574,55 @@ local Lobby = (function()
 				P(pond, "DockPost", V(0.5, 5, 0.5), dockCenter + V(dx, -2.2, dz), DARK_WOOD, M.Wood)
 			end
 		end
-		refs.koiPrompt = Build.prompt(dock, "Feed the koi", "Koi Pond", 0.5, 10)
+		-- a wooden food bowl with a little scoop, at the end of the dock
+		local bowlSpot = dockCenter + V(-3, 0.25, 1.3)
+		Build.cylinder(pond, "FoodBowl", 0.5, 1.4, bowlSpot, Color3.fromRGB(176, 124, 84), M.Wood)
+		Build.cylinder(pond, "FoodBowlRim", 0.1, 1.5, bowlSpot + V(0, 0.45, 0), Color3.fromRGB(150, 104, 70), M.Wood)
+		Build.cylinder(pond, "FoodPellets", 0.08, 1.15, bowlSpot + V(0, 0.4, 0), Color3.fromRGB(168, 112, 70), M.Pebble)
+		local scoopCF = CFrame.new(bowlSpot + V(0.2, 0.62, 0)) * CFrame.Angles(0, math.rad(30), math.rad(-18))
+		P(pond, "ScoopHandle", V(1.2, 0.1, 0.12), scoopCF * CF(0.5, 0, 0), Color3.fromRGB(210, 170, 120), M.Wood, { CanCollide = false })
+		local cup = P(pond, "ScoopCup", V(0.3, 0.35, 0.35), scoopCF * CF(-0.15, 0, 0), Color3.fromRGB(210, 170, 120), M.Wood, { CanCollide = false })
+		cup.Shape = Enum.PartType.Cylinder
+		refs.koiPrompt = Build.prompt(cup, "Feed the koi", "Food Bowl", 0, 8)
 		refs.feederSpot = { ground = dockCenter + V(-2.5, 0.25, -0.6), facing = dockCenter + V(-10, 0.25, -0.6) }
 		refs.dockSpot = c + V(13, WATER_LEVEL - 0.7, -3)
 
 		-- koi fish (they swim just under the surface)
 		refs.koi = {}
 		local colors = { Color3.fromRGB(250, 140, 70), CREAM, Color3.fromRGB(250, 170, 90), Color3.fromRGB(230, 100, 80), Color3.fromRGB(255, 236, 220), Color3.fromRGB(245, 130, 60), Color3.fromRGB(250, 200, 130) }
+		local KOI_SPOT = { Color3.fromRGB(240, 120, 60), CREAM, Color3.fromRGB(250, 250, 246) }
 		for i, color in ipairs(colors) do
-			local fish = P(pond, "Koi", V(0.7, 0.35, 2), c + V(0, WATER_LEVEL - 0.7, 0), color, M.SmoothPlastic, { CanCollide = false, CanQuery = false, CanTouch = false })
-			table.insert(refs.koi, { part = fish, radius = 4 + i * 1.1, speed = 0.22 + (i % 3) * 0.07, phase = i * 1.1 })
+			-- a real koi shape: a long rounded body, a head, a forked tail fin, a back fin
+			-- and two little side fins, with a patch of a second colour
+			local fishModel = Build.make("Model", { Name = "Koi" }, pond)
+			local quiet = { CanCollide = false, CanQuery = false, CanTouch = false }
+			local function fishPart(name, size, offset, partColor, shape)
+				local part = P(fishModel, name, size, CFrame.new(), partColor, M.SmoothPlastic, quiet)
+				if shape == "ball" then
+					Build.make("SpecialMesh", { MeshType = Enum.MeshType.Sphere }, part)
+				elseif shape == "wedge" then
+					part.Shape = Enum.PartType.Wedge
+				end
+				return { part = part, offset = offset }
+			end
+			local patch = KOI_SPOT[i % 3 + 1]
+			local parts = {
+				fishPart("Body", V(0.62, 0.45, 2.1), CF(0, 0, 0), color, "ball"),
+				fishPart("Head", V(0.5, 0.4, 0.7), CF(0, 0.02, -0.9), color, "ball"),
+				fishPart("Patch", V(0.5, 0.3, 0.8), CF(0, 0.1, -0.15), patch, "ball"),
+				fishPart("BackFin", V(0.06, 0.3, 0.7), CF(0, 0.3, 0.05) * CFrame.Angles(0, math.rad(180), 0), patch, "wedge"),
+				fishPart("SideFinL", V(0.4, 0.04, 0.3), CF(-0.38, -0.1, -0.45) * CFrame.Angles(0, math.rad(-30), math.rad(-20)), color, nil),
+				fishPart("SideFinR", V(0.4, 0.04, 0.3), CF(0.38, -0.1, -0.45) * CFrame.Angles(0, math.rad(30), math.rad(20)), color, nil),
+			}
+			local tailA = fishPart("TailTop", V(0.05, 0.5, 0.6), CF(0, 0.12, 1.25) * CFrame.Angles(math.rad(-35), 0, 0), patch, "ball")
+			local tailB = fishPart("TailBottom", V(0.05, 0.5, 0.6), CF(0, -0.12, 1.25) * CFrame.Angles(math.rad(35), 0, 0), patch, "ball")
+			table.insert(refs.koi, {
+				model = fishModel, parts = parts, tail = { tailA, tailB },
+				cf = CFrame.new(c + V(0, WATER_LEVEL - 0.7, 0)),
+				radius = 4 + i * 1.1, speed = 0.16 + (i % 3) * 0.05, phase = i * 1.1,
+			})
 		end
+		refs.waterLevel = c.Y + WATER_LEVEL
 		refs.pondCenter = c + V(0, WATER_LEVEL - 0.7, -1)
 
 		-- a bench on the bank to sit and watch
@@ -3395,13 +3641,388 @@ local Lobby = (function()
 	-- The people
 	---------------------------------------------------------------------
 
+	---------------------------------------------------------------------
+	-- The map edge: a tall hedge, a low wooden fence in front of it and a
+	-- line of trees behind it, so the end of the grass is never visible.
+	---------------------------------------------------------------------
+
+	local HEDGE = Color3.fromRGB(86, 120, 78)
+	local HEDGE_DARK = Color3.fromRGB(70, 102, 66)
+
+	local function lowFence(parent, a, b, color)
+		local dir = V(b.X - a.X, 0, b.Z - a.Z)
+		local length = dir.Magnitude
+		if length < 1 then
+			return
+		end
+		local posts = math.max(1, math.floor(length / 4))
+		for i = 0, posts do
+			local pos = a + dir * (i / posts)
+			P(parent, "FencePost", V(0.35, 2.4, 0.35), CF(pos.X, 1.2, pos.Z), color or LIGHT_WOOD, M.Wood)
+		end
+		local mid = (a + b) / 2
+		for _, y in ipairs({ 0.9, 1.9 }) do
+			P(parent, "FenceRail", V(0.18, 0.22, length), CFrame.lookAt(V(mid.X, y, mid.Z), V(b.X, y, b.Z)), color or LIGHT_WOOD, M.Wood, { CanCollide = false })
+		end
+	end
+
+	local function roundTree(parent, ground, scale)
+		local k = scale or 1
+		Build.cylinder(parent, "EdgeTrunk", 6 * k, 1.2 * k, ground, Color3.fromRGB(110, 80, 62), M.Wood)
+		Build.ball(parent, "EdgeLeaves", 8 * k, ground + V(0, 8 * k, 0), HEDGE, M.LeafyGrass)
+		Build.ball(parent, "EdgeLeaves", 6 * k, ground + V(1.5 * k, 11 * k, 0.8 * k), HEDGE_DARK, M.LeafyGrass)
+	end
+
+	function buildEdge(lobby)
+		local edge = Build.make("Model", { Name = "MapEdge" }, lobby)
+		local w, e, n, so = EDGE.west, EDGE.east, EDGE.north, EDGE.south
+		local sides = {
+			{ V(w, 0, so), V(e, 0, so), V(0, 0, 1) },
+			{ V(w, 0, n), V(e, 0, n), V(0, 0, -1) },
+			{ V(w, 0, n), V(w, 0, so), V(-1, 0, 0) },
+			{ V(e, 0, n), V(e, 0, so), V(1, 0, 0) },
+		}
+		local count = 0
+		for _, side in ipairs(sides) do
+			local a, b, out = side[1], side[2], side[3]
+			local mid = (a + b) / 2
+			local length = (b - a).Magnitude
+			-- the hedge (one long soft green wall)
+			P(edge, "Hedge", V(3, 5, length + 3), CFrame.lookAt(mid + out * 1.5 + V(0, 2.5, 0), b + out * 1.5 + V(0, 2.5, 0)), HEDGE, M.LeafyGrass)
+			-- the fence just inside it
+			lowFence(edge, a - out * 1.5, b - out * 1.5)
+			-- trees behind it, a little uneven
+			local trees = math.floor(length / 13)
+			for i = 0, trees do
+				local pos = a + (b - a) * (i / math.max(trees, 1)) + out * (7 + (i % 3) * 3)
+				roundTree(edge, pos, 1 + (i % 4) * 0.12)
+				count += 1
+			end
+		end
+		print("[MochiMoon] Map edge built: hedge, fence and " .. count .. " trees")
+	end
+
+	---------------------------------------------------------------------
+	-- Small things that make the lobby feel lived in
+	---------------------------------------------------------------------
+
+	local function bench(parent, ground, facing)
+		local cf = CFrame.lookAt(ground, V(facing.X, ground.Y, facing.Z))
+		P(parent, "BenchSeat", V(5, 0.35, 1.6), cf * CF(0, 1.65, 0), WOOD, M.Wood)
+		P(parent, "BenchBack", V(5, 1.4, 0.3), cf * CF(0, 2.6, 0.8) * CFrame.Angles(math.rad(-10), 0, 0), WOOD, M.Wood)
+		for _, x in ipairs({ -2, 2 }) do
+			P(parent, "BenchLeg", V(0.35, 1.5, 1.4), cf * CF(x, 0.75, 0), DARK_WOOD, M.Wood)
+		end
+		local seat = sitSpot(parent, cf * CF(0, 1.95, 0), V(4, 0.2, 1.4), "Bench")
+		return seat
+	end
+
+	local function lanternPost(parent, ground)
+		P(parent, "LanternPost", V(0.45, 7, 0.45), CF(ground + V(0, 3.5, 0)), DARK_WOOD, M.Wood)
+		P(parent, "LanternArm", V(1.6, 0.25, 0.25), CF(ground + V(0.7, 6.8, 0)), DARK_WOOD, M.Wood)
+		Build.paperLantern(parent, ground + V(1.3, 5.9, 0), LANTERNS[(math.floor(ground.X + ground.Z) % 4) + 1])
+	end
+
+	local function flowerBed(parent, ground, seed)
+		P(parent, "FlowerBedRim", V(4.4, 0.6, 2.4), CF(ground + V(0, 0.3, 0)), LIGHT_WOOD, M.Wood)
+		P(parent, "FlowerBedSoil", V(4, 0.2, 2), CF(ground + V(0, 0.62, 0)), Color3.fromRGB(110, 84, 66), M.Ground)
+		for f = 0, 5 do
+			local x = -1.5 + (f % 3) * 1.5 + ((seed + f) % 2) * 0.3
+			local z = (f < 3) and -0.45 or 0.45
+			Build.cylinder(parent, "Stem", 0.7, 0.1, ground + V(x, 0.7, z), Color3.fromRGB(110, 150, 96), M.SmoothPlastic, { CanCollide = false })
+			Build.ball(parent, "Flower", 0.55, ground + V(x, 1.45, z), LANTERNS[(seed + f) % 4 + 1], M.SmoothPlastic, { CanCollide = false })
+		end
+	end
+
+	local function hedgeBlock(parent, ground, length, facing)
+		P(parent, "LowHedge", V(1.8, 2.2, length), CFrame.lookAt(ground + V(0, 1.1, 0), V(facing.X, 1.1, facing.Z)), HEDGE, M.LeafyGrass)
+	end
+
+	-- a cat loafing on the grass (ginger, cream paws), tail curled round
+	local function sittingCat(parent, ground, facing)
+		local cf = CFrame.lookAt(ground, V(facing.X, ground.Y, facing.Z))
+		local fur, paw = Color3.fromRGB(226, 158, 98), Color3.fromRGB(252, 240, 226)
+		local body = P(parent, "CatBody", V(1.1, 1.05, 1.5), cf * CF(0, 0.55, 0.15), fur, M.SmoothPlastic)
+		Build.make("SpecialMesh", { MeshType = Enum.MeshType.Sphere }, body)
+		local head = Build.ball(parent, "CatHead", 0.85, (cf * CF(0, 1.2, -0.45)).Position, fur, M.SmoothPlastic)
+		head.CFrame = cf * CF(0, 1.2, -0.45)
+		for _, x in ipairs({ -0.22, 0.22 }) do
+			local ear = P(parent, "CatEar", V(0.24, 0.3, 0.12), cf * CF(x, 1.66, -0.45) * CFrame.Angles(0, 0, math.rad(x > 0 and -14 or 14)), fur, M.SmoothPlastic, { CanCollide = false })
+			ear.Shape = Enum.PartType.Wedge
+			Build.ball(parent, "CatPaw", 0.3, (cf * CF(x, 0.13, -0.6)).Position, paw, M.SmoothPlastic, { CanCollide = false })
+		end
+		box(parent, "CatMuzzle", V(0.34, 0.2, 0.1), cf * CF(0, 1.08, -0.87), paw)
+		box(parent, "CatTail", V(0.22, 0.22, 1.3), cf * CF(0.55, 0.2, 0.4) * CFrame.Angles(0, math.rad(-30), 0), fur)
+	end
+
+	-- a bicycle leaning on its kickstand
+	local function parkedBike(parent, ground, facing)
+		local cf = CFrame.lookAt(ground, V(facing.X, ground.Y, facing.Z)) * CFrame.Angles(0, 0, math.rad(6))
+		local frame, tyre = Color3.fromRGB(176, 214, 206), Color3.fromRGB(56, 50, 50)
+		for _, z in ipairs({ -1.7, 1.7 }) do
+			local wheel = P(parent, "BikeWheel", V(0.2, 2.4, 2.4), cf * CF(0, 1.2, z), tyre, M.SmoothPlastic)
+			wheel.Shape = Enum.PartType.Cylinder
+			local hub = P(parent, "BikeHub", V(0.24, 1.8, 1.8), cf * CF(0, 1.2, z), Color3.fromRGB(220, 216, 210), M.Metal, { CanCollide = false })
+			hub.Shape = Enum.PartType.Cylinder
+		end
+		box(parent, "BikeFrameTop", V(0.18, 0.18, 2.6), cf * CF(0, 2.5, 0), frame)
+		box(parent, "BikeFrameDown", V(0.18, 0.18, 2.4), cf * CF(0, 1.85, -0.35) * CFrame.Angles(math.rad(-35), 0, 0), frame)
+		box(parent, "BikeSeatPost", V(0.16, 1.4, 0.16), cf * CF(0, 2.4, 0.9), frame)
+		box(parent, "BikeSeat", V(0.5, 0.18, 0.9), cf * CF(0, 3.15, 0.95), Color3.fromRGB(110, 76, 58))
+		box(parent, "BikeFork", V(0.16, 1.5, 0.16), cf * CF(0, 1.95, -1.6) * CFrame.Angles(math.rad(12), 0, 0), frame)
+		box(parent, "BikeBars", V(1.5, 0.16, 0.16), cf * CF(0, 2.8, -1.45), Color3.fromRGB(80, 74, 72))
+		box(parent, "BikeBasket", V(1, 0.7, 0.8), cf * CF(0, 2.6, -2.1), Color3.fromRGB(214, 180, 130))
+	end
+
+	-- a little round fountain with a bowl on a column
+	local function fountain(parent, ground)
+		Build.cylinder(parent, "FountainRim", 1.2, 10, ground, STONE, M.Slate)
+		local water = Build.cylinder(parent, "FountainWater", 0.2, 9, ground + V(0, 1, 0), Color3.fromRGB(150, 196, 210), M.Glass, { CanCollide = false })
+		water.Transparency = 0.3
+		Build.cylinder(parent, "FountainColumn", 3.2, 1.2, ground + V(0, 1, 0), STONE, M.Slate)
+		Build.cylinder(parent, "FountainBowl", 0.6, 3.6, ground + V(0, 4.2, 0), STONE, M.Slate)
+		local spout = Build.ball(parent, "FountainTop", 0.8, ground + V(0, 5.1, 0), STONE, M.Slate)
+		Build.make("ParticleEmitter", {
+			Color = ColorSequence.new(Color3.fromRGB(220, 236, 244)),
+			Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 1) }),
+			Size = NumberSequence.new(0.18, 0.05),
+			Lifetime = NumberRange.new(0.8, 1.1), Rate = 40, Speed = NumberRange.new(3, 4), SpreadAngle = Vector2.new(25, 25),
+			Acceleration = V(0, -14, 0),
+		}, spout)
+	end
+
+	-- a vending machine (cream and pink, rows of little bottles behind glass)
+	local function vendingMachine(parent, ground, facing)
+		local cf = CFrame.lookAt(ground, V(facing.X, ground.Y, facing.Z))
+		P(parent, "VendingBody", V(4, 7, 3), cf * CF(0, 3.5, 0), Color3.fromRGB(246, 236, 222), M.SmoothPlastic)
+		P(parent, "VendingTop", V(4.2, 0.6, 3.2), cf * CF(0, 7.2, 0), ROSE, M.SmoothPlastic)
+		local glass = P(parent, "VendingGlass", V(3.2, 3.6, 0.1), cf * CF(0, 4.4, -1.52), Color3.fromRGB(220, 236, 240), M.Glass, { CanCollide = false })
+		glass.Transparency = 0.5
+		for row = 0, 2 do
+			for col = 0, 4 do
+				Build.cylinder(parent, "VendBottle", 0.8, 0.36, (cf * CF(-1.2 + col * 0.6, 2.9 + row * 1.15, -1.1)).Position, ({ ROSE, SAGE, PEACH, CREAM, GOLD })[(row + col) % 5 + 1], M.SmoothPlastic, { CanCollide = false })
+			end
+		end
+		P(parent, "VendingTray", V(2.6, 0.7, 0.2), cf * CF(0, 1.2, -1.52), Color3.fromRGB(60, 52, 54), M.SmoothPlastic)
+		P(parent, "CoinSlot", V(0.5, 0.9, 0.12), cf * CF(1.5, 3.6, -1.53), Color3.fromRGB(200, 190, 180), M.Metal)
+		local light = P(parent, "VendingLight", V(3, 0.2, 0.2), cf * CF(0, 6.4, -1.45), Color3.fromRGB(255, 240, 220), M.Neon, { CanCollide = false })
+		Build.light(light, 0.6, 10, Color3.fromRGB(255, 236, 214))
+	end
+
+	-- a bulletin board with missing-person flyers (part of the story)
+	local FLYERS = {
+		{ title = "MISSING", body = "Rin, 19. Last seen walking home from her shift at Mochi Moon Café. Please call.", photo = true },
+		{ title = "LOST CAT", body = "Ginger, very friendly, answers to Biscuit. Reward: free taiyaki!", photo = false },
+		{ title = "MISSING", body = "Have you seen Haruto? He said he was 'just closing up.' That was in spring.", photo = true },
+		{ title = "Help wanted", body = "Mochi Moon Café is hiring! Friendly, hardworking, no family nearby preferred. Ask for Theo.", photo = false },
+	}
+	local function flyerBoard(parent, ground, facing, Config)
+		local cf = CFrame.lookAt(ground, V(facing.X, ground.Y, facing.Z))
+		for _, x in ipairs({ -3.6, 3.6 }) do
+			P(parent, "BoardPost", V(0.45, 7, 0.45), cf * CF(x, 3.5, 0), DARK_WOOD, M.Wood)
+		end
+		P(parent, "BoardRoof", V(8.6, 0.35, 1.8), cf * CF(0, 7.1, 0), ROOF, M.Slate)
+		local board = P(parent, "FlyerBoard", V(7.2, 4.4, 0.35), cf * CF(0, 4.4, 0), Color3.fromRGB(200, 164, 126), M.Wood)
+		local prompt = Build.prompt(board, "Read", "Flyers", 0, 10)
+		for i, flyer in ipairs(FLYERS) do
+			local x = -2.55 + (i - 1) * 1.7
+			local tilt = ({ -3, 2, -1, 4 })[i]
+			local paper = P(parent, "Flyer", V(1.5, 2.1, 0.05), cf * CF(x, 4.45, -0.2) * CFrame.Angles(0, 0, math.rad(tilt)), Color3.fromRGB(252, 248, 238), M.SmoothPlastic, { CanCollide = false })
+			local gui = Build.make("SurfaceGui", { Face = Enum.NormalId.Front, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 80, LightInfluence = 1 }, paper)
+			Build.make("TextLabel", { Size = UDim2.fromScale(0.9, 0.16), Position = UDim2.fromScale(0.05, 0.03), BackgroundTransparency = 1, Text = flyer.title, TextScaled = true, FontFace = Build.SIGN_FONT, TextColor3 = (flyer.title == "MISSING") and Color3.fromRGB(150, 60, 70) or Build.SIGN_INK }, gui)
+			Build.make("TextLabel", { Size = UDim2.fromScale(0.9, flyer.photo and 0.32 or 0.72), Position = UDim2.fromScale(0.05, flyer.photo and 0.64 or 0.22), BackgroundTransparency = 1, Text = flyer.body, TextScaled = true, TextWrapped = true, FontFace = Build.HAND, TextColor3 = Color3.fromRGB(70, 60, 60) }, gui)
+			if flyer.photo then
+				local photo = P(parent, "FlyerPhoto", V(0.9, 0.85, 0.03), paper.CFrame * CF(0, 0.15, -0.04), Color3.fromRGB(200, 196, 190), M.SmoothPlastic, { CanCollide = false })
+				Build.artSurface(photo, Enum.NormalId.Front, Config.ART.missingFlyer, "Missing flyer photo")
+			end
+			Build.ball(parent, "Pin", 0.18, (paper.CFrame * CF(0, 0.95, -0.08)).Position, LANTERNS[i], M.SmoothPlastic, { CanCollide = false })
+		end
+		return prompt
+	end
+
+	---------------------------------------------------------------------
+	-- The fortune teller's tent (its own little stall beside the shrine path)
+	---------------------------------------------------------------------
+
+	local function sitPose(model)
+		-- bend the hips and knees so they sit on the stool (Roblox has no free sit pose for NPCs)
+		for _, side in ipairs({ "Left", "Right" }) do
+			local upper = model:FindFirstChild(side .. "UpperLeg")
+			local lower = model:FindFirstChild(side .. "LowerLeg")
+			local hip = upper and upper:FindFirstChild(side .. "Hip")
+			local knee = lower and lower:FindFirstChild(side .. "Knee")
+			if hip then
+				hip.C0 = hip.C0 * CFrame.Angles(math.rad(90), 0, 0)
+			end
+			if knee then
+				knee.C0 = knee.C0 * CFrame.Angles(math.rad(-90), 0, 0)
+			end
+		end
+		-- returns how high the hip joints are now, so the model can be lowered onto the seat
+		local torso = model:FindFirstChild("LowerTorso")
+		local upper = model:FindFirstChild("LeftUpperLeg")
+		local hip = upper and upper:FindFirstChild("LeftHip")
+		if torso and hip then
+			return (torso.CFrame * hip.C0).Position.Y, upper.Size.Z
+		end
+		return nil
+	end
+
+	local function buildFortuneTent(parent, refs, StoryData)
+		local tent = Build.make("Model", { Name = "FortuneTent" }, parent)
+		-- the front (local -Z) faces the shrine path
+		local cf = CFrame.lookAt(FORTUNE, FORTUNE + V(0, 0, -1))
+		P(tent, "TentFloor", V(11, 0.4, 9), cf * CF(0, 0.2, 0), DECK, M.WoodPlanks)
+		P(tent, "Rug", V(8, 0.08, 6), cf * CF(0, 0.44, 0.4), Color3.fromRGB(196, 140, 150), M.Fabric)
+		for _, x in ipairs({ -5, 5 }) do
+			for _, z in ipairs({ -4, 4 }) do
+				P(tent, "TentPole", V(0.4, 8, 0.4), cf * CF(x, 4.2, z), DARK_WOOD, M.Wood)
+			end
+		end
+		-- a peaked roof in cream and muted pink stripes
+		for i = 0, 5 do
+			local x = -5 + 10 / 6 * (i + 0.5)
+			local color = (i % 2 == 0) and CREAM or ROSE
+			P(tent, "TentRoof", V(10 / 6, 0.15, 5.4), cf * CF(x, 9.2, -2.3) * CFrame.Angles(math.rad(22), 0, 0), color, M.SmoothPlastic)
+			P(tent, "TentRoof", V(10 / 6, 0.15, 5.4), cf * CF(x, 9.2, 2.3) * CFrame.Angles(math.rad(-22), 0, 0), color, M.SmoothPlastic)
+		end
+		P(tent, "TentRidge", V(10.4, 0.35, 0.35), cf * CF(0, 10.25, 0), DARK_WOOD, M.Wood)
+		-- back and side curtains (smooth, no knit texture)
+		P(tent, "BackCurtain", V(10, 7.6, 0.15), cf * CF(0, 4.2, 4), Color3.fromRGB(214, 168, 176), M.SmoothPlastic)
+		for _, x in ipairs({ -5, 5 }) do
+			P(tent, "SideCurtain", V(0.15, 7.6, 3), cf * CF(x, 4.2, 2.5), Color3.fromRGB(226, 186, 192), M.SmoothPlastic)
+		end
+		-- the table with a cloth, a crystal ball on a little stand, and fanned cards
+		local tableTop = cf * CF(0, 0.4, -0.5)
+		Build.cylinder(tent, "TableCloth", 2.6, 4.4, tableTop.Position, Color3.fromRGB(200, 140, 152), M.Fabric)
+		Build.cylinder(tent, "TableTop", 0.2, 4.6, tableTop.Position + V(0, 2.6, 0), LIGHT_WOOD, M.Wood)
+		local top = tableTop.Position + V(0, 2.8, 0)
+		Build.cylinder(tent, "BallStand", 0.35, 1, top, DARK_WOOD, M.Wood)
+		Build.cylinder(tent, "BallStandRing", 0.2, 0.75, top + V(0, 0.35, 0), GOLD, M.Metal)
+		local ball = Build.ball(tent, "CrystalBall", 1.3, top + V(0, 1.15, 0), Color3.fromRGB(220, 226, 240), M.Glass)
+		ball.Transparency = 0.25
+		Build.light(ball, 0.5, 6, Color3.fromRGB(230, 214, 255))
+		for k = 0, 4 do
+			local angle = -30 + k * 15
+			box(tent, "Card", V(0.55, 0.03, 0.85), CFrame.new(top + (cf - cf.Position):VectorToWorldSpace(V(1.1, 0.02 + k * 0.006, -0.4))) * (cf - cf.Position) * CFrame.Angles(0, math.rad(angle), 0) * CF(0, 0, -0.25), (k % 2 == 0) and CREAM or Color3.fromRGB(236, 206, 212))
+		end
+		-- a hanging lantern at the front
+		Build.paperLantern(tent, (cf * CF(0, 8, -3.6)).Position, LANTERNS[1])
+		-- the rack of paper fortune slips (left side), each with a few English words
+		local rack = cf * CF(-3.6, 0.4, -2.6)
+		P(tent, "RackBase", V(2.6, 0.3, 0.8), rack * CF(0, 0.15, 0), DARK_WOOD, M.Wood)
+		for _, x in ipairs({ -1.15, 1.15 }) do
+			P(tent, "RackSide", V(0.2, 3.4, 0.2), rack * CF(x, 1.9, 0), DARK_WOOD, M.Wood)
+		end
+		for _, y in ipairs({ 2.2, 3.4 }) do
+			P(tent, "RackBar", V(2.4, 0.12, 0.12), rack * CF(0, y, 0), DARK_WOOD, M.Wood, { CanCollide = false })
+		end
+		local words = { "luck", "soon", "sweet", "listen", "home", "wait", "smile", "careful" }
+		for k = 0, 7 do
+			local row = math.floor(k / 4)
+			local slip = P(tent, "FortuneSlip", V(0.45, 0.9, 0.03), rack * CF(-0.85 + (k % 4) * 0.56, 1.75 + row * 1.2, -0.08) * CFrame.Angles(0, 0, math.rad((k % 3 - 1) * 6)), Color3.fromRGB(250, 244, 230), M.SmoothPlastic, { CanCollide = false })
+			local gui = Build.make("SurfaceGui", { Face = Enum.NormalId.Front, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 90 }, slip)
+			Build.make("TextLabel", { Size = UDim2.fromScale(1, 0.4), Position = UDim2.fromScale(0, 0.3), Rotation = 90, BackgroundTransparency = 1, Text = words[k + 1], TextScaled = true, FontFace = Build.SIGN_FONT, TextColor3 = Build.SIGN_INK }, gui)
+		end
+		-- a small sign
+		local sign = P(tent, "FortuneSign", V(4.4, 1.1, 0.2), cf * CF(0, 7.4, -4.1), SIGN_WOOD, M.Wood, { CanCollide = false })
+		Build.sign(sign, "Fortunes", Enum.NormalId.Front)
+		Build.sign(sign, "Fortunes", Enum.NormalId.Back)
+		-- the stool, and the fortune teller sitting on it behind the table
+		local stool = cf * CF(0, 0.4, 1.9)
+		Build.cylinder(tent, "Stool", 1.7, 1.6, stool.Position, DARK_WOOD, M.Wood)
+		refs.fortunePrompt = Build.prompt(P(tent, "FortuneCounter", V(4.6, 3, 4.6), tableTop * CF(0, 1.5, 0), Color3.new(1, 1, 1), M.SmoothPlastic, { Transparency = 1, CanCollide = false }), "Draw a fortune", "Madame Lune", 0, 10)
+		refs.fortuneSeat = { ground = stool.Position, facing = (cf * CF(0, 0, -8)).Position }
+		print("[MochiMoon] Fortune tent built")
+	end
+
+	function decorateLobby(lobby, refs, StoryData, Config)
+		local decor = Build.make("Model", { Name = "Decor" }, lobby)
+		-- along the long path to the shrine: benches, lantern posts, flower beds and low fences
+		local function alongPath(from, to, sideOffset, skipNear)
+			local dir = (to - from)
+			local length = dir.Magnitude
+			local f = dir.Unit
+			local sideV = V(-f.Z, 0, f.X)
+			local spots = math.floor(length / 14)
+			for i = 1, spots - 1 do
+				local pos = from + f * (i * length / spots)
+				local skip = false
+				for _, p in ipairs(skipNear or {}) do
+					if (V(pos.X, 0, pos.Z) - V(p.X, 0, p.Z)).Magnitude < 10 then
+						skip = true
+					end
+				end
+				if not skip then
+					local left = pos + sideV * sideOffset
+					local right = pos - sideV * sideOffset
+					local kind = i % 4
+					if kind == 1 then
+						lanternPost(decor, left)
+						flowerBed(decor, right, i)
+					elseif kind == 2 then
+						bench(decor, right - sideV * 1, pos)
+						hedgeBlock(decor, left + sideV * 1, 6, left + sideV * 1 + f)
+					elseif kind == 3 then
+						flowerBed(decor, left, i + 2)
+						lanternPost(decor, right)
+					else
+						lowFence(decor, left - f * 4, left + f * 4)
+						lowFence(decor, right - f * 4, right + f * 4)
+					end
+				end
+			end
+		end
+		local branches = { V(BREAK_ROOM.X, 0, CROSS.Z), V(FORTUNE.X, 0, CROSS.Z), CROSS }
+		alongPath(CROSS + V(14, 0, 0), SHRINE + V(-34, 0, 0), 6.5, branches)
+		alongPath(CROSS + V(-14, 0, 0), POND + V(30, 0, 0), 6.5, branches)
+		alongPath(CROSS + V(0, 0, -14), V(0, 0, LAWN_Z + 4), 6.5, {})
+
+		-- story: the flyer board where the paths meet
+		refs.flyerPrompt = flyerBoard(decor, CROSS + V(-17, 0, 17), CROSS + V(-6, 0, 8), Config)
+		refs.flyers = FLYERS
+		-- a fountain on the pond side, a bike by the spawn path, a cat near the shrine path,
+		-- a vending machine on the waiting room lawn
+		fountain(decor, V(-48, 0, 28))
+		bench(decor, V(-48, 0, 38), V(-48, 0, 28))
+		parkedBike(decor, SPAWN + V(-9, 0, -30), SPAWN + V(-9, 0, -60))
+		sittingCat(decor, V(74, 0, 2), V(74, 0, 10))
+		vendingMachine(decor, V(-34, 0, LAWN_Z - 7), V(-34, 0, LAWN_Z))
+		flowerBed(decor, V(34, 0, LAWN_Z - 7), 3)
+		bench(decor, V(12, 0, LAWN_Z - 7), V(12, 0, LAWN_Z))
+		-- flower beds and hedges where the big gaps were
+		for i, spot in ipairs({ V(-24, 0, -20), V(24, 0, -20), V(-70, 0, -10), V(70, 0, 24), V(-26, 0, 108), V(26, 0, 96) }) do
+			flowerBed(decor, spot, i)
+		end
+		-- the shrine's old fortune box stays exactly as it is, but its prompt is switched off:
+		-- fortunes are drawn at the tent now
+		if refs.fortunePrompt then
+			refs.fortunePrompt.Enabled = false
+		end
+		buildFortuneTent(decor, refs, StoryData)
+
+		-- Studio only: a test sign showing four fonts side by side (pick one for Config.FONTS.signs)
+		if game:GetService("RunService"):IsStudio() then
+			local fonts = { "PatrickHand", "Kalam", "Fondamento", "Merriweather" }
+			local base = SPAWN + V(-22, 0, -10)
+			for i, fontName in ipairs(fonts) do
+				local pos = base + V(0, 0, (i - 2.5) * 5)
+				P(decor, "FontTestPost", V(0.3, 3.2, 0.3), CF(pos + V(0, 1.6, 0)), DARK_WOOD, M.Wood)
+				local board = P(decor, "FontTest_" .. fontName, V(0.3, 2.2, 4.6), CF(pos + V(0, 4.1, 0)), SIGN_WOOD, M.Wood)
+				local gui = Build.make("SurfaceGui", { Face = Enum.NormalId.Right, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 60 }, board)
+				Build.make("TextLabel", { Size = UDim2.fromScale(0.92, 0.6), Position = UDim2.fromScale(0.04, 0.05), BackgroundTransparency = 1, Text = "Sakura Goods", TextScaled = true, FontFace = Font.fromEnum(Enum.Font[fontName]), TextColor3 = Build.SIGN_INK }, gui)
+				Build.make("TextLabel", { Size = UDim2.fromScale(0.92, 0.28), Position = UDim2.fromScale(0.04, 0.68), BackgroundTransparency = 1, Text = fontName, TextScaled = true, FontFace = Font.fromEnum(Enum.Font.SourceSans), TextColor3 = Color3.fromRGB(140, 110, 96) }, gui)
+			end
+			print("[MochiMoon] Studio only: font test sign at the spawn (PatrickHand, Kalam, Fondamento, Merriweather)")
+		end
+		print("[MochiMoon] Lobby decorations placed")
+	end
+
 	local function spawnPeople(lobby, refs, StoryData, Config)
 		local people = {}
-		local looks = Config.NPC_LOOKS or {}
 		local function add(id, spec)
 			spec.id = id
 			spec.name = StoryData.LobbyPeople[id] and StoryData.LobbyPeople[id].name or id
-			spec.catalog = looks[id]
 			local ok, person = pcall(People.spawn, lobby, spec)
 			if ok and person then
 				people[id] = person
@@ -3416,52 +4037,87 @@ local Lobby = (function()
 			ground = refs.shopkeeperSpot.ground, facing = refs.shopkeeperSpot.facing,
 			look = { skin = Color3.fromRGB(240, 208, 184), top = Color3.fromRGB(252, 242, 226), bottom = Color3.fromRGB(120, 96, 104), shoes = Color3.fromRGB(90, 66, 60), apron = Color3.fromRGB(240, 186, 200) },
 			hair = { "lowBun", Color3.fromRGB(70, 50, 46), Color3.fromRGB(246, 176, 196) },
-			face = "gentle", pieces = { "apron" }, prop = "cloth", action = "wipe",
+			pieces = { "apron" }, prop = "cloth", action = "wipe",
 		})
 		-- Pip: small, oversized mustard sweater, shorts, messy hair, a paper lantern charm on his belt
 		add("pip", {
 			ground = refs.pipSpot.ground, facing = refs.pipSpot.facing, small = true,
 			look = { skin = Color3.fromRGB(214, 164, 132), top = Color3.fromRGB(214, 172, 80), bottom = Color3.fromRGB(110, 96, 82), legs = "shorts", socks = CREAM, shoes = Color3.fromRGB(150, 100, 80), sole = CREAM },
 			hair = { "messy", Color3.fromRGB(60, 42, 36) },
-			face = "bright", pieces = { "sweater", "lanternCharm", "sneakers" }, prop = "jar", action = "jar",
+			pieces = { "sweater", "lanternCharm", "sneakers" }, prop = "jar", action = "jar",
 		})
 		-- Mr. Sato: older, calm. Plain dark jacket, simple trousers, grey hair, kind tired eyes
 		add("sato", {
 			ground = refs.keeperSpot.ground, facing = refs.keeperSpot.facing,
 			look = { skin = Color3.fromRGB(226, 188, 156), top = Color3.fromRGB(66, 62, 70), inner = Color3.fromRGB(236, 230, 220), bottom = Color3.fromRGB(84, 78, 80), shoes = Color3.fromRGB(50, 42, 40) },
 			hair = { "short", Color3.fromRGB(170, 168, 166) },
-			face = "tired", pieces = { "jacket" }, prop = "broom", action = "sweep",
+			pieces = { "jacket" }, prop = "broom", action = "sweep",
 		})
 		-- Grandma Ume: muted plum cardigan, long skirt, white bun, a little bell charm. Hums while she works.
 		add("ume", {
 			ground = refs.bellSpot.ground, facing = refs.bellSpot.facing,
 			look = { skin = Color3.fromRGB(236, 204, 180), top = PLUM, inner = Color3.fromRGB(246, 236, 226), skirt = Color3.fromRGB(150, 130, 120), shoes = Color3.fromRGB(80, 60, 58) },
 			hair = { "topBun", Color3.fromRGB(244, 242, 238) },
-			face = "cozy", pieces = { "cardigan", "longSkirt" }, prop = "duster", action = "ring",
+			pieces = { "cardigan", "longSkirt" }, prop = "duster", action = "ring",
 		})
 		-- Hina: relaxed teen. Light blue hoodie, rolled jeans, loose ponytail, fishing cap pushed back
 		add("hina", {
 			ground = refs.feederSpot.ground, facing = refs.feederSpot.facing,
 			look = { skin = Color3.fromRGB(244, 214, 194), top = Color3.fromRGB(176, 204, 228), bottom = Color3.fromRGB(96, 118, 150), shoes = CREAM, sole = Color3.fromRGB(200, 190, 180), cap = Color3.fromRGB(226, 214, 186) },
 			hair = { "ponytail", Color3.fromRGB(88, 60, 48) },
-			face = "relaxed", pieces = { "hoodie", "rolledJeans", "fishingCap", "sneakers" }, prop = "foodBag", action = "feed",
+			pieces = { "hoodie", "rolledJeans", "fishingCap", "sneakers" }, prop = "foodBag", action = "feed",
 		})
 		-- Daichi: friendly gamer. Faded tee (no words), cargo shorts, headband, sneakers, leaning on the arcade
 		add("daichi", {
 			ground = refs.arcadeSpot.ground, facing = refs.arcadeSpot.facing,
 			look = { skin = Color3.fromRGB(206, 160, 128), top = Color3.fromRGB(150, 160, 170), print = CREAM, print2 = SAGE, sleeves = "short", bottom = Color3.fromRGB(150, 140, 110), legs = "shorts", socks = CREAM, shoes = Color3.fromRGB(240, 236, 230), sole = DUSTY_ROSE, headband = DUSTY_ROSE },
 			hair = { "short", Color3.fromRGB(40, 32, 30) },
-			face = "grin", pieces = { "graphicTee", "cargoShorts", "headband", "sneakers" }, action = "lean",
+			pieces = { "graphicTee", "cargoShorts", "headband", "sneakers" }, action = "lean",
 		})
 		-- Kenji: the delivery guy, walking up and down the street
 		local kenji = add("kenji", {
-			ground = V(2.5, 0, 110), facing = V(2.5, 0, 0), walker = true,
+			ground = V(2.5, 0, 90), facing = V(2.5, 0, 0), walker = true,
 			look = { skin = Color3.fromRGB(230, 190, 160), top = Color3.fromRGB(196, 150, 112), bottom = Color3.fromRGB(80, 76, 84), shoes = Color3.fromRGB(60, 50, 48), cap = DARK_WOOD },
 			hair = { "short", Color3.fromRGB(50, 38, 34) },
-			face = "plain", pieces = { "deliveryCap" }, carry = true, action = "carry",
+			pieces = { "deliveryCap" }, carry = true, action = "carry",
 		})
 		if kenji then
-			People.wander(kenji, { V(2.5, 0, 34), V(-2.5, 0, 24), V(-2.5, 0, 76), V(2.5, 0, 116) }, 3)
+			People.wander(kenji, { V(2.5, 0, 30), V(-2.5, 0, 24), V(-2.5, 0, 60), V(2.5, 0, 94) }, 3)
+		end
+		-- Madame Lune: sits on her stool behind the crystal ball (shawl colours, long skirt)
+		if refs.fortuneSeat then
+			local madame = add("madame", {
+				ground = refs.fortuneSeat.ground, facing = refs.fortuneSeat.facing, noPrompt = true,
+				look = { skin = Color3.fromRGB(224, 182, 150), top = Color3.fromRGB(176, 120, 132), bottom = Color3.fromRGB(120, 92, 110), skirt = Color3.fromRGB(120, 92, 110), shoes = Color3.fromRGB(80, 60, 56) },
+				hair = { "lowBun", Color3.fromRGB(150, 146, 150), Color3.fromRGB(222, 184, 112) },
+				pieces = { "longSkirt" },
+			})
+			if madame then
+				local hipY, thigh = sitPose(madame.model)
+				if hipY then
+					local seatTop = refs.fortuneSeat.ground.Y + 1.7
+					madame.model:PivotTo(madame.model:GetPivot() + V(0, seatTop + thigh / 2 - hipY, 0))
+				end
+				print("[MochiMoon] Madame Lune is sitting in her tent")
+			end
+		end
+		-- two people out for a walk round the paths (no story, just life)
+		local walkers = {
+			walkerA = { V(-20, 0, 10), V(-60, 0, 10), V(-48, 0, 34), V(-20, 0, 14) },
+			walkerB = { V(20, 0, 10), V(80, 0, 10), V(96, 0, 18), V(30, 0, 12) },
+		}
+		for id, points in pairs(walkers) do
+			local person = add(id, {
+				ground = points[1], facing = points[2], walker = true,
+				look = id == "walkerA"
+					and { skin = Color3.fromRGB(238, 204, 178), top = Color3.fromRGB(236, 214, 190), bottom = Color3.fromRGB(150, 120, 130), shoes = Color3.fromRGB(120, 90, 80) }
+					or { skin = Color3.fromRGB(190, 140, 110), top = Color3.fromRGB(150, 170, 150), bottom = Color3.fromRGB(90, 84, 80), shoes = Color3.fromRGB(70, 56, 50) },
+				hair = id == "walkerA" and { "lowBun", Color3.fromRGB(60, 42, 36) } or { "short", Color3.fromRGB(30, 26, 24) },
+				pieces = id == "walkerA" and { "sweater" } or {},
+			})
+			if person then
+				People.wander(person, points, 4)
+			end
 		end
 		refs.people = people
 	end
@@ -3479,6 +4135,7 @@ local Lobby = (function()
 		local refs = { snacks = {}, petals = {} }
 
 		local terrain = buildTerrain()
+		TERRAIN = terrain
 		if not terrain then
 			P(lobby, "Ground", V(440, 2, 440), V(0, -1, 0), Color3.fromRGB(110, 160, 90), M.Grass)
 		end
@@ -3510,7 +4167,7 @@ local Lobby = (function()
 
 		-- Leaderboards (left) and Pip's Lantern Fund stall (right), each on a short path
 		refs.leaderboard = buildLeaderboard(lobby, SPAWN + V(-36, 0, 2), SPAWN)
-		pathLine(paths, SPAWN + V(-15, 0, 0.5), SPAWN + V(-32, 0, 1.5), 4)
+		pathLine(paths, SPAWN + V(-15, 0, 0.5), SPAWN + V(-30, 0, 1.5), 6, "spawn -> leaderboards")
 		local fundCF = CFrame.lookAt(SPAWN + V(36, 0, 0), SPAWN + V(37, 0, 0))
 		buildStall(lobby, fundCF, { sign = "Lantern Fund", model = "LanternFund", width = 10, items = function(shop, top)
 			COUNTER_ITEMS.fund(shop, top, refs)
@@ -3518,7 +4175,7 @@ local Lobby = (function()
 			fillShelves(shop, shelves, w, { "jar", "box", "bowl" }, LANTERNS)
 		end })
 		refs.pipSpot = { ground = at(fundCF, 3.2, 0, 5.4), facing = at(fundCF, 1, 0, 12) }
-		pathLine(paths, SPAWN + V(15, 0, 0), SPAWN + V(31, 0, 0), 4)
+		pathLine(paths, SPAWN + V(15, 0, 0), SPAWN + V(29, 0, 0), 6, "spawn -> lantern fund")
 
 		-- Notice board (read the posters) and the welcome sign, either side of the street
 		local boardPos = SPAWN + V(-12, 0, -20)
@@ -3551,21 +4208,22 @@ local Lobby = (function()
 		-- Main street + the paths to every area
 		-----------------------------------------------------------------
 		-- cobbles on the big paths, stepping stones on the small ones
-		pathLine(paths, SPAWN + V(0, 0, -15), CROSS + V(0, 0, 12), 8) -- spawn -> market street -> crossroads
-		pathLine(paths, CROSS + V(0, 0, -12), V(0, 0, LAWN_Z), 7) -- crossroads -> waiting rooms
-		pathLine(paths, CROSS + V(-12, 0, 0), POND + V(28, 0, 0), 6) -- crossroads -> pond
-		pathLine(paths, CROSS + V(12, 0, 0), SHRINE + V(-32, 0, 0), 6) -- crossroads -> shrine
-		pathLine(paths, V(BREAK_ROOM.X, 0, CROSS.Z + 3), V(BREAK_ROOM.X, 0, BREAK_ROOM.Z - 14), 4) -- -> Break Room
-		pathLine(paths, V(HUT_XS[1] - 6, 0, LAWN_Z), V(HUT_XS[4] + 6, 0, LAWN_Z), 6) -- the lawn in front of the waiting rooms
+		pathLine(paths, SPAWN + V(0, 0, -15), CROSS + V(0, 0, 12), 8, "spawn -> market street -> crossroads")
+		pathLine(paths, CROSS + V(0, 0, -12), V(0, 0, LAWN_Z), 7, "crossroads -> waiting rooms")
+		pathLine(paths, CROSS + V(-12, 0, 0), POND + V(28, 0, 0), 7, "crossroads -> koi pond")
+		pathLine(paths, CROSS + V(12, 0, 0), SHRINE + V(-32, 0, 0), 7, "crossroads -> shrine")
+		pathLine(paths, V(BREAK_ROOM.X, 0, CROSS.Z + 4), V(BREAK_ROOM.X, 0, BREAK_ROOM.Z - 14), 6, "shrine path -> Break Room + arcade")
+		pathLine(paths, V(FORTUNE.X, 0, CROSS.Z + 4), V(FORTUNE.X, 0, FORTUNE.Z - 5), 6, "shrine path -> fortune teller")
+		pathLine(paths, V(HUT_XS[1] - 6, 0, LAWN_Z), V(HUT_XS[4] + 6, 0, LAWN_Z), 7, "waiting room lawn")
 		for _, x in ipairs(HUT_XS) do
-			pathLine(paths, V(x, 0, LAWN_Z), V(x, 0, HUT_Z + 10), 4)
+			pathLine(paths, V(x, 0, LAWN_Z - 4), V(x, 0, HUT_Z + 10), 6)
 		end
 		-- round the pond to both ends of the bridge
 		local pc = POND
-		pathLine(paths, pc + V(28, 0, 0), pc + V(19, 0, 23), 4)
-		pathLine(paths, pc + V(19, 0, 23), pc + V(0, 0, 23), 4)
-		pathLine(paths, pc + V(28, 0, 0), pc + V(20, 0, -23), 4)
-		pathLine(paths, pc + V(20, 0, -23), pc + V(0, 0, -23), 4)
+		pathLine(paths, pc + V(28, 0, 0), pc + V(19, 0, 23), 4, nil, true)
+		pathLine(paths, pc + V(19, 0, 23), pc + V(0, 0, 23), 4, nil, true)
+		pathLine(paths, pc + V(28, 0, 0), pc + V(20, 0, -23), 4, nil, true)
+		pathLine(paths, pc + V(20, 0, -23), pc + V(0, 0, -23), 4, nil, true)
 
 		-- signs only for the far places, where the paths leave the crossroads
 		-- (the Break Room is right there, so it needs no sign)
@@ -3627,7 +4285,7 @@ local Lobby = (function()
 			Build.nobori(lobby, V(-8, 0, z - 3), (i % 2 == 0) and ROSE or CREAM, { trim = WOOD, height = 11 })
 			Build.nobori(lobby, V(7, 0, z - 4), (i % 2 == 0) and CREAM or ROSE, { trim = DUSTY_ROSE, height = 10.5 })
 		end
-		for _, x in ipairs({ -46, 46 }) do -- a few along the side paths too
+		for _, x in ipairs({ -36, 36 }) do -- a few along the side paths too
 			Build.nobori(lobby, V(x, 0, CROSS.Z - 6), ROSE, { trim = WOOD, height = 10 })
 		end
 
@@ -3643,37 +4301,38 @@ local Lobby = (function()
 			table.insert(refs.huts, buildHut(lobby, V(HUT_XS[i], 0, HUT_Z), hut[1], hut[2], i, Config))
 		end
 		Build.paperLantern(lobby, V(0, 7, LAWN_Z), LANTERNS[1])
-		for _, x in ipairs({ -52, 0, 52 }) do
+		for _, x in ipairs({ -39, 0, 39 }) do
 			Build.stoneLantern(lobby, V(x, 0, LAWN_Z - 7))
 		end
 
 		-- Trees: around the edges and between areas, never on a path
 		local treeSpots = {
 			-- around the spawn
-			V(-44, 0, 128), V(44, 0, 130), V(-60, 0, 170), V(58, 0, 174), V(-80, 0, 146), V(82, 0, 140),
+			V(-40, 0, 100), V(40, 0, 104), V(-52, 0, 132), V(50, 0, 134), V(-70, 0, 112), V(72, 0, 110),
 			-- behind the market stalls
-			V(-44, 0, 92), V(44, 0, 108), V(-46, 0, 62), V(36, 0, 74), V(-40, 0, 34),
+			V(-40, 0, 70), V(40, 0, 84), V(-42, 0, 46), V(34, 0, 60),
 			-- around the pond and the west path
-			V(-56, 0, 34), V(-92, 0, 42), V(-186, 0, 50), V(-190, 0, -34), V(-86, 0, -26),
-			-- the east side, Break Room and shrine
-			V(104, 0, 66), V(104, 0, -22), V(194, 0, 52), V(194, 0, -30), V(42, 0, -24),
+			V(-40, 0, -12), V(-70, 0, 36), V(-145, 0, 44), V(-148, 0, -30), V(-66, 0, -24),
+			-- the east side
+			V(82, 0, 56), V(104, 0, -22), V(30, 0, -22), V(74, 0, -20),
 			-- behind the waiting rooms
-			V(-110, 0, -140), V(-52, 0, -150), V(0, 0, -152), V(52, 0, -150), V(110, 0, -140),
-			-- far corners
-			V(-130, 0, 100), V(130, 0, 96), V(-170, 0, 150), V(170, 0, 150),
+			V(-84, 0, -100), V(-40, 0, -100), V(0, 0, -100), V(40, 0, -100), V(84, 0, -100),
+			-- between the waiting rooms and the pond / shrine sides
+			V(-100, 0, -60), V(100, 0, -58), V(-120, 0, 90), V(120, 0, 92),
 		}
 		for i, pos in ipairs(treeSpots) do
 			Build.sakuraTree(lobby, pos, 1 + (i % 4) * 0.15, i * 17)
 		end
-		Build.fireflies(lobby, V(260, 12, 240), V(0, 6, 20), 18)
+		Build.fireflies(lobby, V(EDGE.east - EDGE.west, 12, EDGE.south - EDGE.north), V((EDGE.west + EDGE.east) / 2, 6, (EDGE.north + EDGE.south) / 2), 22)
 
 		-- Glowing petals to collect (scattered on the grass, not inside buildings or water)
 		local keepOut = {
-			{ -30, 30, 28, 128 }, -- market street + stalls
-			{ -48, -24, 140, 162 }, { 26, 48, 138, 160 }, -- leaderboard, lantern fund
-			{ 50, 90, 30, 62 }, -- Break Room
+			{ -30, 30, 24, 102 }, -- market street + stalls
+			{ -46, -24, 104, 126 }, { 24, 46, 104, 126 }, -- leaderboard, lantern fund
+			{ 32, 72, 22, 52 }, -- Break Room
+			{ 84, 108, 18, 38 }, -- fortune teller
 			{ 112, 192, -26, 46 }, -- shrine
-			{ -92, 92, -132, -106 }, -- waiting rooms
+			{ -70, 70, -98, -76 }, -- waiting rooms
 		}
 		local function blocked(pos)
 			if inPond(POND, pos, -4) then
@@ -3691,7 +4350,7 @@ local Lobby = (function()
 		local count, tries = 0, 0
 		while count < 34 and tries < 2000 do
 			tries += 1
-			local pos = V(rng:NextNumber(-180, 180), 1.6, rng:NextNumber(-140, 175))
+			local pos = V(rng:NextNumber(EDGE.west + 8, EDGE.east - 8), 1.6, rng:NextNumber(EDGE.north + 8, EDGE.south - 8))
 			if not blocked(pos) then
 				count += 1
 				local petal = P(petalFolder, "Petal", V(1, 0.2, 1.4), CFrame.new(pos) * CFrame.Angles(math.rad(20), rng:NextNumber(0, 6), 0), Color3.fromRGB(255, 170, 200), M.Neon, { CanCollide = false, CastShadow = false })
@@ -3700,21 +4359,60 @@ local Lobby = (function()
 			end
 		end
 
-		Build.boundary(lobby, V(420, 60, 1), V(0, 30, 200))
-		Build.boundary(lobby, V(420, 60, 1), V(0, 30, -170))
-		Build.boundary(lobby, V(1, 60, 370), V(-205, 30, 15))
-		Build.boundary(lobby, V(1, 60, 370), V(205, 30, 15))
+		-- invisible walls just inside the hedge
+		local midX, midZ = (EDGE.west + EDGE.east) / 2, (EDGE.north + EDGE.south) / 2
+		local spanX, spanZ = EDGE.east - EDGE.west, EDGE.south - EDGE.north
+		Build.boundary(lobby, V(spanX, 60, 1), V(midX, 30, EDGE.south - 1))
+		Build.boundary(lobby, V(spanX, 60, 1), V(midX, 30, EDGE.north + 1))
+		Build.boundary(lobby, V(1, 60, spanZ), V(EDGE.west + 1, 30, midZ))
+		Build.boundary(lobby, V(1, 60, spanZ), V(EDGE.east - 1, 30, midZ))
+		buildEdge(lobby)
+		decorateLobby(lobby, refs, StoryData, Config)
 
 		spawnPeople(lobby, refs, StoryData, Config)
 
-		lobby:SetAttribute("CameraFocus", V(0, 10, 80))
+		lobby:SetAttribute("CameraFocus", V(0, 10, 60))
 		lobby:SetAttribute("SpawnPoint", SPAWN + V(0, 3, 0)) -- the title screen films around this spot
 		refs.model = lobby
 		refs.spawn = CFrame.lookAt(SPAWN + V(0, 3, 0), SPAWN + V(0, 3, -30))
 		return refs
 	end
 
-	-- Koi swim in slow circles. Feeding makes them gather at the dock for a while.
+	-- Koi swim in lazy loops just under the surface. When someone feeds them,
+	-- they turn toward the food, rise, splash, gulp, then drift away (about 5s).
+	function Lobby.feedKoi(refs, spot)
+		refs.feedSpot = spot
+		refs.feedStart = os.clock()
+		refs.feedUntil = os.clock() + 5
+		-- the pellets land and make little ripples
+		local pellets = {}
+		for k = 1, 6 do
+			local pos = spot + Vector3.new(math.random(-12, 12) / 10, 0, math.random(-12, 12) / 10)
+			local pellet = Build.part(refs.model, "KoiPellet", Vector3.one * 0.12, CFrame.new(pos + Vector3.new(0, 0.06, 0)), Color3.fromRGB(168, 112, 70), Enum.Material.SmoothPlastic, { CanCollide = false, CanQuery = false, CanTouch = false })
+			pellet.Shape = Enum.PartType.Ball
+			table.insert(pellets, pellet)
+			local ring = Build.part(refs.model, "Ripple", Vector3.new(0.05, 0.4, 0.4), CFrame.new(pos + Vector3.new(0, 0.03, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(235, 245, 250), Enum.Material.SmoothPlastic, { CanCollide = false, CanQuery = false, CanTouch = false, Transparency = 0.3 })
+			ring.Shape = Enum.PartType.Cylinder
+			game:GetService("TweenService"):Create(ring, TweenInfo.new(1.4), { Size = Vector3.new(0.05, 3, 3), Transparency = 1 }):Play()
+			game:GetService("Debris"):AddItem(ring, 1.5)
+		end
+		task.delay(2.6, function()
+			-- the koi reach the food: a splash and a gulp, the pellets are gone
+			local splash = Build.part(refs.model, "Splash", Vector3.one * 0.2, CFrame.new(spot + Vector3.new(0, 0.1, 0)), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, { CanCollide = false, CanQuery = false, CanTouch = false, Transparency = 1 })
+			local emitter = Build.make("ParticleEmitter", {
+				Color = ColorSequence.new(Color3.fromRGB(230, 244, 250)), Size = NumberSequence.new(0.16, 0.04),
+				Transparency = NumberSequence.new(0.2, 1), Lifetime = NumberRange.new(0.4, 0.7), Rate = 0,
+				Speed = NumberRange.new(3, 5), SpreadAngle = Vector2.new(35, 35), Acceleration = Vector3.new(0, -18, 0),
+			}, splash)
+			emitter:Emit(24)
+			game:GetService("Debris"):AddItem(splash, 1.5)
+			for _, pellet in ipairs(pellets) do
+				pellet:Destroy()
+			end
+		end)
+		print("[MochiMoon] Koi feeding: pellets landed, koi on their way")
+	end
+
 	function Lobby.animateKoi(refs)
 		task.spawn(function()
 			local t = 0
@@ -3722,18 +4420,33 @@ local Lobby = (function()
 				local dt = task.wait(0.05)
 				t += dt
 				local feeding = refs.feedUntil and os.clock() < refs.feedUntil
-				for _, fish in ipairs(refs.koi) do
+				local feedT = feeding and (os.clock() - refs.feedStart) or 0
+				for index, fish in ipairs(refs.koi) do
 					local angle = t * fish.speed + fish.phase
 					local target
-					if feeding then
-						target = refs.dockSpot + Vector3.new(math.cos(angle * 3) * 2.5, 0, math.sin(angle * 3) * 2.5)
+					local depth = -0.55
+					if feeding and index <= 4 then
+						-- turn and swim to the food, rise to the surface, then sink back
+						target = refs.feedSpot + Vector3.new(math.cos(index * 1.7) * 0.9, 0, math.sin(index * 1.7) * 0.9)
+						depth = (feedT > 1.8 and feedT < 3.6) and -0.12 or -0.45
 					else
 						target = refs.pondCenter + Vector3.new(math.cos(angle) * fish.radius, 0, math.sin(angle) * fish.radius * 0.6)
 					end
-					local current = fish.part.Position
-					local nextPos = current:Lerp(target, feeding and 0.06 or 0.08)
-					if (nextPos - current).Magnitude > 0.01 then
-						fish.part.CFrame = CFrame.lookAt(nextPos, nextPos + (nextPos - current))
+					target = Vector3.new(target.X, refs.waterLevel + depth, target.Z)
+					local current = fish.cf.Position
+					local nextPos = current:Lerp(target, feeding and 0.05 or 0.06)
+					local move = nextPos - current
+					local look = fish.cf.LookVector
+					if move.Magnitude > 0.005 then
+						look = look:Lerp(move.Unit, 0.15)
+					end
+					fish.cf = CFrame.lookAt(nextPos, nextPos + Vector3.new(look.X, look.Y * 0.3, look.Z))
+					local wag = math.sin(t * (feeding and 9 or 4) + fish.phase) * 0.35
+					for _, piece in ipairs(fish.parts) do
+						piece.part.CFrame = fish.cf * piece.offset
+					end
+					for _, piece in ipairs(fish.tail) do
+						piece.part.CFrame = fish.cf * CFrame.new(0, 0, 0.95) * CFrame.Angles(0, wag, 0) * CFrame.new(0, 0, -0.95) * piece.offset
 					end
 				end
 			end
@@ -3804,8 +4517,8 @@ local Config = (function()
 	---------------------------------------------------------------------
 	-- Arcade (Mochi Catch): petals per point, and the most petals per game
 	---------------------------------------------------------------------
-	Config.ARCADE_PETALS_PER_POINT = 0.2
-	Config.ARCADE_MAX_PETALS = 15
+	Config.ARCADE_WIN_SCORE = 25 -- catch this many mochi in 30 seconds to win
+	Config.ARCADE_WIN_PETALS = 3 -- petals for a win
 
 	---------------------------------------------------------------------
 	-- ART: your own pictures. Upload an image (Creator Hub > Development Items >
@@ -3829,6 +4542,10 @@ local Config = (function()
 		basketPiece = "", -- "Mochi Catch: basket"       256 x 128, transparent background
 		arcadeBackdrop = "", -- "Mochi Catch: background" 1024 x 768
 
+		-- Lobby story props
+		missingFlyer = "", -- "Missing flyer photo"  400 x 500 (a blurry photo for the MISSING flyers)
+		readPhoto = "", -- "Photo" you pick up and look at (escape room polaroid)  600 x 600
+
 		-- Screens
 		dialogueBox = "", -- "Dialogue box"   600 x 200 PNG. It stretches like a 9-slice: keep the
 		--                    outer 48 px on every side for the corners and edges, and keep the
@@ -3837,27 +4554,36 @@ local Config = (function()
 	}
 
 	---------------------------------------------------------------------
-	-- NPC LOOKS: catalog IDs for each lobby person, so you can swap in your own picks.
-	-- Find an item on the Roblox Marketplace, copy the number from its web address
-	-- (roblox.com/catalog/12345678/...) and paste it in. 0 = use the built look.
-	-- Each slot you fill replaces just that part of the built look:
-	--   shirt / pants  : classic clothing IDs (no Japanese text on clothes, please)
-	--   hair           : one hair accessory ID
-	--   face           : a face ID
-	--   accessories    : a list of accessory IDs, e.g. { 1234, 5678 }
+	-- NPC faces and outfits now live in ONE place: the FACES and OUTFITS lists at
+	-- the top of src/server/People.lua (one entry per person, empty ID slots).
 	---------------------------------------------------------------------
-	Config.NPC_LOOKS = {
-		fumiko = { shirt = 0, pants = 0, hair = 0, face = 0, accessories = {} }, -- Sakura Goods shopkeeper
-		pip = { shirt = 0, pants = 0, hair = 0, face = 0, accessories = {} }, -- lantern fund kid
-		sato = { shirt = 0, pants = 0, hair = 0, face = 0, accessories = {} }, -- shrine keeper
-		ume = { shirt = 0, pants = 0, hair = 0, face = 0, accessories = {} }, -- grandma at the shrine
-		hina = { shirt = 0, pants = 0, hair = 0, face = 0, accessories = {} }, -- koi dock
-		daichi = { shirt = 0, pants = 0, hair = 0, face = 0, accessories = {} }, -- Break Room
-		kenji = { shirt = 0, pants = 0, hair = 0, face = 0, accessories = {} }, -- delivery walker
+
+	---------------------------------------------------------------------
+	-- FONTS: the font for world signs, stall names, billboards, banners and
+	-- floating name tags (NOT buttons or dialogue boxes). Change it in one line.
+	-- Use the name of any built-in Roblox font, e.g. "PatrickHand", "Kalam",
+	-- "Merriweather", "Fondamento". The Studio-only font test sign in the
+	-- lobby shows a few side by side.
+	---------------------------------------------------------------------
+	Config.FONTS = {
+		signs = "PatrickHand",
 	}
 
 	return Config
 end)()
+
+-- the one font for world signs (Config.FONTS.signs)
+do
+	local ok, font = pcall(function()
+		return Font.fromEnum(Enum.Font[Config.FONTS.signs])
+	end)
+	if ok and font then
+		Build.SIGN_FONT = font
+		print("[MochiMoon] Sign font: " .. Config.FONTS.signs)
+	else
+		warn("[MochiMoon] Sign font '" .. tostring(Config.FONTS and Config.FONTS.signs) .. "' is not a Roblox font, using PatrickHand")
+	end
+end
 
 ---------------------------------------------------------------------
 -- Setup
@@ -3933,7 +4659,7 @@ local profiles = {} -- player -> everything we remember about them
 local checkGroup, rewardsReady -- (written further down)
 local arcadeTimes, talkIndex = {}, {}
 
-local SAVED_FIELDS = { "solo", "endings", "petals", "items", "playtime", "longestRun", "spent", "revives", "daily", "claimed", "chapters", "settings", "arcadeBest" }
+local SAVED_FIELDS = { "solo", "endings", "petals", "items", "playtime", "longestRun", "spent", "revives", "daily", "claimed", "chapters", "settings", "arcadeBest", "fortuneDay" }
 
 local function newProfile()
 	return {
@@ -3951,6 +4677,7 @@ local function newProfile()
 		chapters = 0, -- chapters finished
 		settings = { music = 0.6, sfx = 0.8, bob = true, textSpeed = "normal" },
 		arcadeBest = 0,
+		fortuneDay = 0,
 	}
 end
 
@@ -4103,14 +4830,24 @@ local function giveSnack(player, item)
 	local tool = Build.make("Tool", { Name = item, CanBeDropped = false, ToolTip = "Click to eat" })
 	tool:SetAttribute("LobbySnack", true)
 	SNACK_LOOKS[item](tool)
-	local bites = 3
+	-- each click is one bite (or sip): the screen plays the animation and shows "nom"
+	local BITES = 3
+	local bites = BITES
+	local busyUntil = 0
+	local drink = item == "Ramune"
 	tool.Activated:Connect(function()
+		if os.clock() < busyUntil or bites <= 0 then
+			return
+		end
+		busyUntil = os.clock() + 1.8
 		bites -= 1
+		EffectRemote:FireClient(player, "eat", { item = item, drink = drink, left = bites, total = BITES })
 		if bites <= 0 then
-			whisper(player, "That was delicious.")
-			tool:Destroy()
-		else
-			whisper(player, "*nom*")
+			print("[MochiMoon] " .. player.Name .. " finished their " .. item)
+			task.delay(1.8, function()
+				tool:Destroy() -- gone from the hotbar once it is finished
+				whisper(player, drink and "Empty bottle. The marble rattles." or "That was delicious.")
+			end)
 		end
 	end)
 	tool.Parent = backpack
@@ -4251,18 +4988,45 @@ for _, snack in ipairs(LobbyWorld.snacks) do
 	end)
 end
 
-local fortuneCooldown = {}
+-- One free fortune a day at Madame Lune's tent. The paper comes up in your hands.
 LobbyWorld.fortunePrompt.Triggered:Connect(function(player)
-	if fortuneCooldown[player] and os.clock() - fortuneCooldown[player] < 15 then
-		whisper(player, "Let the spirits rest a moment.")
+	local profile = profiles[player]
+	if not profile then
 		return
 	end
-	fortuneCooldown[player] = os.clock()
+	local day = math.floor(os.time() / 86400)
+	if profile.fortuneDay == day then
+		lobbyTalk(player, {
+			{ speaker = "Madame Lune", text = "One fortune a day, dear. The cards need their sleep. Come back tomorrow." },
+		})
+		return
+	end
+	profile.fortuneDay = day
+	local list = StoryData.Fortunes
+	-- the three strange ones only come up now and then
+	local pick = list[math.random(#list)]
+	if pick.odd and math.random() < 0.5 then
+		pick = list[math.random(#list)]
+	end
+	print("[MochiMoon] Fortune for " .. player.Name .. ": " .. pick.text .. (pick.odd and " (one of the strange ones)" or ""))
 	lobbyTalk(player, {
-		{ text = "You shake the old wooden box. A thin stick slides out, and the shrine keeper hands you a folded paper." },
-		{ speaker = "Note", text = StoryData.Fortunes[math.random(#StoryData.Fortunes)] },
+		{ speaker = "Madame Lune", text = "Pick a slip, any slip. No peeking first." },
+		{ text = "You take a paper slip from the rack and unfold it.", read = { kind = "fortune", title = pick.title, body = pick.text } },
+		{ speaker = "Madame Lune", text = pick.odd and "...Hm. Keep that one somewhere safe." or "Lovely. Keep it in your pocket." },
 	})
+	saveProfile(player)
 end)
+
+if LobbyWorld.flyerPrompt then
+	LobbyWorld.flyerPrompt.Triggered:Connect(function(player)
+		local lines = {}
+		for _, flyer in ipairs(LobbyWorld.flyers) do
+			table.insert(lines, { text = "You peel a flyer off the board.", read = { kind = "flyer", title = flyer.title, body = flyer.body } })
+		end
+		table.insert(lines, { speaker = "You", text = "(Two of them mention the café. That has to be a coincidence.)" })
+		lobbyTalk(player, lines)
+	end)
+end
 
 local bellBusy = false
 local function swingBell()
@@ -4287,15 +5051,36 @@ LobbyWorld.bellPrompt.Triggered:Connect(function(player)
 	end
 end)
 
+-- Feeding the koi: your hands toss a pinch of food, then the koi come up for it
+local koiCooldown = {}
 LobbyWorld.koiPrompt.Triggered:Connect(function(player)
-	LobbyWorld.feedUntil = os.clock() + 12
-	whisper(player, "The koi rush over, mouths open.")
+	if koiCooldown[player] and os.clock() - koiCooldown[player] < 8 then
+		whisper(player, "The koi are still chewing. Give them a moment.")
+		return
+	end
+	koiCooldown[player] = os.clock()
+	EffectRemote:FireClient(player, "koiFeed")
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	-- the food lands a few studs in front of you, on the water
+	local spot = LobbyWorld.dockSpot
+	if root then
+		local ahead = root.Position + root.CFrame.LookVector * 6
+		spot = Vector3.new(ahead.X, LobbyWorld.waterLevel, ahead.Z)
+		if (spot - LobbyWorld.pondCenter).Magnitude > 16 then
+			spot = Vector3.new(LobbyWorld.dockSpot.X, LobbyWorld.waterLevel, LobbyWorld.dockSpot.Z)
+		end
+	end
+	task.delay(1.4, function()
+		Lobby.feedKoi(LobbyWorld, spot)
+	end)
 end)
 
 LobbyWorld.noticePrompt.Triggered:Connect(function(player)
 	local lines = {}
 	for _, notice in ipairs(StoryData.Notices) do
-		table.insert(lines, { speaker = "Note", text = notice.title .. ": " .. string.gsub(notice.body, "\n", " ") })
+		local body = string.gsub(notice.body, "\n", " ")
+		table.insert(lines, { speaker = "Note", text = notice.title .. ": " .. body, read = { kind = (notice.title == "MISSING") and "flyer" or "note", title = notice.title, body = body } })
 	end
 	table.insert(lines, { speaker = "You", text = "(The missing poster is new. The tape is still shiny.)" })
 	lobbyTalk(player, lines)
@@ -4504,7 +5289,7 @@ local function sendAndWait(session, targets, lines, hasChoice)
 end
 
 local function forClient(line)
-	local out = { speaker = line.speaker, text = line.text, effect = line.effect }
+	local out = { speaker = line.speaker, text = line.text, effect = line.effect, read = line.read }
 	if line.choices then
 		out.choices = {}
 		for i, choice in ipairs(line.choices) do
@@ -4742,14 +5527,6 @@ end
 ---------------------------------------------------------------------
 
 local CUSTOMER_NAMES = { "Hana", "Ren", "Yuki", "Sora", "Mei", "Kai", "Momo", "Riku", "Aoi", "Nana", "Haru", "Koko" }
-local OUTFITS = {
-	Color3.fromRGB(170, 210, 255),
-	Color3.fromRGB(200, 240, 200),
-	Color3.fromRGB(255, 225, 160),
-	Color3.fromRGB(220, 195, 255),
-	Color3.fromRGB(255, 200, 175),
-	Color3.fromRGB(255, 190, 210),
-}
 
 local function availableItems(session)
 	local list = {}
@@ -4762,33 +5539,63 @@ local function availableItems(session)
 	return list
 end
 
--- Up to three customers wait side by side at the counter, each with an order.
-local COUNTER_SPOTS = { 0, -5.5, 5.5 }
+-- Three spots at the counter, then a short line behind them (in the aisle,
+-- well inside the café so nobody ever waits in the doorway).
+local SPOT_OFFSETS = {
+	Vector3.new(0, 0, 0), Vector3.new(-5.5, 0, 0), Vector3.new(5.5, 0, 0), -- at the counter
+	Vector3.new(-1.5, 0, 5), Vector3.new(-1.5, 0, 9), -- the line
+}
+local COUNTER_COUNT = 3
+
+local function spotTaken(session, index)
+	for _, entry in ipairs(session.queue) do
+		if entry.spot == index then
+			return true
+		end
+	end
+	return false
+end
 
 local function freeSpot(session)
-	for index in ipairs(COUNTER_SPOTS) do
-		local used = false
-		for _, entry in ipairs(session.queue) do
-			if entry.spot == index then
-				used = true
-			end
-		end
-		if not used then
+	for index = 1, #SPOT_OFFSETS do
+		if not spotTaken(session, index) then
 			return index
 		end
 	end
 	return nil
 end
 
+-- when a counter spot opens, the first person in line steps up (and the line moves forward)
+local function moveLineUp(session)
+	for index = 1, #SPOT_OFFSETS do
+		if not spotTaken(session, index) then
+			local nextUp
+			for _, entry in ipairs(session.queue) do
+				if entry.spot > index and not entry.served and (not nextUp or entry.spot < nextUp.spot) then
+					nextUp = entry
+				end
+			end
+			if nextUp then
+				print("[MochiMoon] " .. nextUp.name .. " moves up the line to spot " .. index)
+				nextUp.spot = index
+			end
+		end
+	end
+end
+
 local function runCustomer(session, entry)
 	local world = session.world
 	local info = StoryData.Menu[entry.order]
-	local npc = CafeWorld.makeCharacter(entry.name, "customer", world.customerDoor, Vector3.new(0, 0, -1), world.npcFolder, OUTFITS[math.random(#OUTFITS)])
-	CafeWorld.walkTo(npc, world.customerSpot + Vector3.new(COUNTER_SPOTS[entry.spot], 0, 0), 14)
-	CafeWorld.face(npc, Vector3.new(0, 0, -1))
+	local npc = CafeWorld.makeCharacter(entry.name, "customer", world.customerDoor, Vector3.new(0, 0, -1), world.npcFolder)
+	entry.npc = npc
 	CafeWorld.setBubble(npc, info.label)
-
+	local standingAt = nil
 	while alive(session) and not entry.served do
+		if standingAt ~= entry.spot then
+			standingAt = entry.spot
+			CafeWorld.walkTo(npc, world.customerSpot + SPOT_OFFSETS[standingAt], 30)
+			CafeWorld.face(npc, Vector3.new(0, 0, -1))
+		end
 		task.wait(0.2)
 	end
 	if not alive(session) then
@@ -4810,8 +5617,10 @@ local function runCustomer(session, entry)
 	if index then
 		table.remove(session.queue, index)
 	end
+	moveLineUp(session)
 	sendHUD(session)
-	CafeWorld.walkTo(npc, world.customerDoor, 14)
+	CafeWorld.setBubble(npc, nil)
+	CafeWorld.walkTo(npc, world.customerDoor, 30)
 	npc:Destroy()
 end
 
@@ -4841,12 +5650,12 @@ end
 
 local function runSpecialCustomer(session, special)
 	local world = session.world
-	local npc = CafeWorld.makeCharacter("???", "milo", world.customerDoor, Vector3.new(0, 0, -1), world.npcFolder)
+	local npc = CafeWorld.makeCharacter("???", "hooded", world.customerDoor, Vector3.new(0, 0, -1), world.npcFolder)
 	local humanoid = npc:FindFirstChildOfClass("Humanoid")
 	if humanoid then
 		humanoid.WalkSpeed = 7 -- walks in slowly...
 	end
-	CafeWorld.walkTo(npc, world.customerSpot, 18)
+	CafeWorld.walkTo(npc, world.customerSpot, 30)
 	CafeWorld.face(npc, Vector3.new(0, 0, -1))
 	CafeWorld.setBubble(npc, "...")
 	runDialogue(session, special.lines)
@@ -4854,7 +5663,7 @@ local function runSpecialCustomer(session, special)
 	if humanoid then
 		humanoid.WalkSpeed = 13
 	end
-	CafeWorld.walkTo(npc, world.customerDoor, 14)
+	CafeWorld.walkTo(npc, world.customerDoor, 30)
 	npc:Destroy()
 	task.wait(1)
 end
@@ -5709,7 +6518,7 @@ for _, cabinet in ipairs(LobbyWorld.arcade or {}) do
 			return
 		end
 		arcadeTimes[player] = os.clock()
-		EffectRemote:FireClient(player, "arcade", { best = profiles[player] and profiles[player].arcadeBest or 0 })
+		EffectRemote:FireClient(player, "arcade", { best = profiles[player] and profiles[player].arcadeBest or 0, winScore = Config.ARCADE_WIN_SCORE })
 	end)
 end
 
@@ -5734,9 +6543,12 @@ MenuActions.arcade = function(player, score)
 			cabinet.best.Text = "best: " .. arcadeRecord.name .. "  " .. score
 		end
 	end
-	local petals = math.min(math.floor(score * Config.ARCADE_PETALS_PER_POINT), Config.ARCADE_MAX_PETALS)
-	if petals > 0 then
-		addPetals(player, petals, "Mochi Catch")
+	-- a win (catching enough mochi) gives 3 petals, to spend at Sakura Goods
+	if score >= Config.ARCADE_WIN_SCORE then
+		print("[MochiMoon] " .. player.Name .. " won Mochi Catch with " .. score .. ": +" .. Config.ARCADE_WIN_PETALS .. " petals")
+		addPetals(player, Config.ARCADE_WIN_PETALS, "Mochi Catch win")
+	else
+		print("[MochiMoon] " .. player.Name .. " scored " .. score .. " at Mochi Catch (not a win)")
 	end
 end
 
@@ -5866,6 +6678,7 @@ local function onPlayerAdded(player)
 
 	local function onCharacter(character)
 		local area = playerArea[player]
+		CafeWorld.setGroup(character, CafeWorld.PLAYER_GROUP) -- customers walk through players
 		character:WaitForChild("HumanoidRootPart", 5)
 		character:WaitForChild("Head", 5)
 		if area then

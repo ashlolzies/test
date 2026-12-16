@@ -1,9 +1,9 @@
 --[[
-	People: the lobby characters (and later the café's).
+	People: every character in the game (lobby people, Theo, Milo, customers).
 
-	Each person is a normal R15 Roblox character, dressed from parts so they
-	look like a real character: clothes, hair, a face, little accessories.
-	If you put catalog IDs into Config.NPC_LOOKS, those are used instead
+	Each person is a normal R15 Roblox character with a classic Roblox face
+	(from the FACES list below) and clothes built from parts. Paste catalog
+	IDs into FACES and OUTFITS to use real Roblox items instead
 	(each slot you fill replaces the part-built version of that slot).
 
 	They play Roblox's standard idle/walk animations, and each has an "Action"
@@ -107,113 +107,64 @@ local HAIR = {
 }
 
 ---------------------------------------------------------------------
--- Faces (small parts on the front of the head)
+-- FACES: one classic Roblox face per person (no face parts are built in code).
+-- Paste a catalog face ID (the number in roblox.com/catalog/<ID>/...) into "face".
+-- "talk" is optional: a second face to swap to while they speak.
+-- Empty = Roblox's default face. "mood" says which kind of face to pick.
 ---------------------------------------------------------------------
 
-local function faceFolder(model, head)
-	-- clear Roblox's own face first (decals, a face texture, expression controls) so only ours shows
-	for _, child in ipairs(head:GetChildren()) do
-		if child:IsA("Decal") or child:IsA("FaceControls") then
-			child:Destroy()
-		end
-	end
-	if head:IsA("MeshPart") then
-		pcall(function()
-			head.TextureID = ""
-		end)
-	end
-	local folder = Build.make("Folder", { Name = "Face" }, model)
-	return folder, head.Size
-end
+People.FACES = {
+	theo = { face = "", talk = "", mood = "warm, polite smile, slightly too still" },
+	fumiko = { face = "", talk = "", mood = "cheerful open smile" },
+	pip = { face = "", talk = "", mood = "sleepy or cheeky grin" },
+	sato = { face = "", talk = "", mood = "stern, thin mouth, neutral" },
+	ume = { face = "", talk = "", mood = "gentle closed-eye smile" },
+	hina = { face = "", talk = "", mood = "shy small smile" },
+	daichi = { face = "", talk = "", mood = "confident smirk" },
+	kenji = { face = "", talk = "", mood = "plain, friendly, a bit bored" },
+	milo = { face = "", talk = "", mood = "tired and worried" },
+	hooded = { face = "", talk = "", mood = "blank neutral" },
+	redHerring = { face = "", talk = "", mood = "wide-eyed, unsettling neutral" },
+	madame = { face = "", talk = "", mood = "knowing half-smile (the fortune teller)" },
+	-- wandering lobby people
+	walkerA = { face = "", talk = "", mood = "content, humming" },
+	walkerB = { face = "", talk = "", mood = "busy, looking at a list" },
+	-- café customers (by name)
+	Hana = { face = "", talk = "", mood = "sweet smile" },
+	Ren = { face = "", talk = "", mood = "sleepy" },
+	Yuki = { face = "", talk = "", mood = "polite smile" },
+	Sora = { face = "", talk = "", mood = "big grin" },
+	Mei = { face = "", talk = "", mood = "shy" },
+	Kai = { face = "", talk = "", mood = "cool, smirk" },
+	Momo = { face = "", talk = "", mood = "excited" },
+	Riku = { face = "", talk = "", mood = "tired student" },
+	Aoi = { face = "", talk = "", mood = "calm" },
+	Nana = { face = "", talk = "", mood = "chatty smile" },
+	Haru = { face = "", talk = "", mood = "grumpy" },
+	Koko = { face = "", talk = "", mood = "dreamy" },
+	Ichika = { face = "", talk = "", mood = "nervous, keeps glancing at the door (story customer)" },
+}
 
--- Face pieces sit just OUTSIDE the front of the head's box (the head's round surface is always
--- inside that box, so nothing pokes through and flickers). "front" lifts a piece one layer up
--- when it overlaps another piece (a shine on an eye, the second half of a smile).
-local FACE_DEPTH = 0.02
-local function feature(folder, head, name, size, x, y, color, rot, shape, front)
-	local h = head.Size
-	local layer = 0
-	if front and front > 0 then
-		layer = front >= 0.015 and 2 or 1
-	end
-	local z = -h.Z * 0.5 - 0.012 - FACE_DEPTH / 2 - layer * 0.014
-	return attach(folder, head, name, V(size.X, size.Y, FACE_DEPTH), CF(x * h.X, y * h.Y, z) * A(0, 0, rad(rot or 0)), color or EYE, M.SmoothPlastic, shape)
-end
+---------------------------------------------------------------------
+-- OUTFITS: catalog IDs for each person (leave "" to use the built look).
+-- shirt / pants = classic clothing IDs, hair = a hair accessory ID,
+-- accessories = a list of hat/accessory IDs.
+---------------------------------------------------------------------
 
--- blush is a solid colour (see-through parts on a face flicker)
-local function cheek(head)
-	return head.Color:Lerp(BLUSH, 0.55)
-end
-
-local FACES = {
-	-- warm closed-eye smile (Fumiko). Two mouths: the client swaps them.
-	gentle = function(model, head)
-		local f = faceFolder(model, head)
-		for _, side in ipairs({ -1, 1 }) do
-			feature(f, head, "EyeArcA", V(0.11, 0.035, 0.05), side * 0.2 - 0.04, 0.06, EYE, 18)
-			feature(f, head, "EyeArcB", V(0.11, 0.035, 0.05), side * 0.2 + 0.04, 0.06, EYE, -18, nil, 0.006)
-			feature(f, head, "Cheek", V(0.16, 0.08, 0.04), side * 0.3, -0.06, cheek(head))
-		end
-		local smile = Build.make("Folder", { Name = "MouthSmile" }, f)
-		feature(smile, head, "SmileL", V(0.13, 0.035, 0.05), -0.05, -0.17, EYE, -16)
-		feature(smile, head, "SmileR", V(0.13, 0.035, 0.05), 0.05, -0.17, EYE, 16, nil, 0.006)
-		local flat = Build.make("Folder", { Name = "MouthFlat" }, f)
-		feature(flat, head, "Flat", V(0.16, 0.03, 0.05), 0, -0.17, EYE).Transparency = 1
-	end,
-	bright = function(model, head) -- big round eyes, little open mouth (Pip)
-		local f = faceFolder(model, head)
-		for _, side in ipairs({ -1, 1 }) do
-			feature(f, head, "Eye", V(0.13, 0.17, 0.05), side * 0.19, 0.06, EYE, 0, Enum.PartType.Block)
-			feature(f, head, "Shine", V(0.04, 0.04, 0.05), side * 0.19 + 0.03, 0.1, Color3.new(1, 1, 1), 0, nil, 0.02)
-			feature(f, head, "Cheek", V(0.15, 0.08, 0.04), side * 0.31, -0.07, cheek(head))
-		end
-		feature(f, head, "Mouth", V(0.09, 0.07, 0.05), 0, -0.17, Color3.fromRGB(150, 70, 80))
-	end,
-	tired = function(model, head, skin) -- kind but tired (Mr. Sato)
-		local f = faceFolder(model, head)
-		local shade = skin and skin:Lerp(Color3.fromRGB(120, 90, 90), 0.35) or Color3.fromRGB(180, 140, 130)
-		for _, side in ipairs({ -1, 1 }) do
-			feature(f, head, "Eye", V(0.1, 0.07, 0.05), side * 0.19, 0.05, EYE)
-			feature(f, head, "Lid", V(0.13, 0.03, 0.05), side * 0.19, 0.095, shade, side * -6, nil, 0.012)
-			feature(f, head, "UnderEye", V(0.12, 0.025, 0.04), side * 0.19, -0.005, shade)
-			feature(f, head, "Brow", V(0.14, 0.035, 0.05), side * 0.2, 0.17, Color3.fromRGB(170, 170, 170), side * 8)
-		end
-		feature(f, head, "Mouth", V(0.14, 0.03, 0.05), 0, -0.18, EYE, 2)
-	end,
-	cozy = function(model, head) -- happy closed eyes, rosy cheeks (Grandma Ume)
-		local f = faceFolder(model, head)
-		for _, side in ipairs({ -1, 1 }) do
-			feature(f, head, "EyeArcA", V(0.1, 0.03, 0.05), side * 0.19 - 0.035, 0.05, EYE, 20)
-			feature(f, head, "EyeArcB", V(0.1, 0.03, 0.05), side * 0.19 + 0.035, 0.05, EYE, -20, nil, 0.006)
-			feature(f, head, "Cheek", V(0.17, 0.09, 0.04), side * 0.3, -0.07, cheek(head))
-		end
-		feature(f, head, "MouthL", V(0.08, 0.03, 0.05), -0.03, -0.18, EYE, -14)
-		feature(f, head, "MouthR", V(0.08, 0.03, 0.05), 0.03, -0.18, EYE, 14, nil, 0.006)
-	end,
-	relaxed = function(model, head) -- half-lidded, small smile (Hina)
-		local f = faceFolder(model, head)
-		for _, side in ipairs({ -1, 1 }) do
-			feature(f, head, "Eye", V(0.12, 0.09, 0.05), side * 0.19, 0.04, EYE)
-			feature(f, head, "Lash", V(0.15, 0.03, 0.05), side * 0.2, 0.09, EYE, side * -8, nil, 0.012)
-		end
-		feature(f, head, "Mouth", V(0.11, 0.03, 0.05), 0.02, -0.17, EYE, -6)
-	end,
-	grin = function(model, head) -- friendly grin (Daichi)
-		local f = faceFolder(model, head)
-		for _, side in ipairs({ -1, 1 }) do
-			feature(f, head, "Eye", V(0.11, 0.15, 0.05), side * 0.19, 0.06, EYE)
-			feature(f, head, "Brow", V(0.14, 0.035, 0.05), side * 0.2, 0.18, EYE, side * -10)
-		end
-		feature(f, head, "Grin", V(0.24, 0.07, 0.05), 0, -0.17, Color3.fromRGB(255, 250, 245))
-		feature(f, head, "GrinLine", V(0.26, 0.025, 0.05), 0, -0.135, EYE, 0, nil, 0.012)
-	end,
-	plain = function(model, head) -- (Kenji)
-		local f = faceFolder(model, head)
-		for _, side in ipairs({ -1, 1 }) do
-			feature(f, head, "Eye", V(0.1, 0.13, 0.05), side * 0.19, 0.05, EYE)
-		end
-		feature(f, head, "Mouth", V(0.12, 0.03, 0.05), 0, -0.17, EYE)
-	end,
+People.OUTFITS = {
+	theo = { shirt = "", pants = "", hair = "", accessories = {} },
+	fumiko = { shirt = "", pants = "", hair = "", accessories = {} },
+	pip = { shirt = "", pants = "", hair = "", accessories = {} },
+	sato = { shirt = "", pants = "", hair = "", accessories = {} },
+	ume = { shirt = "", pants = "", hair = "", accessories = {} },
+	hina = { shirt = "", pants = "", hair = "", accessories = {} },
+	daichi = { shirt = "", pants = "", hair = "", accessories = {} },
+	kenji = { shirt = "", pants = "", hair = "", accessories = {} },
+	milo = { shirt = "", pants = "", hair = "", accessories = {} },
+	madame = { shirt = "", pants = "", hair = "", accessories = {} },
+	walkerA = { shirt = "", pants = "", hair = "", accessories = {} },
+	walkerB = { shirt = "", pants = "", hair = "", accessories = {} },
+	customer = { shirt = "", pants = "", hair = "", accessories = {} }, -- used for every customer
 }
 
 ---------------------------------------------------------------------
@@ -266,17 +217,17 @@ PIECES.apron = function(model, look)
 		return
 	end
 	local s = torso.Size
-	attach(model, torso, "ApronBib", V(s.X * 0.62, s.Y * 0.62, 0.08), CF(0, -s.Y * 0.12, -s.Z / 2 - 0.04), look.apron, M.Fabric)
-	attach(model, torso, "ApronStrapL", V(0.12, s.Y * 0.5, 0.06), CF(-s.X * 0.26, s.Y * 0.22, -s.Z / 2 - 0.03) * A(0, 0, rad(-8)), look.apron, M.Fabric)
-	attach(model, torso, "ApronStrapR", V(0.12, s.Y * 0.5, 0.06), CF(s.X * 0.26, s.Y * 0.22, -s.Z / 2 - 0.03) * A(0, 0, rad(8)), look.apron, M.Fabric)
+	attach(model, torso, "ApronBib", V(s.X * 0.62, s.Y * 0.62, 0.08), CF(0, -s.Y * 0.12, -s.Z / 2 - 0.04), look.apron, M.SmoothPlastic)
+	attach(model, torso, "ApronStrapL", V(0.12, s.Y * 0.5, 0.06), CF(-s.X * 0.26, s.Y * 0.22, -s.Z / 2 - 0.03) * A(0, 0, rad(-8)), look.apron, M.SmoothPlastic)
+	attach(model, torso, "ApronStrapR", V(0.12, s.Y * 0.5, 0.06), CF(s.X * 0.26, s.Y * 0.22, -s.Z / 2 - 0.03) * A(0, 0, rad(8)), look.apron, M.SmoothPlastic)
 	if hips then
-		attach(model, hips, "ApronSkirt", V(hips.Size.X * 1.02, 1.9, 0.08), CF(0, -0.75, -hips.Size.Z / 2 - 0.06), look.apron, M.Fabric)
-		attach(model, hips, "ApronTie", V(hips.Size.X * 1.06, 0.2, hips.Size.Z * 1.12), CF(0, hips.Size.Y * 0.3, 0), look.apron, M.Fabric)
-		attach(model, hips, "ApronBow", V(0.5, 0.3, 0.15), CF(0, hips.Size.Y * 0.3, hips.Size.Z / 2 + 0.1), look.apron, M.Fabric)
-		attach(model, hips, "ApronPocket", V(0.8, 0.45, 0.04), CF(0.2, -0.4, -hips.Size.Z / 2 - 0.12), Color3.fromRGB(255, 246, 238), M.Fabric)
+		attach(model, hips, "ApronSkirt", V(hips.Size.X * 1.02, 1.9, 0.08), CF(0, -0.75, -hips.Size.Z / 2 - 0.06), look.apron, M.SmoothPlastic)
+		attach(model, hips, "ApronTie", V(hips.Size.X * 1.06, 0.2, hips.Size.Z * 1.12), CF(0, hips.Size.Y * 0.3, 0), look.apron, M.SmoothPlastic)
+		attach(model, hips, "ApronBow", V(0.5, 0.3, 0.15), CF(0, hips.Size.Y * 0.3, hips.Size.Z / 2 + 0.1), look.apron, M.SmoothPlastic)
+		attach(model, hips, "ApronPocket", V(0.8, 0.45, 0.04), CF(0.2, -0.4, -hips.Size.Z / 2 - 0.12), Color3.fromRGB(255, 246, 238), M.SmoothPlastic)
 	end
 	-- a collar for the blouse
-	attach(model, torso, "Collar", V(s.X * 0.5, 0.18, s.Z * 0.9), CF(0, s.Y * 0.47, -0.05), Color3.fromRGB(255, 250, 244), M.Fabric)
+	attach(model, torso, "Collar", V(s.X * 0.5, 0.18, s.Z * 0.9), CF(0, s.Y * 0.47, -0.05), Color3.fromRGB(255, 250, 244), M.SmoothPlastic)
 end
 
 PIECES.sweater = function(model, look) -- oversized, a bit long
@@ -285,17 +236,17 @@ PIECES.sweater = function(model, look) -- oversized, a bit long
 		return
 	end
 	local s = torso.Size
-	attach(model, torso, "SweaterBody", V(s.X * 1.12, s.Y * 1.02, s.Z * 1.18), CF(0, -0.02, 0), look.top, M.Fabric)
+	attach(model, torso, "SweaterBody", V(s.X * 1.12, s.Y * 1.02, s.Z * 1.18), CF(0, -0.02, 0), look.top, M.SmoothPlastic)
 	if hips then
-		attach(model, hips, "SweaterHem", V(hips.Size.X * 1.16, hips.Size.Y * 0.9, hips.Size.Z * 1.2), CF(0, hips.Size.Y * 0.1, 0), look.top:Lerp(Color3.new(0, 0, 0), 0.08), M.Fabric)
+		attach(model, hips, "SweaterHem", V(hips.Size.X * 1.16, hips.Size.Y * 0.9, hips.Size.Z * 1.2), CF(0, hips.Size.Y * 0.1, 0), look.top:Lerp(Color3.new(0, 0, 0), 0.08), M.SmoothPlastic)
 	end
 	for _, side in ipairs({ "Left", "Right" }) do
 		local arm = part(model, side .. "LowerArm")
 		if arm then
-			attach(model, arm, "Cuff", V(arm.Size.X * 1.25, 0.3, arm.Size.Z * 1.25), CF(0, -arm.Size.Y * 0.38, 0), look.top:Lerp(Color3.new(0, 0, 0), 0.08), M.Fabric)
+			attach(model, arm, "Cuff", V(arm.Size.X * 1.25, 0.3, arm.Size.Z * 1.25), CF(0, -arm.Size.Y * 0.38, 0), look.top:Lerp(Color3.new(0, 0, 0), 0.08), M.SmoothPlastic)
 		end
 	end
-	attach(model, torso, "Neckband", V(s.X * 0.55, 0.16, s.Z * 0.95), CF(0, s.Y * 0.5, 0), look.top:Lerp(Color3.new(0, 0, 0), 0.1), M.Fabric)
+	attach(model, torso, "Neckband", V(s.X * 0.55, 0.16, s.Z * 0.95), CF(0, s.Y * 0.5, 0), look.top:Lerp(Color3.new(0, 0, 0), 0.1), M.SmoothPlastic)
 end
 
 PIECES.jacket = function(model, look) -- plain dark jacket over a pale shirt
@@ -343,10 +294,10 @@ PIECES.hoodie = function(model, look)
 		return
 	end
 	local s = torso.Size
-	attach(model, torso, "Hood", V(s.X * 0.75, 0.55, 0.5), CF(0, s.Y * 0.42, s.Z / 2 + 0.12) * A(rad(-15), 0, 0), look.top:Lerp(Color3.new(0, 0, 0), 0.06), M.Fabric)
-	attach(model, torso, "HoodiePocket", V(s.X * 0.6, s.Y * 0.3, 0.06), CF(0, -s.Y * 0.3, -s.Z / 2 - 0.03), look.top:Lerp(Color3.new(0, 0, 0), 0.08), M.Fabric)
+	attach(model, torso, "Hood", V(s.X * 0.75, 0.55, 0.5), CF(0, s.Y * 0.42, s.Z / 2 + 0.12) * A(rad(-15), 0, 0), look.top:Lerp(Color3.new(0, 0, 0), 0.06), M.SmoothPlastic)
+	attach(model, torso, "HoodiePocket", V(s.X * 0.6, s.Y * 0.3, 0.06), CF(0, -s.Y * 0.3, -s.Z / 2 - 0.03), look.top:Lerp(Color3.new(0, 0, 0), 0.08), M.SmoothPlastic)
 	for _, side in ipairs({ -1, 1 }) do
-		attach(model, torso, "String", V(0.05, s.Y * 0.35, 0.05), CF(side * 0.16, s.Y * 0.2, -s.Z / 2 - 0.05), Color3.fromRGB(250, 248, 245), M.Fabric)
+		attach(model, torso, "String", V(0.05, s.Y * 0.35, 0.05), CF(side * 0.16, s.Y * 0.2, -s.Z / 2 - 0.05), Color3.fromRGB(250, 248, 245), M.SmoothPlastic)
 	end
 	local _ = head
 end
@@ -355,7 +306,7 @@ PIECES.rolledJeans = function(model, look)
 	for _, side in ipairs({ "Left", "Right" }) do
 		local leg = part(model, side .. "LowerLeg")
 		if leg then
-			attach(model, leg, "Cuff", V(leg.Size.X * 1.18, 0.3, leg.Size.Z * 1.18), CF(0, -leg.Size.Y * 0.32, 0), look.bottom:Lerp(Color3.new(1, 1, 1), 0.25), M.Fabric)
+			attach(model, leg, "Cuff", V(leg.Size.X * 1.18, 0.3, leg.Size.Z * 1.18), CF(0, -leg.Size.Y * 0.32, 0), look.bottom:Lerp(Color3.new(1, 1, 1), 0.25), M.SmoothPlastic)
 		end
 	end
 end
@@ -366,9 +317,9 @@ PIECES.graphicTee = function(model, look) -- a faded print with no words (a moon
 		return
 	end
 	local s = torso.Size
-	attach(model, torso, "PrintBack", V(s.X * 0.5, s.Y * 0.45, 0.04), CF(0, s.Y * 0.02, -s.Z / 2 - 0.02), look.print, M.Fabric)
-	attach(model, torso, "PrintMoon", V(0.06, 0.32, 0.32), CF(s.X * 0.1, s.Y * 0.1, -s.Z / 2 - 0.05) * A(0, rad(90), 0), look.print2, M.Fabric, Enum.PartType.Cylinder)
-	attach(model, torso, "PrintHill", V(s.X * 0.46, s.Y * 0.12, 0.05), CF(0, -s.Y * 0.12, -s.Z / 2 - 0.045), look.print2:Lerp(look.print, 0.5), M.Fabric)
+	attach(model, torso, "PrintBack", V(s.X * 0.5, s.Y * 0.45, 0.04), CF(0, s.Y * 0.02, -s.Z / 2 - 0.02), look.print, M.SmoothPlastic)
+	attach(model, torso, "PrintMoon", V(0.06, 0.32, 0.32), CF(s.X * 0.1, s.Y * 0.1, -s.Z / 2 - 0.05) * A(0, rad(90), 0), look.print2, M.SmoothPlastic, Enum.PartType.Cylinder)
+	attach(model, torso, "PrintHill", V(s.X * 0.46, s.Y * 0.12, 0.05), CF(0, -s.Y * 0.12, -s.Z / 2 - 0.045), look.print2:Lerp(look.print, 0.5), M.SmoothPlastic)
 end
 
 PIECES.cargoShorts = function(model, look)
@@ -376,7 +327,7 @@ PIECES.cargoShorts = function(model, look)
 		local leg = part(model, side .. "UpperLeg")
 		if leg then
 			local x = (side == "Left") and -1 or 1
-			attach(model, leg, "Pocket", V(0.08, leg.Size.Y * 0.35, leg.Size.Z * 0.6), CF(x * leg.Size.X / 2 + x * 0.04, -leg.Size.Y * 0.1, 0), look.bottom:Lerp(Color3.new(0, 0, 0), 0.15), M.Fabric)
+			attach(model, leg, "Pocket", V(0.08, leg.Size.Y * 0.35, leg.Size.Z * 0.6), CF(x * leg.Size.X / 2 + x * 0.04, -leg.Size.Y * 0.1, 0), look.bottom:Lerp(Color3.new(0, 0, 0), 0.15), M.SmoothPlastic)
 		end
 	end
 end
@@ -395,8 +346,8 @@ PIECES.lanternCharm = function(model, look) -- a belt with a little paper lanter
 	if not hips then
 		return
 	end
-	attach(model, hips, "Belt", V(hips.Size.X * 1.2, 0.18, hips.Size.Z * 1.22), CF(0, hips.Size.Y * 0.1, 0), Color3.fromRGB(110, 76, 58), M.Fabric)
-	attach(model, hips, "CharmCord", V(0.04, 0.3, 0.04), CF(hips.Size.X * 0.55, -0.1, -0.1), Color3.fromRGB(110, 76, 58), M.Fabric)
+	attach(model, hips, "Belt", V(hips.Size.X * 1.2, 0.18, hips.Size.Z * 1.22), CF(0, hips.Size.Y * 0.1, 0), Color3.fromRGB(110, 76, 58), M.SmoothPlastic)
+	attach(model, hips, "CharmCord", V(0.04, 0.3, 0.04), CF(hips.Size.X * 0.55, -0.1, -0.1), Color3.fromRGB(110, 76, 58), M.SmoothPlastic)
 	blob(model, hips, "CharmLantern", V(0.26, 0.32, 0.26), CF(hips.Size.X * 0.55, -0.38, -0.1), Color3.fromRGB(255, 226, 190), M.SmoothPlastic)
 	attach(model, hips, "CharmCap", V(0.18, 0.05, 0.18), CF(hips.Size.X * 0.55, -0.22, -0.1), Color3.fromRGB(110, 76, 58), M.Wood)
 end
@@ -405,7 +356,7 @@ PIECES.headband = function(model, look)
 	local head = part(model, "Head")
 	if head then
 		local h = head.Size
-		attach(model, head, "Headband", V(h.X * 1.1, h.Y * 0.16, h.Z * 1.12), CF(0, h.Y * 0.3, 0.02), look.headband, M.Fabric)
+		attach(model, head, "Headband", V(h.X * 1.1, h.Y * 0.16, h.Z * 1.12), CF(0, h.Y * 0.3, 0.02), look.headband, M.SmoothPlastic)
 	end
 end
 
@@ -414,8 +365,8 @@ PIECES.fishingCap = function(model, look) -- pushed back on the head
 	if head then
 		local h = head.Size
 		local tilt = CF(0, h.Y * 0.48, h.Z * 0.12) * A(rad(-20), 0, rad(-4))
-		blob(model, head, "CapCrown", V(h.X * 1.08, h.Y * 0.42, h.Z * 1.08), tilt, look.cap, M.Fabric)
-		attach(model, head, "CapBrim", V(h.X * 0.82, 0.07, h.Z * 0.5), tilt * CF(0, -h.Y * 0.08, -h.Z * 0.6) * A(rad(-8), 0, 0), look.cap:Lerp(Color3.new(0, 0, 0), 0.12), M.Fabric)
+		blob(model, head, "CapCrown", V(h.X * 1.08, h.Y * 0.42, h.Z * 1.08), tilt, look.cap, M.SmoothPlastic)
+		attach(model, head, "CapBrim", V(h.X * 0.82, 0.07, h.Z * 0.5), tilt * CF(0, -h.Y * 0.08, -h.Z * 0.6) * A(rad(-8), 0, 0), look.cap:Lerp(Color3.new(0, 0, 0), 0.12), M.SmoothPlastic)
 	end
 end
 
@@ -423,8 +374,8 @@ PIECES.deliveryCap = function(model, look)
 	local head = part(model, "Head")
 	if head then
 		local h = head.Size
-		blob(model, head, "CapCrown", V(h.X * 1.08, h.Y * 0.45, h.Z * 1.08), CF(0, h.Y * 0.45, 0.02), look.cap, M.Fabric)
-		attach(model, head, "CapBrim", V(h.X * 0.85, 0.07, h.Z * 0.5), CF(0, h.Y * 0.3, -h.Z * 0.62), look.cap, M.Fabric)
+		blob(model, head, "CapCrown", V(h.X * 1.08, h.Y * 0.45, h.Z * 1.08), CF(0, h.Y * 0.45, 0.02), look.cap, M.SmoothPlastic)
+		attach(model, head, "CapBrim", V(h.X * 0.85, 0.07, h.Z * 0.5), CF(0, h.Y * 0.3, -h.Z * 0.62), look.cap, M.SmoothPlastic)
 	end
 end
 
@@ -435,20 +386,20 @@ end
 local PROPS = {
 	broom = function(model, hand)
 		attach(model, hand, "BroomHandle", V(0.22, 5, 0.22), CF(0, -1.6, -0.2), Color3.fromRGB(170, 130, 90), M.Wood)
-		attach(model, hand, "BroomHead", V(1.1, 0.9, 0.35), CF(0, -4.3, -0.2), Color3.fromRGB(205, 175, 110), M.Fabric)
+		attach(model, hand, "BroomHead", V(1.1, 0.9, 0.35), CF(0, -4.3, -0.2), Color3.fromRGB(205, 175, 110), M.SmoothPlastic)
 	end,
 	cloth = function(model, hand)
-		attach(model, hand, "Cloth", V(0.7, 0.12, 0.6), CF(0, -0.2, -0.1), Color3.fromRGB(190, 210, 225), M.Fabric)
+		attach(model, hand, "Cloth", V(0.7, 0.12, 0.6), CF(0, -0.2, -0.1), Color3.fromRGB(190, 210, 225), M.SmoothPlastic)
 	end,
 	jar = function(model, hand)
 		attach(model, hand, "Jar", V(0.9, 0.9, 0.9), CF(0, -0.35, -0.5) * A(0, 0, rad(90)), Color3.fromRGB(225, 238, 240), M.Glass, Enum.PartType.Cylinder)
 	end,
 	foodBag = function(model, hand)
-		attach(model, hand, "FoodBag", V(0.6, 0.8, 0.4), CF(0, -0.45, 0), Color3.fromRGB(240, 215, 165), M.Fabric)
+		attach(model, hand, "FoodBag", V(0.6, 0.8, 0.4), CF(0, -0.45, 0), Color3.fromRGB(240, 215, 165), M.SmoothPlastic)
 	end,
 	duster = function(model, hand)
 		attach(model, hand, "DusterHandle", V(0.12, 1.2, 0.12), CF(0, -0.4, -0.2), Color3.fromRGB(150, 104, 74), M.Wood)
-		blob(model, hand, "DusterTop", V(0.5, 0.6, 0.5), CF(0, -1.1, -0.2), Color3.fromRGB(240, 225, 215), M.Fabric)
+		blob(model, hand, "DusterTop", V(0.5, 0.6, 0.5), CF(0, -1.1, -0.2), Color3.fromRGB(240, 225, 215), M.SmoothPlastic)
 	end,
 }
 
@@ -460,14 +411,25 @@ local PROPS = {
 	spec = {
 		id, name, ground (Vector3 on the floor), facing (Vector3 to look at),
 		look = { skin, top, sleeve, sleeves, bottom, legs, shoes, socks, ... },
-		hair = { "lowBun", color, accent }, face = "gentle", pieces = { "apron", ... },
+		hair = { "lowBun", color, accent }, pieces = { "apron", ... },
 		small = true (kids), prop = "broom", carry = true, action = "sweep", walker = true,
-		catalog = Config.NPC_LOOKS[id]  (optional catalog IDs)
+		noPrompt = true (no Talk prompt), faceId / outfitId (which FACES / OUTFITS entry)
 	}
 ]]
+local function filled(v)
+	return v ~= nil and v ~= 0 and v ~= "" and not (type(v) == "table" and #v == 0)
+end
+
 function People.spawn(parent, spec)
 	local look = spec.look or {}
-	local catalog = spec.catalog or {}
+	local catalog = {}
+	for k, v in pairs(People.OUTFITS[spec.outfitId or spec.id] or {}) do
+		catalog[k] = v
+	end
+	local faceInfo = People.FACES[spec.faceId or spec.id] or {}
+	if filled(faceInfo.face) then
+		catalog.face = faceInfo.face
+	end
 	local function has(slot)
 		local v = catalog[slot]
 		return v ~= nil and v ~= 0 and v ~= "" and not (type(v) == "table" and #v == 0)
@@ -565,8 +527,9 @@ function People.spawn(parent, spec)
 	if head and spec.hair and not has("hair") and HAIR[spec.hair[1]] then
 		HAIR[spec.hair[1]](model, head, spec.hair[2], spec.hair[3])
 	end
-	if head and spec.face and not has("face") and FACES[spec.face] then
-		FACES[spec.face](model, head, skin)
+	-- the face: Roblox's classic face decal (default, or the FACES id). Nothing built in code.
+	if head and not head:FindFirstChildOfClass("Decal") then
+		Build.make("Decal", { Name = "face", Face = Enum.NormalId.Front, Texture = "rbxasset://textures/face.png" }, head)
 	end
 	if spec.prop and PROPS[spec.prop] then
 		PROPS[spec.prop](model, model:FindFirstChild("RightHand"))
@@ -574,12 +537,34 @@ function People.spawn(parent, spec)
 	local torso = model:FindFirstChild("UpperTorso")
 	if spec.carry and torso then
 		attach(model, torso, "DeliveryBox", V(1.6, 1, 1.1), CF(0, -0.4, -1.05), Color3.fromRGB(205, 165, 120), M.Cardboard)
-		attach(model, torso, "BoxRibbon", V(1.62, 0.15, 1.12), CF(0, -0.15, -1.05), Color3.fromRGB(220, 150, 165), M.Fabric)
+		attach(model, torso, "BoxRibbon", V(1.62, 0.15, 1.12), CF(0, -0.15, -1.05), Color3.fromRGB(220, 150, 165), M.SmoothPlastic)
 	end
 	model.Parent = parent
 
 	model:SetAttribute("Action", spec.action or "idle")
 	model:SetAttribute("Person", spec.id)
+	model:SetAttribute("SpeakerName", spec.name) -- the screen bobs their head while they talk
+	game:GetService("CollectionService"):AddTag(model, "MochiNPC")
+	-- an optional talking face: load its picture once so the screen can swap to it
+	if head and filled(faceInfo.talk) then
+		task.spawn(function()
+			local ok, asset = pcall(function()
+				return game:GetService("InsertService"):LoadAsset(tonumber(faceInfo.talk))
+			end)
+			local decal = ok and asset and asset:FindFirstChildWhichIsA("Decal", true)
+			local current = head:FindFirstChildOfClass("Decal")
+			if decal and current then
+				model:SetAttribute("FaceTexture", current.Texture)
+				model:SetAttribute("TalkTexture", decal.Texture)
+				print("[MochiMoon] Talking face loaded for " .. tostring(spec.name))
+			else
+				warn("[MochiMoon] Could not load the talking face for " .. tostring(spec.name) .. " (it will just bob)")
+			end
+			if asset then
+				asset:Destroy()
+			end
+		end)
+	end
 
 	-- Roblox's standard idle animation, so they breathe and shift their weight
 	local animator = humanoid:FindFirstChildOfClass("Animator") or Build.make("Animator", {}, humanoid)
@@ -596,12 +581,83 @@ function People.spawn(parent, spec)
 		end
 	end)
 
-	local prompt = Build.prompt(root, "Talk", spec.name, 0, 10)
-	prompt.UIOffset = Vector2.new(0, 60)
-	prompt.Exclusivity = Enum.ProximityPromptExclusivity.OnePerButton
+	-- walkers play the walk animation whenever they move
+	if walkTrack then
+		humanoid.Running:Connect(function(speed)
+			if speed > 0.5 and not walkTrack.IsPlaying then
+				walkTrack:Play(0.2)
+				walkTrack:AdjustSpeed(math.clamp(speed / 12, 0.5, 1.4))
+			elseif speed <= 0.5 and walkTrack.IsPlaying then
+				walkTrack:Stop(0.3)
+			end
+		end)
+	end
+
+	local prompt
+	if not spec.noPrompt then
+		prompt = Build.prompt(root, "Talk", spec.name, 0, 10, true) -- (inside the body, so no line-of-sight check)
+		prompt.UIOffset = Vector2.new(0, 60)
+		prompt.Exclusivity = Enum.ProximityPromptExclusivity.OnePerButton
+	end
 
 	return { model = model, humanoid = humanoid, root = root, prompt = prompt, walkTrack = walkTrack, spec = spec }
 end
+---------------------------------------------------------------------
+-- Café cast + customers (built the same way as the lobby people)
+---------------------------------------------------------------------
+
+local SKINS = { Color3.fromRGB(246, 220, 200), Color3.fromRGB(234, 196, 170), Color3.fromRGB(214, 168, 136), Color3.fromRGB(176, 128, 96), Color3.fromRGB(140, 98, 72), Color3.fromRGB(250, 228, 214) }
+local TOPS = { Color3.fromRGB(196, 214, 232), Color3.fromRGB(214, 228, 200), Color3.fromRGB(246, 226, 178), Color3.fromRGB(222, 206, 238), Color3.fromRGB(244, 204, 186), Color3.fromRGB(240, 200, 212), Color3.fromRGB(150, 160, 176), Color3.fromRGB(196, 168, 140), Color3.fromRGB(236, 232, 224), Color3.fromRGB(120, 140, 120) }
+local BOTTOMS = { Color3.fromRGB(80, 90, 116), Color3.fromRGB(110, 96, 82), Color3.fromRGB(70, 66, 76), Color3.fromRGB(150, 140, 120), Color3.fromRGB(96, 118, 150), Color3.fromRGB(150, 120, 120) }
+local HAIRS = { { "short", Color3.fromRGB(50, 38, 34) }, { "ponytail", Color3.fromRGB(88, 60, 48) }, { "messy", Color3.fromRGB(60, 42, 36) }, { "lowBun", Color3.fromRGB(70, 50, 46) }, { "short", Color3.fromRGB(140, 100, 70) }, { "ponytail", Color3.fromRGB(30, 26, 26) }, { "messy", Color3.fromRGB(180, 140, 100) } }
+local TOP_PIECES = { {}, { "sweater" }, { "hoodie" }, { "graphicTee" }, {} }
+
+-- A customer: a steady look from their name, so Sora always looks like Sora.
+function People.customerSpec(name, ground, facing)
+	local seed = 0
+	for i = 1, #name do
+		seed = (seed * 31 + string.byte(name, i)) % 100000
+	end
+	local rng = Random.new(seed)
+	local function pick(list)
+		return list[rng:NextInteger(1, #list)]
+	end
+	local top = pick(TOPS)
+	local hair = pick(HAIRS)
+	local pieces = {}
+	for _, piece in ipairs(pick(TOP_PIECES)) do
+		table.insert(pieces, piece)
+	end
+	local short = rng:NextNumber() < 0.35
+	if rng:NextNumber() < 0.5 then
+		table.insert(pieces, "sneakers")
+	end
+	return {
+		id = name, faceId = name, outfitId = "customer", name = name, ground = ground, facing = facing,
+		walker = true, noPrompt = true,
+		look = { skin = pick(SKINS), top = top, print = Color3.fromRGB(250, 244, 232), print2 = pick(TOPS), sleeves = short and "short" or "long", bottom = pick(BOTTOMS), legs = (rng:NextNumber() < 0.25) and "shorts" or "long", socks = Color3.fromRGB(246, 240, 230), shoes = Color3.fromRGB(80, 66, 60), sole = Color3.fromRGB(240, 236, 230) },
+		hair = hair, pieces = pieces,
+	}
+end
+
+-- The story cast in the café
+function People.castSpec(kind, name, ground, facing)
+	if kind == "theo" then
+		return { id = "theo", name = name or "Theo", ground = ground, facing = facing, noPrompt = true,
+			look = { skin = Color3.fromRGB(238, 206, 182), top = Color3.fromRGB(248, 244, 236), bottom = Color3.fromRGB(96, 80, 72), shoes = Color3.fromRGB(70, 52, 46), apron = Color3.fromRGB(236, 178, 192) },
+			hair = { "short", Color3.fromRGB(120, 84, 58) }, pieces = { "apron" } }
+	elseif kind == "milo" or kind == "hooded" then
+		return { id = "milo", faceId = (kind == "hooded") and "hooded" or "milo", name = name or "Milo", ground = ground, facing = facing, noPrompt = true, walker = true,
+			look = { skin = Color3.fromRGB(226, 190, 160), top = Color3.fromRGB(78, 82, 92), bottom = Color3.fromRGB(58, 62, 76), shoes = Color3.fromRGB(40, 36, 36), sole = Color3.fromRGB(200, 196, 190) },
+			hair = { "messy", Color3.fromRGB(46, 36, 32) }, pieces = { "hoodie", "sneakers" } }
+	elseif kind == "ichika" then
+		return { id = "Ichika", faceId = "Ichika", outfitId = "customer", name = name or "Ichika", ground = ground, facing = facing, noPrompt = true, walker = true,
+			look = { skin = Color3.fromRGB(240, 212, 192), top = Color3.fromRGB(214, 200, 182), bottom = Color3.fromRGB(110, 100, 104), shoes = Color3.fromRGB(90, 70, 64) },
+			hair = { "lowBun", Color3.fromRGB(40, 32, 30), Color3.fromRGB(200, 170, 120) }, pieces = { "sweater" } }
+	end
+	return People.customerSpec(name or "Guest", ground, facing)
+end
+
 -- Walk between points at a relaxed pace, pausing at each one.
 -- Stops when someone talks to them (person.busy = true).
 function People.wander(person, points, pause)
@@ -613,10 +669,6 @@ function People.wander(person, points, pause)
 			else
 				local target = points[index]
 				index = index % #points + 1
-				if person.walkTrack then
-					person.walkTrack:Play(0.25)
-					person.walkTrack:AdjustSpeed(person.humanoid.WalkSpeed / 12)
-				end
 				person.humanoid:MoveTo(target)
 				local reached = false
 				local conn = person.humanoid.MoveToFinished:Connect(function()
@@ -629,9 +681,6 @@ function People.wander(person, points, pause)
 				conn:Disconnect()
 				if person.busy then
 					person.humanoid:MoveTo(person.root.Position)
-				end
-				if person.walkTrack then
-					person.walkTrack:Stop(0.35)
 				end
 				task.wait(pause or 4)
 			end

@@ -30,8 +30,8 @@ local PLASTER = Color3.fromRGB(245, 232, 215)
 local WOOD = Color3.fromRGB(150, 104, 74)
 local DECK = Color3.fromRGB(170, 120, 85)
 local DARK_WOOD = Color3.fromRGB(100, 70, 55)
-local SIGN_WOOD = Color3.fromRGB(110, 76, 58)
-local SIGN_TEXT = Color3.fromRGB(255, 236, 214)
+local SIGN_WOOD = Color3.fromRGB(232, 210, 178) -- painted light wood, so the brown letters read
+local SIGN_TEXT = Color3.fromRGB(88, 58, 44)
 local LIGHT_WOOD = Color3.fromRGB(230, 205, 175)
 local ROOF = Color3.fromRGB(70, 58, 62)
 local RIDGE = Color3.fromRGB(55, 45, 48)
@@ -49,15 +49,19 @@ local LANTERNS = { Color3.fromRGB(246, 172, 188), Color3.fromRGB(255, 226, 182),
 local HUTS = { { 2, "Table for Two" }, { 3, "Table for Three" }, { 4, "Table for Four" }, { 5, "Table for Five" } }
 
 -- where everything is
-local SPAWN = V(0, 0, 150)
+-- (everything is about 25% closer to the crossroads than before; the shrine did not move)
+local SPAWN = V(0, 0, 115)
 local CROSS = V(0, 0, 10)
-local POND = V(-140, 0, 10)
-local SHRINE = V(150, 0, 10)
-local BREAK_ROOM = V(70, 0, 46)
-local HUT_Z = -120
-local HUT_XS = { -78, -26, 26, 78 }
-local LAWN_Z = -90 -- the path in front of the waiting rooms
-local STALL_ZS = { 104, 74, 44 } -- market rows, south to north
+local POND = V(-105, 0, 10)
+local SHRINE = V(150, 0, 10) -- DO NOT MOVE: the shrine stays exactly where it is
+local BREAK_ROOM = V(52, 0, 37)
+local FORTUNE = V(96, 0, 27) -- the fortune teller's tent, beside the shrine path
+local HUT_Z = -88
+local HUT_XS = { -58, -19.5, 19.5, 58 }
+local LAWN_Z = -65 -- the path in front of the waiting rooms
+local STALL_ZS = { 80, 58, 36 } -- market rows, south to north
+local EDGE = { west = -160, east = 196, north = -108, south = 148 } -- the hedge around the map
+local buildEdge, decorateLobby -- (defined further down)
 local STALL_X = 18
 
 -- small parts you can't bump into
@@ -74,47 +78,78 @@ end
 -- Paths: a soft sandy bed with flat stones on top
 ---------------------------------------------------------------------
 
-local function pathLine(parent, from, to, width)
+local TERRAIN -- set in Lobby.build
+local PATH_COBBLE = Color3.fromRGB(180, 170, 160) -- warm grey, never green
+local PATH_COBBLE2 = Color3.fromRGB(162, 152, 144)
+local PATH_MORTAR = Color3.fromRGB(128, 118, 110)
+local PATH_BORDER = Color3.fromRGB(140, 130, 122)
+local PATH_LIFT = 0.25 -- the cobbles' tops sit this far above the grass
+
+-- the top of the ground (terrain) under a spot, ignoring the lobby's own parts
+local function groundTop(parent, pos)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { parent }
+	local hit = workspace:Raycast(V(pos.X, 60, pos.Z), V(0, -120, 0), params)
+	return hit and hit.Position.Y or 0
+end
+
+-- A cobbled path: warm grey cobbles, a darker mortar bed, border stones on both edges.
+-- The grass under it is swapped for bare ground, so grass blades never cover the stones.
+-- label: printed with the measured heights. keepWidth: for the narrow paths round the pond.
+local function pathLine(parent, from, to, width, label, keepWidth)
 	local dir = V(to.X - from.X, 0, to.Z - from.Z)
 	local length = dir.Magnitude
 	if length < 0.5 then
 		return
 	end
+	width = keepWidth and width or math.clamp(width, 6, 8)
 	local forward = dir.Unit
 	local side = V(-forward.Z, 0, forward.X)
 	local mid = (from + to) / 2
-	local darker = PATH_STONE:Lerp(Color3.fromRGB(120, 112, 108), 0.35)
-	if width <= 4 then
-		-- narrow paths: round stepping stones set into the grass
-		local steps = math.max(1, math.floor(length / 3.3))
-		for i = 0, steps do
-			local pos = from + forward * (i * length / steps) + side * (((i % 2) * 2 - 1) * 0.45)
-			local size = 2.5 + ((i * 37) % 5) * 0.15
-			Build.cylinder(parent, "SteppingStone", 0.35, size, V(pos.X, 0.02, pos.Z), (i % 3 == 0) and darker or PATH_STONE, M.Slate)
-		end
-		return
+	local base = groundTop(parent.Parent or parent, mid)
+	local along = CFrame.lookAt(V(mid.X, 0, mid.Z), V(to.X, 0, to.Z))
+	if TERRAIN and not keepWidth then
+		pcall(function()
+			TERRAIN:FillBlock(along * CF(0, base - 2, 0), V(width + 2, 4, length + 2), M.Ground)
+		end)
 	end
-	-- wide paths: rows of cobbles on a packed-earth bed
-	P(parent, "PathBed", V(width + 1.2, 0.3, length + 1.2), CFrame.lookAt(V(mid.X, 0.05, mid.Z), V(to.X, 0.05, to.Z)), PATH_BED, M.Ground)
-	local perRow = math.max(2, math.ceil(width / 2.5))
+	local top = base + PATH_LIFT
+	if label then
+		print(string.format("[MochiMoon] Path check (%s): ground top %.2f, path top %.2f", label, base, top))
+	end
+	-- the mortar bed (shows in the gaps between cobbles)
+	P(parent, "PathBed", V(width + 0.4, 0.3, length + 0.6), along * CF(0, top - 0.17, 0), PATH_MORTAR, M.Slate)
+	-- rows of cobbles, every other row shifted half a stone
+	local perRow = math.max(2, math.floor(width / 2.2))
 	local stoneW = width / perRow
-	local rows = math.floor(length / 2.1)
+	local rows = math.floor(length / 2)
 	for i = 0, rows do
 		local center = from + forward * (i * length / math.max(rows, 1))
 		local shift = (i % 2 == 0) and 0 or stoneW * 0.5
-		for j = 0, perRow - 1 do
-			local across = -width / 2 + stoneW * (j + 0.5) + shift
-			if across < width / 2 then
-				local w = stoneW - 0.3
-				if across + w / 2 > width / 2 then
-					w = (width / 2 - (across - w / 2))
-					across = width / 2 - w / 2
-				end
-				local pos = center + side * across
-				local turn = (((i * 7 + j * 13) % 5) - 2) * 2.5
-				local tone = ((i * 3 + j * 5) % 4 == 0) and darker or PATH_STONE
-				P(parent, "Cobble", V(w, 0.4, 1.8), CFrame.lookAt(V(pos.X, 0.15, pos.Z), V(pos.X + dir.X, 0.15, pos.Z + dir.Z)) * CFrame.Angles(0, math.rad(turn), 0), tone, M.Slate)
+		for k = 0, perRow - 1 do
+			local across = -width / 2 + stoneW * (k + 0.5) + shift
+			local w = stoneW - 0.28
+			if across + w / 2 > width / 2 then
+				w = width / 2 - (across - w / 2)
+				across = width / 2 - w / 2
 			end
+			if w > 0.4 then
+				local pos = center + side * across
+				local turn = (((i * 7 + k * 13) % 5) - 2) * 2.5
+				local tone = ((i * 3 + k * 5) % 3 == 0) and PATH_COBBLE2 or PATH_COBBLE
+				P(parent, "Cobble", V(w, 0.4, 1.7), CFrame.lookAt(V(pos.X, top - 0.2, pos.Z), V(pos.X + dir.X, top - 0.2, pos.Z + dir.Z)) * CFrame.Angles(0, math.rad(turn), 0), tone, M.Slate)
+			end
+		end
+	end
+	-- border stones along both edges
+	local steps = math.floor(length / 2.2)
+	for i = 0, steps do
+		local center = from + forward * (i * length / math.max(steps, 1))
+		for _, sgn in ipairs({ -1, 1 }) do
+			local pos = center + side * sgn * (width / 2 + 0.45)
+			local h = 0.5 + ((i * 11 + (sgn + 1) * 3) % 3) * 0.06
+			P(parent, "BorderStone", V(0.9, h, 1.9), CFrame.lookAt(V(pos.X, top + h / 2 - 0.2, pos.Z), V(pos.X + dir.X, top + h / 2 - 0.2, pos.Z + dir.Z)), PATH_BORDER, M.Slate)
 		end
 	end
 end
@@ -200,7 +235,8 @@ local function buildTerrain()
 	if not terrain then
 		return nil
 	end
-	terrain:FillBlock(CF(0, -6, 0), V(440, 12, 440), M.Grass)
+	-- wide enough that the edge of the grass is never visible past the hedge
+	terrain:FillBlock(CF(0, -6, 0), V(760, 12, 760), M.Grass)
 	for i, x in ipairs({ -170, -40, 90, 200 }) do
 		local radius = 95 + (i % 2) * 25
 		local center = V(x, -40, -320)
@@ -626,8 +662,8 @@ local function buildBreakRoom(parent, cf, refs, Config)
 		P(room, "Cabinet", V(3.4, 6.4, 2.6), base * CF(0, 3.2, 0), body, M.SmoothPlastic)
 		P(room, "CabinetSide", V(3.5, 6.5, 0.3), base * CF(0, 3.2, -1.2), CREAM, M.SmoothPlastic)
 		local screen = P(room, "Screen", V(2.6, 2, 0.1), base * CF(0, 4.3, 1.32) * CFrame.Angles(math.rad(-10), 0, 0), Color3.fromRGB(32, 24, 34), M.SmoothPlastic, { CanCollide = false })
-		local screenGui = Build.artSurface(screen, Enum.NormalId.Back, Config.ART.arcadeScreen, "Arcade attract screen", { dark = true, title = "Mochi Catch", sub = "press E to play" })
-		local best = Build.make("TextLabel", { Name = "Best", Size = UDim2.fromScale(1, 0.22), Position = UDim2.fromScale(0, 0.78), BackgroundTransparency = 0.3, BackgroundColor3 = Color3.fromRGB(40, 28, 40), BorderSizePixel = 0, Text = "best: nobody yet", TextScaled = true, FontFace = Build.SOFT, TextColor3 = SIGN_TEXT }, screenGui)
+		local screenGui = Build.artSurface(screen, Enum.NormalId.Back, Config.ART.arcadeScreen, "Arcade attract screen", { dark = true, top = true, title = "Mochi Catch", sub = "press E to play" })
+		local best = Build.make("TextLabel", { Name = "Best", Size = UDim2.fromScale(1, 0.2), Position = UDim2.fromScale(0, 0.76), BackgroundTransparency = 0.2, BackgroundColor3 = Color3.fromRGB(240, 226, 206), BorderSizePixel = 0, Text = "best: nobody yet", TextScaled = true, FontFace = Build.SOFT, TextColor3 = SIGN_TEXT }, screenGui)
 		local marquee = P(room, "Marquee", V(3.4, 0.9, 0.2), base * CF(0, 6.1, 1.4), CREAM, M.SmoothPlastic, { CanCollide = false })
 		Build.artSurface(marquee, Enum.NormalId.Back, Config.ART.arcadeMarquee, "Arcade sign", { title = "Mochi Catch" })
 		local panel = P(room, "Controls", V(3.2, 0.3, 1.2), base * CF(0, 3.1, 1.9) * CFrame.Angles(math.rad(15), 0, 0), Color3.fromRGB(60, 46, 50), M.SmoothPlastic)
@@ -970,7 +1006,12 @@ local function buildPond(parent, c, refs, terrain)
 		if inPond(c, pos, 2) and math.abs(pos.X - c.X) > 4.5 then
 			Build.cylinder(pond, "LilyPad", 0.08, 2 + (k % 3) * 0.5, pos, Color3.fromRGB(120, 168, 104), M.SmoothPlastic, { CanCollide = false })
 			if k % 3 == 0 then
-				Build.ball(pond, "Lotus", 0.8, pos + V(0, 0.35, 0), Color3.fromRGB(250, 200, 214), M.SmoothPlastic, { CanCollide = false })
+				-- a lotus: a ring of pointed petals round a little yellow middle
+				for petal = 0, 5 do
+					local leaf = P(pond, "LotusPetal", V(0.32, 0.5, 0.1), CFrame.new(pos + V(0, 0.3, 0)) * CFrame.Angles(0, petal * math.pi / 3, 0) * CF(0, 0, -0.2) * CFrame.Angles(math.rad(-30), 0, 0), Color3.fromRGB(250, 206, 218), M.SmoothPlastic, { CanCollide = false })
+					leaf.Shape = Enum.PartType.Wedge
+				end
+				Build.ball(pond, "LotusMiddle", 0.25, pos + V(0, 0.3, 0), Color3.fromRGB(246, 214, 120), M.SmoothPlastic, { CanCollide = false })
 			end
 		end
 	end
@@ -994,17 +1035,55 @@ local function buildPond(parent, c, refs, terrain)
 			P(pond, "DockPost", V(0.5, 5, 0.5), dockCenter + V(dx, -2.2, dz), DARK_WOOD, M.Wood)
 		end
 	end
-	refs.koiPrompt = Build.prompt(dock, "Feed the koi", "Koi Pond", 0.5, 10)
+	-- a wooden food bowl with a little scoop, at the end of the dock
+	local bowlSpot = dockCenter + V(-3, 0.25, 1.3)
+	Build.cylinder(pond, "FoodBowl", 0.5, 1.4, bowlSpot, Color3.fromRGB(176, 124, 84), M.Wood)
+	Build.cylinder(pond, "FoodBowlRim", 0.1, 1.5, bowlSpot + V(0, 0.45, 0), Color3.fromRGB(150, 104, 70), M.Wood)
+	Build.cylinder(pond, "FoodPellets", 0.08, 1.15, bowlSpot + V(0, 0.4, 0), Color3.fromRGB(168, 112, 70), M.Pebble)
+	local scoopCF = CFrame.new(bowlSpot + V(0.2, 0.62, 0)) * CFrame.Angles(0, math.rad(30), math.rad(-18))
+	P(pond, "ScoopHandle", V(1.2, 0.1, 0.12), scoopCF * CF(0.5, 0, 0), Color3.fromRGB(210, 170, 120), M.Wood, { CanCollide = false })
+	local cup = P(pond, "ScoopCup", V(0.3, 0.35, 0.35), scoopCF * CF(-0.15, 0, 0), Color3.fromRGB(210, 170, 120), M.Wood, { CanCollide = false })
+	cup.Shape = Enum.PartType.Cylinder
+	refs.koiPrompt = Build.prompt(cup, "Feed the koi", "Food Bowl", 0, 8)
 	refs.feederSpot = { ground = dockCenter + V(-2.5, 0.25, -0.6), facing = dockCenter + V(-10, 0.25, -0.6) }
 	refs.dockSpot = c + V(13, WATER_LEVEL - 0.7, -3)
 
 	-- koi fish (they swim just under the surface)
 	refs.koi = {}
 	local colors = { Color3.fromRGB(250, 140, 70), CREAM, Color3.fromRGB(250, 170, 90), Color3.fromRGB(230, 100, 80), Color3.fromRGB(255, 236, 220), Color3.fromRGB(245, 130, 60), Color3.fromRGB(250, 200, 130) }
+	local KOI_SPOT = { Color3.fromRGB(240, 120, 60), CREAM, Color3.fromRGB(250, 250, 246) }
 	for i, color in ipairs(colors) do
-		local fish = P(pond, "Koi", V(0.7, 0.35, 2), c + V(0, WATER_LEVEL - 0.7, 0), color, M.SmoothPlastic, { CanCollide = false, CanQuery = false, CanTouch = false })
-		table.insert(refs.koi, { part = fish, radius = 4 + i * 1.1, speed = 0.22 + (i % 3) * 0.07, phase = i * 1.1 })
+		-- a real koi shape: a long rounded body, a head, a forked tail fin, a back fin
+		-- and two little side fins, with a patch of a second colour
+		local fishModel = Build.make("Model", { Name = "Koi" }, pond)
+		local quiet = { CanCollide = false, CanQuery = false, CanTouch = false }
+		local function fishPart(name, size, offset, partColor, shape)
+			local part = P(fishModel, name, size, CFrame.new(), partColor, M.SmoothPlastic, quiet)
+			if shape == "ball" then
+				Build.make("SpecialMesh", { MeshType = Enum.MeshType.Sphere }, part)
+			elseif shape == "wedge" then
+				part.Shape = Enum.PartType.Wedge
+			end
+			return { part = part, offset = offset }
+		end
+		local patch = KOI_SPOT[i % 3 + 1]
+		local parts = {
+			fishPart("Body", V(0.62, 0.45, 2.1), CF(0, 0, 0), color, "ball"),
+			fishPart("Head", V(0.5, 0.4, 0.7), CF(0, 0.02, -0.9), color, "ball"),
+			fishPart("Patch", V(0.5, 0.3, 0.8), CF(0, 0.1, -0.15), patch, "ball"),
+			fishPart("BackFin", V(0.06, 0.3, 0.7), CF(0, 0.3, 0.05) * CFrame.Angles(0, math.rad(180), 0), patch, "wedge"),
+			fishPart("SideFinL", V(0.4, 0.04, 0.3), CF(-0.38, -0.1, -0.45) * CFrame.Angles(0, math.rad(-30), math.rad(-20)), color, nil),
+			fishPart("SideFinR", V(0.4, 0.04, 0.3), CF(0.38, -0.1, -0.45) * CFrame.Angles(0, math.rad(30), math.rad(20)), color, nil),
+		}
+		local tailA = fishPart("TailTop", V(0.05, 0.5, 0.6), CF(0, 0.12, 1.25) * CFrame.Angles(math.rad(-35), 0, 0), patch, "ball")
+		local tailB = fishPart("TailBottom", V(0.05, 0.5, 0.6), CF(0, -0.12, 1.25) * CFrame.Angles(math.rad(35), 0, 0), patch, "ball")
+		table.insert(refs.koi, {
+			model = fishModel, parts = parts, tail = { tailA, tailB },
+			cf = CFrame.new(c + V(0, WATER_LEVEL - 0.7, 0)),
+			radius = 4 + i * 1.1, speed = 0.16 + (i % 3) * 0.05, phase = i * 1.1,
+		})
 	end
+	refs.waterLevel = c.Y + WATER_LEVEL
 	refs.pondCenter = c + V(0, WATER_LEVEL - 0.7, -1)
 
 	-- a bench on the bank to sit and watch
@@ -1023,13 +1102,388 @@ end
 -- The people
 ---------------------------------------------------------------------
 
+---------------------------------------------------------------------
+-- The map edge: a tall hedge, a low wooden fence in front of it and a
+-- line of trees behind it, so the end of the grass is never visible.
+---------------------------------------------------------------------
+
+local HEDGE = Color3.fromRGB(86, 120, 78)
+local HEDGE_DARK = Color3.fromRGB(70, 102, 66)
+
+local function lowFence(parent, a, b, color)
+	local dir = V(b.X - a.X, 0, b.Z - a.Z)
+	local length = dir.Magnitude
+	if length < 1 then
+		return
+	end
+	local posts = math.max(1, math.floor(length / 4))
+	for i = 0, posts do
+		local pos = a + dir * (i / posts)
+		P(parent, "FencePost", V(0.35, 2.4, 0.35), CF(pos.X, 1.2, pos.Z), color or LIGHT_WOOD, M.Wood)
+	end
+	local mid = (a + b) / 2
+	for _, y in ipairs({ 0.9, 1.9 }) do
+		P(parent, "FenceRail", V(0.18, 0.22, length), CFrame.lookAt(V(mid.X, y, mid.Z), V(b.X, y, b.Z)), color or LIGHT_WOOD, M.Wood, { CanCollide = false })
+	end
+end
+
+local function roundTree(parent, ground, scale)
+	local k = scale or 1
+	Build.cylinder(parent, "EdgeTrunk", 6 * k, 1.2 * k, ground, Color3.fromRGB(110, 80, 62), M.Wood)
+	Build.ball(parent, "EdgeLeaves", 8 * k, ground + V(0, 8 * k, 0), HEDGE, M.LeafyGrass)
+	Build.ball(parent, "EdgeLeaves", 6 * k, ground + V(1.5 * k, 11 * k, 0.8 * k), HEDGE_DARK, M.LeafyGrass)
+end
+
+function buildEdge(lobby)
+	local edge = Build.make("Model", { Name = "MapEdge" }, lobby)
+	local w, e, n, so = EDGE.west, EDGE.east, EDGE.north, EDGE.south
+	local sides = {
+		{ V(w, 0, so), V(e, 0, so), V(0, 0, 1) },
+		{ V(w, 0, n), V(e, 0, n), V(0, 0, -1) },
+		{ V(w, 0, n), V(w, 0, so), V(-1, 0, 0) },
+		{ V(e, 0, n), V(e, 0, so), V(1, 0, 0) },
+	}
+	local count = 0
+	for _, side in ipairs(sides) do
+		local a, b, out = side[1], side[2], side[3]
+		local mid = (a + b) / 2
+		local length = (b - a).Magnitude
+		-- the hedge (one long soft green wall)
+		P(edge, "Hedge", V(3, 5, length + 3), CFrame.lookAt(mid + out * 1.5 + V(0, 2.5, 0), b + out * 1.5 + V(0, 2.5, 0)), HEDGE, M.LeafyGrass)
+		-- the fence just inside it
+		lowFence(edge, a - out * 1.5, b - out * 1.5)
+		-- trees behind it, a little uneven
+		local trees = math.floor(length / 13)
+		for i = 0, trees do
+			local pos = a + (b - a) * (i / math.max(trees, 1)) + out * (7 + (i % 3) * 3)
+			roundTree(edge, pos, 1 + (i % 4) * 0.12)
+			count += 1
+		end
+	end
+	print("[MochiMoon] Map edge built: hedge, fence and " .. count .. " trees")
+end
+
+---------------------------------------------------------------------
+-- Small things that make the lobby feel lived in
+---------------------------------------------------------------------
+
+local function bench(parent, ground, facing)
+	local cf = CFrame.lookAt(ground, V(facing.X, ground.Y, facing.Z))
+	P(parent, "BenchSeat", V(5, 0.35, 1.6), cf * CF(0, 1.65, 0), WOOD, M.Wood)
+	P(parent, "BenchBack", V(5, 1.4, 0.3), cf * CF(0, 2.6, 0.8) * CFrame.Angles(math.rad(-10), 0, 0), WOOD, M.Wood)
+	for _, x in ipairs({ -2, 2 }) do
+		P(parent, "BenchLeg", V(0.35, 1.5, 1.4), cf * CF(x, 0.75, 0), DARK_WOOD, M.Wood)
+	end
+	local seat = sitSpot(parent, cf * CF(0, 1.95, 0), V(4, 0.2, 1.4), "Bench")
+	return seat
+end
+
+local function lanternPost(parent, ground)
+	P(parent, "LanternPost", V(0.45, 7, 0.45), CF(ground + V(0, 3.5, 0)), DARK_WOOD, M.Wood)
+	P(parent, "LanternArm", V(1.6, 0.25, 0.25), CF(ground + V(0.7, 6.8, 0)), DARK_WOOD, M.Wood)
+	Build.paperLantern(parent, ground + V(1.3, 5.9, 0), LANTERNS[(math.floor(ground.X + ground.Z) % 4) + 1])
+end
+
+local function flowerBed(parent, ground, seed)
+	P(parent, "FlowerBedRim", V(4.4, 0.6, 2.4), CF(ground + V(0, 0.3, 0)), LIGHT_WOOD, M.Wood)
+	P(parent, "FlowerBedSoil", V(4, 0.2, 2), CF(ground + V(0, 0.62, 0)), Color3.fromRGB(110, 84, 66), M.Ground)
+	for f = 0, 5 do
+		local x = -1.5 + (f % 3) * 1.5 + ((seed + f) % 2) * 0.3
+		local z = (f < 3) and -0.45 or 0.45
+		Build.cylinder(parent, "Stem", 0.7, 0.1, ground + V(x, 0.7, z), Color3.fromRGB(110, 150, 96), M.SmoothPlastic, { CanCollide = false })
+		Build.ball(parent, "Flower", 0.55, ground + V(x, 1.45, z), LANTERNS[(seed + f) % 4 + 1], M.SmoothPlastic, { CanCollide = false })
+	end
+end
+
+local function hedgeBlock(parent, ground, length, facing)
+	P(parent, "LowHedge", V(1.8, 2.2, length), CFrame.lookAt(ground + V(0, 1.1, 0), V(facing.X, 1.1, facing.Z)), HEDGE, M.LeafyGrass)
+end
+
+-- a cat loafing on the grass (ginger, cream paws), tail curled round
+local function sittingCat(parent, ground, facing)
+	local cf = CFrame.lookAt(ground, V(facing.X, ground.Y, facing.Z))
+	local fur, paw = Color3.fromRGB(226, 158, 98), Color3.fromRGB(252, 240, 226)
+	local body = P(parent, "CatBody", V(1.1, 1.05, 1.5), cf * CF(0, 0.55, 0.15), fur, M.SmoothPlastic)
+	Build.make("SpecialMesh", { MeshType = Enum.MeshType.Sphere }, body)
+	local head = Build.ball(parent, "CatHead", 0.85, (cf * CF(0, 1.2, -0.45)).Position, fur, M.SmoothPlastic)
+	head.CFrame = cf * CF(0, 1.2, -0.45)
+	for _, x in ipairs({ -0.22, 0.22 }) do
+		local ear = P(parent, "CatEar", V(0.24, 0.3, 0.12), cf * CF(x, 1.66, -0.45) * CFrame.Angles(0, 0, math.rad(x > 0 and -14 or 14)), fur, M.SmoothPlastic, { CanCollide = false })
+		ear.Shape = Enum.PartType.Wedge
+		Build.ball(parent, "CatPaw", 0.3, (cf * CF(x, 0.13, -0.6)).Position, paw, M.SmoothPlastic, { CanCollide = false })
+	end
+	box(parent, "CatMuzzle", V(0.34, 0.2, 0.1), cf * CF(0, 1.08, -0.87), paw)
+	box(parent, "CatTail", V(0.22, 0.22, 1.3), cf * CF(0.55, 0.2, 0.4) * CFrame.Angles(0, math.rad(-30), 0), fur)
+end
+
+-- a bicycle leaning on its kickstand
+local function parkedBike(parent, ground, facing)
+	local cf = CFrame.lookAt(ground, V(facing.X, ground.Y, facing.Z)) * CFrame.Angles(0, 0, math.rad(6))
+	local frame, tyre = Color3.fromRGB(176, 214, 206), Color3.fromRGB(56, 50, 50)
+	for _, z in ipairs({ -1.7, 1.7 }) do
+		local wheel = P(parent, "BikeWheel", V(0.2, 2.4, 2.4), cf * CF(0, 1.2, z), tyre, M.SmoothPlastic)
+		wheel.Shape = Enum.PartType.Cylinder
+		local hub = P(parent, "BikeHub", V(0.24, 1.8, 1.8), cf * CF(0, 1.2, z), Color3.fromRGB(220, 216, 210), M.Metal, { CanCollide = false })
+		hub.Shape = Enum.PartType.Cylinder
+	end
+	box(parent, "BikeFrameTop", V(0.18, 0.18, 2.6), cf * CF(0, 2.5, 0), frame)
+	box(parent, "BikeFrameDown", V(0.18, 0.18, 2.4), cf * CF(0, 1.85, -0.35) * CFrame.Angles(math.rad(-35), 0, 0), frame)
+	box(parent, "BikeSeatPost", V(0.16, 1.4, 0.16), cf * CF(0, 2.4, 0.9), frame)
+	box(parent, "BikeSeat", V(0.5, 0.18, 0.9), cf * CF(0, 3.15, 0.95), Color3.fromRGB(110, 76, 58))
+	box(parent, "BikeFork", V(0.16, 1.5, 0.16), cf * CF(0, 1.95, -1.6) * CFrame.Angles(math.rad(12), 0, 0), frame)
+	box(parent, "BikeBars", V(1.5, 0.16, 0.16), cf * CF(0, 2.8, -1.45), Color3.fromRGB(80, 74, 72))
+	box(parent, "BikeBasket", V(1, 0.7, 0.8), cf * CF(0, 2.6, -2.1), Color3.fromRGB(214, 180, 130))
+end
+
+-- a little round fountain with a bowl on a column
+local function fountain(parent, ground)
+	Build.cylinder(parent, "FountainRim", 1.2, 10, ground, STONE, M.Slate)
+	local water = Build.cylinder(parent, "FountainWater", 0.2, 9, ground + V(0, 1, 0), Color3.fromRGB(150, 196, 210), M.Glass, { CanCollide = false })
+	water.Transparency = 0.3
+	Build.cylinder(parent, "FountainColumn", 3.2, 1.2, ground + V(0, 1, 0), STONE, M.Slate)
+	Build.cylinder(parent, "FountainBowl", 0.6, 3.6, ground + V(0, 4.2, 0), STONE, M.Slate)
+	local spout = Build.ball(parent, "FountainTop", 0.8, ground + V(0, 5.1, 0), STONE, M.Slate)
+	Build.make("ParticleEmitter", {
+		Color = ColorSequence.new(Color3.fromRGB(220, 236, 244)),
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 1) }),
+		Size = NumberSequence.new(0.18, 0.05),
+		Lifetime = NumberRange.new(0.8, 1.1), Rate = 40, Speed = NumberRange.new(3, 4), SpreadAngle = Vector2.new(25, 25),
+		Acceleration = V(0, -14, 0),
+	}, spout)
+end
+
+-- a vending machine (cream and pink, rows of little bottles behind glass)
+local function vendingMachine(parent, ground, facing)
+	local cf = CFrame.lookAt(ground, V(facing.X, ground.Y, facing.Z))
+	P(parent, "VendingBody", V(4, 7, 3), cf * CF(0, 3.5, 0), Color3.fromRGB(246, 236, 222), M.SmoothPlastic)
+	P(parent, "VendingTop", V(4.2, 0.6, 3.2), cf * CF(0, 7.2, 0), ROSE, M.SmoothPlastic)
+	local glass = P(parent, "VendingGlass", V(3.2, 3.6, 0.1), cf * CF(0, 4.4, -1.52), Color3.fromRGB(220, 236, 240), M.Glass, { CanCollide = false })
+	glass.Transparency = 0.5
+	for row = 0, 2 do
+		for col = 0, 4 do
+			Build.cylinder(parent, "VendBottle", 0.8, 0.36, (cf * CF(-1.2 + col * 0.6, 2.9 + row * 1.15, -1.1)).Position, ({ ROSE, SAGE, PEACH, CREAM, GOLD })[(row + col) % 5 + 1], M.SmoothPlastic, { CanCollide = false })
+		end
+	end
+	P(parent, "VendingTray", V(2.6, 0.7, 0.2), cf * CF(0, 1.2, -1.52), Color3.fromRGB(60, 52, 54), M.SmoothPlastic)
+	P(parent, "CoinSlot", V(0.5, 0.9, 0.12), cf * CF(1.5, 3.6, -1.53), Color3.fromRGB(200, 190, 180), M.Metal)
+	local light = P(parent, "VendingLight", V(3, 0.2, 0.2), cf * CF(0, 6.4, -1.45), Color3.fromRGB(255, 240, 220), M.Neon, { CanCollide = false })
+	Build.light(light, 0.6, 10, Color3.fromRGB(255, 236, 214))
+end
+
+-- a bulletin board with missing-person flyers (part of the story)
+local FLYERS = {
+	{ title = "MISSING", body = "Rin, 19. Last seen walking home from her shift at Mochi Moon Café. Please call.", photo = true },
+	{ title = "LOST CAT", body = "Ginger, very friendly, answers to Biscuit. Reward: free taiyaki!", photo = false },
+	{ title = "MISSING", body = "Have you seen Haruto? He said he was 'just closing up.' That was in spring.", photo = true },
+	{ title = "Help wanted", body = "Mochi Moon Café is hiring! Friendly, hardworking, no family nearby preferred. Ask for Theo.", photo = false },
+}
+local function flyerBoard(parent, ground, facing, Config)
+	local cf = CFrame.lookAt(ground, V(facing.X, ground.Y, facing.Z))
+	for _, x in ipairs({ -3.6, 3.6 }) do
+		P(parent, "BoardPost", V(0.45, 7, 0.45), cf * CF(x, 3.5, 0), DARK_WOOD, M.Wood)
+	end
+	P(parent, "BoardRoof", V(8.6, 0.35, 1.8), cf * CF(0, 7.1, 0), ROOF, M.Slate)
+	local board = P(parent, "FlyerBoard", V(7.2, 4.4, 0.35), cf * CF(0, 4.4, 0), Color3.fromRGB(200, 164, 126), M.Wood)
+	local prompt = Build.prompt(board, "Read", "Flyers", 0, 10)
+	for i, flyer in ipairs(FLYERS) do
+		local x = -2.55 + (i - 1) * 1.7
+		local tilt = ({ -3, 2, -1, 4 })[i]
+		local paper = P(parent, "Flyer", V(1.5, 2.1, 0.05), cf * CF(x, 4.45, -0.2) * CFrame.Angles(0, 0, math.rad(tilt)), Color3.fromRGB(252, 248, 238), M.SmoothPlastic, { CanCollide = false })
+		local gui = Build.make("SurfaceGui", { Face = Enum.NormalId.Front, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 80, LightInfluence = 1 }, paper)
+		Build.make("TextLabel", { Size = UDim2.fromScale(0.9, 0.16), Position = UDim2.fromScale(0.05, 0.03), BackgroundTransparency = 1, Text = flyer.title, TextScaled = true, FontFace = Build.SIGN_FONT, TextColor3 = (flyer.title == "MISSING") and Color3.fromRGB(150, 60, 70) or Build.SIGN_INK }, gui)
+		Build.make("TextLabel", { Size = UDim2.fromScale(0.9, flyer.photo and 0.32 or 0.72), Position = UDim2.fromScale(0.05, flyer.photo and 0.64 or 0.22), BackgroundTransparency = 1, Text = flyer.body, TextScaled = true, TextWrapped = true, FontFace = Build.HAND, TextColor3 = Color3.fromRGB(70, 60, 60) }, gui)
+		if flyer.photo then
+			local photo = P(parent, "FlyerPhoto", V(0.9, 0.85, 0.03), paper.CFrame * CF(0, 0.15, -0.04), Color3.fromRGB(200, 196, 190), M.SmoothPlastic, { CanCollide = false })
+			Build.artSurface(photo, Enum.NormalId.Front, Config.ART.missingFlyer, "Missing flyer photo")
+		end
+		Build.ball(parent, "Pin", 0.18, (paper.CFrame * CF(0, 0.95, -0.08)).Position, LANTERNS[i], M.SmoothPlastic, { CanCollide = false })
+	end
+	return prompt
+end
+
+---------------------------------------------------------------------
+-- The fortune teller's tent (its own little stall beside the shrine path)
+---------------------------------------------------------------------
+
+local function sitPose(model)
+	-- bend the hips and knees so they sit on the stool (Roblox has no free sit pose for NPCs)
+	for _, side in ipairs({ "Left", "Right" }) do
+		local upper = model:FindFirstChild(side .. "UpperLeg")
+		local lower = model:FindFirstChild(side .. "LowerLeg")
+		local hip = upper and upper:FindFirstChild(side .. "Hip")
+		local knee = lower and lower:FindFirstChild(side .. "Knee")
+		if hip then
+			hip.C0 = hip.C0 * CFrame.Angles(math.rad(90), 0, 0)
+		end
+		if knee then
+			knee.C0 = knee.C0 * CFrame.Angles(math.rad(-90), 0, 0)
+		end
+	end
+	-- returns how high the hip joints are now, so the model can be lowered onto the seat
+	local torso = model:FindFirstChild("LowerTorso")
+	local upper = model:FindFirstChild("LeftUpperLeg")
+	local hip = upper and upper:FindFirstChild("LeftHip")
+	if torso and hip then
+		return (torso.CFrame * hip.C0).Position.Y, upper.Size.Z
+	end
+	return nil
+end
+
+local function buildFortuneTent(parent, refs, StoryData)
+	local tent = Build.make("Model", { Name = "FortuneTent" }, parent)
+	-- the front (local -Z) faces the shrine path
+	local cf = CFrame.lookAt(FORTUNE, FORTUNE + V(0, 0, -1))
+	P(tent, "TentFloor", V(11, 0.4, 9), cf * CF(0, 0.2, 0), DECK, M.WoodPlanks)
+	P(tent, "Rug", V(8, 0.08, 6), cf * CF(0, 0.44, 0.4), Color3.fromRGB(196, 140, 150), M.Fabric)
+	for _, x in ipairs({ -5, 5 }) do
+		for _, z in ipairs({ -4, 4 }) do
+			P(tent, "TentPole", V(0.4, 8, 0.4), cf * CF(x, 4.2, z), DARK_WOOD, M.Wood)
+		end
+	end
+	-- a peaked roof in cream and muted pink stripes
+	for i = 0, 5 do
+		local x = -5 + 10 / 6 * (i + 0.5)
+		local color = (i % 2 == 0) and CREAM or ROSE
+		P(tent, "TentRoof", V(10 / 6, 0.15, 5.4), cf * CF(x, 9.2, -2.3) * CFrame.Angles(math.rad(22), 0, 0), color, M.SmoothPlastic)
+		P(tent, "TentRoof", V(10 / 6, 0.15, 5.4), cf * CF(x, 9.2, 2.3) * CFrame.Angles(math.rad(-22), 0, 0), color, M.SmoothPlastic)
+	end
+	P(tent, "TentRidge", V(10.4, 0.35, 0.35), cf * CF(0, 10.25, 0), DARK_WOOD, M.Wood)
+	-- back and side curtains (smooth, no knit texture)
+	P(tent, "BackCurtain", V(10, 7.6, 0.15), cf * CF(0, 4.2, 4), Color3.fromRGB(214, 168, 176), M.SmoothPlastic)
+	for _, x in ipairs({ -5, 5 }) do
+		P(tent, "SideCurtain", V(0.15, 7.6, 3), cf * CF(x, 4.2, 2.5), Color3.fromRGB(226, 186, 192), M.SmoothPlastic)
+	end
+	-- the table with a cloth, a crystal ball on a little stand, and fanned cards
+	local tableTop = cf * CF(0, 0.4, -0.5)
+	Build.cylinder(tent, "TableCloth", 2.6, 4.4, tableTop.Position, Color3.fromRGB(200, 140, 152), M.Fabric)
+	Build.cylinder(tent, "TableTop", 0.2, 4.6, tableTop.Position + V(0, 2.6, 0), LIGHT_WOOD, M.Wood)
+	local top = tableTop.Position + V(0, 2.8, 0)
+	Build.cylinder(tent, "BallStand", 0.35, 1, top, DARK_WOOD, M.Wood)
+	Build.cylinder(tent, "BallStandRing", 0.2, 0.75, top + V(0, 0.35, 0), GOLD, M.Metal)
+	local ball = Build.ball(tent, "CrystalBall", 1.3, top + V(0, 1.15, 0), Color3.fromRGB(220, 226, 240), M.Glass)
+	ball.Transparency = 0.25
+	Build.light(ball, 0.5, 6, Color3.fromRGB(230, 214, 255))
+	for k = 0, 4 do
+		local angle = -30 + k * 15
+		box(tent, "Card", V(0.55, 0.03, 0.85), CFrame.new(top + (cf - cf.Position):VectorToWorldSpace(V(1.1, 0.02 + k * 0.006, -0.4))) * (cf - cf.Position) * CFrame.Angles(0, math.rad(angle), 0) * CF(0, 0, -0.25), (k % 2 == 0) and CREAM or Color3.fromRGB(236, 206, 212))
+	end
+	-- a hanging lantern at the front
+	Build.paperLantern(tent, (cf * CF(0, 8, -3.6)).Position, LANTERNS[1])
+	-- the rack of paper fortune slips (left side), each with a few English words
+	local rack = cf * CF(-3.6, 0.4, -2.6)
+	P(tent, "RackBase", V(2.6, 0.3, 0.8), rack * CF(0, 0.15, 0), DARK_WOOD, M.Wood)
+	for _, x in ipairs({ -1.15, 1.15 }) do
+		P(tent, "RackSide", V(0.2, 3.4, 0.2), rack * CF(x, 1.9, 0), DARK_WOOD, M.Wood)
+	end
+	for _, y in ipairs({ 2.2, 3.4 }) do
+		P(tent, "RackBar", V(2.4, 0.12, 0.12), rack * CF(0, y, 0), DARK_WOOD, M.Wood, { CanCollide = false })
+	end
+	local words = { "luck", "soon", "sweet", "listen", "home", "wait", "smile", "careful" }
+	for k = 0, 7 do
+		local row = math.floor(k / 4)
+		local slip = P(tent, "FortuneSlip", V(0.45, 0.9, 0.03), rack * CF(-0.85 + (k % 4) * 0.56, 1.75 + row * 1.2, -0.08) * CFrame.Angles(0, 0, math.rad((k % 3 - 1) * 6)), Color3.fromRGB(250, 244, 230), M.SmoothPlastic, { CanCollide = false })
+		local gui = Build.make("SurfaceGui", { Face = Enum.NormalId.Front, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 90 }, slip)
+		Build.make("TextLabel", { Size = UDim2.fromScale(1, 0.4), Position = UDim2.fromScale(0, 0.3), Rotation = 90, BackgroundTransparency = 1, Text = words[k + 1], TextScaled = true, FontFace = Build.SIGN_FONT, TextColor3 = Build.SIGN_INK }, gui)
+	end
+	-- a small sign
+	local sign = P(tent, "FortuneSign", V(4.4, 1.1, 0.2), cf * CF(0, 7.4, -4.1), SIGN_WOOD, M.Wood, { CanCollide = false })
+	Build.sign(sign, "Fortunes", Enum.NormalId.Front)
+	Build.sign(sign, "Fortunes", Enum.NormalId.Back)
+	-- the stool, and the fortune teller sitting on it behind the table
+	local stool = cf * CF(0, 0.4, 1.9)
+	Build.cylinder(tent, "Stool", 1.7, 1.6, stool.Position, DARK_WOOD, M.Wood)
+	refs.fortunePrompt = Build.prompt(P(tent, "FortuneCounter", V(4.6, 3, 4.6), tableTop * CF(0, 1.5, 0), Color3.new(1, 1, 1), M.SmoothPlastic, { Transparency = 1, CanCollide = false }), "Draw a fortune", "Madame Lune", 0, 10)
+	refs.fortuneSeat = { ground = stool.Position, facing = (cf * CF(0, 0, -8)).Position }
+	print("[MochiMoon] Fortune tent built")
+end
+
+function decorateLobby(lobby, refs, StoryData, Config)
+	local decor = Build.make("Model", { Name = "Decor" }, lobby)
+	-- along the long path to the shrine: benches, lantern posts, flower beds and low fences
+	local function alongPath(from, to, sideOffset, skipNear)
+		local dir = (to - from)
+		local length = dir.Magnitude
+		local f = dir.Unit
+		local sideV = V(-f.Z, 0, f.X)
+		local spots = math.floor(length / 14)
+		for i = 1, spots - 1 do
+			local pos = from + f * (i * length / spots)
+			local skip = false
+			for _, p in ipairs(skipNear or {}) do
+				if (V(pos.X, 0, pos.Z) - V(p.X, 0, p.Z)).Magnitude < 10 then
+					skip = true
+				end
+			end
+			if not skip then
+				local left = pos + sideV * sideOffset
+				local right = pos - sideV * sideOffset
+				local kind = i % 4
+				if kind == 1 then
+					lanternPost(decor, left)
+					flowerBed(decor, right, i)
+				elseif kind == 2 then
+					bench(decor, right - sideV * 1, pos)
+					hedgeBlock(decor, left + sideV * 1, 6, left + sideV * 1 + f)
+				elseif kind == 3 then
+					flowerBed(decor, left, i + 2)
+					lanternPost(decor, right)
+				else
+					lowFence(decor, left - f * 4, left + f * 4)
+					lowFence(decor, right - f * 4, right + f * 4)
+				end
+			end
+		end
+	end
+	local branches = { V(BREAK_ROOM.X, 0, CROSS.Z), V(FORTUNE.X, 0, CROSS.Z), CROSS }
+	alongPath(CROSS + V(14, 0, 0), SHRINE + V(-34, 0, 0), 6.5, branches)
+	alongPath(CROSS + V(-14, 0, 0), POND + V(30, 0, 0), 6.5, branches)
+	alongPath(CROSS + V(0, 0, -14), V(0, 0, LAWN_Z + 4), 6.5, {})
+
+	-- story: the flyer board where the paths meet
+	refs.flyerPrompt = flyerBoard(decor, CROSS + V(-17, 0, 17), CROSS + V(-6, 0, 8), Config)
+	refs.flyers = FLYERS
+	-- a fountain on the pond side, a bike by the spawn path, a cat near the shrine path,
+	-- a vending machine on the waiting room lawn
+	fountain(decor, V(-48, 0, 28))
+	bench(decor, V(-48, 0, 38), V(-48, 0, 28))
+	parkedBike(decor, SPAWN + V(-9, 0, -30), SPAWN + V(-9, 0, -60))
+	sittingCat(decor, V(74, 0, 2), V(74, 0, 10))
+	vendingMachine(decor, V(-34, 0, LAWN_Z - 7), V(-34, 0, LAWN_Z))
+	flowerBed(decor, V(34, 0, LAWN_Z - 7), 3)
+	bench(decor, V(12, 0, LAWN_Z - 7), V(12, 0, LAWN_Z))
+	-- flower beds and hedges where the big gaps were
+	for i, spot in ipairs({ V(-24, 0, -20), V(24, 0, -20), V(-70, 0, -10), V(70, 0, 24), V(-26, 0, 108), V(26, 0, 96) }) do
+		flowerBed(decor, spot, i)
+	end
+	-- the shrine's old fortune box stays exactly as it is, but its prompt is switched off:
+	-- fortunes are drawn at the tent now
+	if refs.fortunePrompt then
+		refs.fortunePrompt.Enabled = false
+	end
+	buildFortuneTent(decor, refs, StoryData)
+
+	-- Studio only: a test sign showing four fonts side by side (pick one for Config.FONTS.signs)
+	if game:GetService("RunService"):IsStudio() then
+		local fonts = { "PatrickHand", "Kalam", "Fondamento", "Merriweather" }
+		local base = SPAWN + V(-22, 0, -10)
+		for i, fontName in ipairs(fonts) do
+			local pos = base + V(0, 0, (i - 2.5) * 5)
+			P(decor, "FontTestPost", V(0.3, 3.2, 0.3), CF(pos + V(0, 1.6, 0)), DARK_WOOD, M.Wood)
+			local board = P(decor, "FontTest_" .. fontName, V(0.3, 2.2, 4.6), CF(pos + V(0, 4.1, 0)), SIGN_WOOD, M.Wood)
+			local gui = Build.make("SurfaceGui", { Face = Enum.NormalId.Right, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 60 }, board)
+			Build.make("TextLabel", { Size = UDim2.fromScale(0.92, 0.6), Position = UDim2.fromScale(0.04, 0.05), BackgroundTransparency = 1, Text = "Sakura Goods", TextScaled = true, FontFace = Font.fromEnum(Enum.Font[fontName]), TextColor3 = Build.SIGN_INK }, gui)
+			Build.make("TextLabel", { Size = UDim2.fromScale(0.92, 0.28), Position = UDim2.fromScale(0.04, 0.68), BackgroundTransparency = 1, Text = fontName, TextScaled = true, FontFace = Font.fromEnum(Enum.Font.SourceSans), TextColor3 = Color3.fromRGB(140, 110, 96) }, gui)
+		end
+		print("[MochiMoon] Studio only: font test sign at the spawn (PatrickHand, Kalam, Fondamento, Merriweather)")
+	end
+	print("[MochiMoon] Lobby decorations placed")
+end
+
 local function spawnPeople(lobby, refs, StoryData, Config)
 	local people = {}
-	local looks = Config.NPC_LOOKS or {}
 	local function add(id, spec)
 		spec.id = id
 		spec.name = StoryData.LobbyPeople[id] and StoryData.LobbyPeople[id].name or id
-		spec.catalog = looks[id]
 		local ok, person = pcall(People.spawn, lobby, spec)
 		if ok and person then
 			people[id] = person
@@ -1044,52 +1498,87 @@ local function spawnPeople(lobby, refs, StoryData, Config)
 		ground = refs.shopkeeperSpot.ground, facing = refs.shopkeeperSpot.facing,
 		look = { skin = Color3.fromRGB(240, 208, 184), top = Color3.fromRGB(252, 242, 226), bottom = Color3.fromRGB(120, 96, 104), shoes = Color3.fromRGB(90, 66, 60), apron = Color3.fromRGB(240, 186, 200) },
 		hair = { "lowBun", Color3.fromRGB(70, 50, 46), Color3.fromRGB(246, 176, 196) },
-		face = "gentle", pieces = { "apron" }, prop = "cloth", action = "wipe",
+		pieces = { "apron" }, prop = "cloth", action = "wipe",
 	})
 	-- Pip: small, oversized mustard sweater, shorts, messy hair, a paper lantern charm on his belt
 	add("pip", {
 		ground = refs.pipSpot.ground, facing = refs.pipSpot.facing, small = true,
 		look = { skin = Color3.fromRGB(214, 164, 132), top = Color3.fromRGB(214, 172, 80), bottom = Color3.fromRGB(110, 96, 82), legs = "shorts", socks = CREAM, shoes = Color3.fromRGB(150, 100, 80), sole = CREAM },
 		hair = { "messy", Color3.fromRGB(60, 42, 36) },
-		face = "bright", pieces = { "sweater", "lanternCharm", "sneakers" }, prop = "jar", action = "jar",
+		pieces = { "sweater", "lanternCharm", "sneakers" }, prop = "jar", action = "jar",
 	})
 	-- Mr. Sato: older, calm. Plain dark jacket, simple trousers, grey hair, kind tired eyes
 	add("sato", {
 		ground = refs.keeperSpot.ground, facing = refs.keeperSpot.facing,
 		look = { skin = Color3.fromRGB(226, 188, 156), top = Color3.fromRGB(66, 62, 70), inner = Color3.fromRGB(236, 230, 220), bottom = Color3.fromRGB(84, 78, 80), shoes = Color3.fromRGB(50, 42, 40) },
 		hair = { "short", Color3.fromRGB(170, 168, 166) },
-		face = "tired", pieces = { "jacket" }, prop = "broom", action = "sweep",
+		pieces = { "jacket" }, prop = "broom", action = "sweep",
 	})
 	-- Grandma Ume: muted plum cardigan, long skirt, white bun, a little bell charm. Hums while she works.
 	add("ume", {
 		ground = refs.bellSpot.ground, facing = refs.bellSpot.facing,
 		look = { skin = Color3.fromRGB(236, 204, 180), top = PLUM, inner = Color3.fromRGB(246, 236, 226), skirt = Color3.fromRGB(150, 130, 120), shoes = Color3.fromRGB(80, 60, 58) },
 		hair = { "topBun", Color3.fromRGB(244, 242, 238) },
-		face = "cozy", pieces = { "cardigan", "longSkirt" }, prop = "duster", action = "ring",
+		pieces = { "cardigan", "longSkirt" }, prop = "duster", action = "ring",
 	})
 	-- Hina: relaxed teen. Light blue hoodie, rolled jeans, loose ponytail, fishing cap pushed back
 	add("hina", {
 		ground = refs.feederSpot.ground, facing = refs.feederSpot.facing,
 		look = { skin = Color3.fromRGB(244, 214, 194), top = Color3.fromRGB(176, 204, 228), bottom = Color3.fromRGB(96, 118, 150), shoes = CREAM, sole = Color3.fromRGB(200, 190, 180), cap = Color3.fromRGB(226, 214, 186) },
 		hair = { "ponytail", Color3.fromRGB(88, 60, 48) },
-		face = "relaxed", pieces = { "hoodie", "rolledJeans", "fishingCap", "sneakers" }, prop = "foodBag", action = "feed",
+		pieces = { "hoodie", "rolledJeans", "fishingCap", "sneakers" }, prop = "foodBag", action = "feed",
 	})
 	-- Daichi: friendly gamer. Faded tee (no words), cargo shorts, headband, sneakers, leaning on the arcade
 	add("daichi", {
 		ground = refs.arcadeSpot.ground, facing = refs.arcadeSpot.facing,
 		look = { skin = Color3.fromRGB(206, 160, 128), top = Color3.fromRGB(150, 160, 170), print = CREAM, print2 = SAGE, sleeves = "short", bottom = Color3.fromRGB(150, 140, 110), legs = "shorts", socks = CREAM, shoes = Color3.fromRGB(240, 236, 230), sole = DUSTY_ROSE, headband = DUSTY_ROSE },
 		hair = { "short", Color3.fromRGB(40, 32, 30) },
-		face = "grin", pieces = { "graphicTee", "cargoShorts", "headband", "sneakers" }, action = "lean",
+		pieces = { "graphicTee", "cargoShorts", "headband", "sneakers" }, action = "lean",
 	})
 	-- Kenji: the delivery guy, walking up and down the street
 	local kenji = add("kenji", {
-		ground = V(2.5, 0, 110), facing = V(2.5, 0, 0), walker = true,
+		ground = V(2.5, 0, 90), facing = V(2.5, 0, 0), walker = true,
 		look = { skin = Color3.fromRGB(230, 190, 160), top = Color3.fromRGB(196, 150, 112), bottom = Color3.fromRGB(80, 76, 84), shoes = Color3.fromRGB(60, 50, 48), cap = DARK_WOOD },
 		hair = { "short", Color3.fromRGB(50, 38, 34) },
-		face = "plain", pieces = { "deliveryCap" }, carry = true, action = "carry",
+		pieces = { "deliveryCap" }, carry = true, action = "carry",
 	})
 	if kenji then
-		People.wander(kenji, { V(2.5, 0, 34), V(-2.5, 0, 24), V(-2.5, 0, 76), V(2.5, 0, 116) }, 3)
+		People.wander(kenji, { V(2.5, 0, 30), V(-2.5, 0, 24), V(-2.5, 0, 60), V(2.5, 0, 94) }, 3)
+	end
+	-- Madame Lune: sits on her stool behind the crystal ball (shawl colours, long skirt)
+	if refs.fortuneSeat then
+		local madame = add("madame", {
+			ground = refs.fortuneSeat.ground, facing = refs.fortuneSeat.facing, noPrompt = true,
+			look = { skin = Color3.fromRGB(224, 182, 150), top = Color3.fromRGB(176, 120, 132), bottom = Color3.fromRGB(120, 92, 110), skirt = Color3.fromRGB(120, 92, 110), shoes = Color3.fromRGB(80, 60, 56) },
+			hair = { "lowBun", Color3.fromRGB(150, 146, 150), Color3.fromRGB(222, 184, 112) },
+			pieces = { "longSkirt" },
+		})
+		if madame then
+			local hipY, thigh = sitPose(madame.model)
+			if hipY then
+				local seatTop = refs.fortuneSeat.ground.Y + 1.7
+				madame.model:PivotTo(madame.model:GetPivot() + V(0, seatTop + thigh / 2 - hipY, 0))
+			end
+			print("[MochiMoon] Madame Lune is sitting in her tent")
+		end
+	end
+	-- two people out for a walk round the paths (no story, just life)
+	local walkers = {
+		walkerA = { V(-20, 0, 10), V(-60, 0, 10), V(-48, 0, 34), V(-20, 0, 14) },
+		walkerB = { V(20, 0, 10), V(80, 0, 10), V(96, 0, 18), V(30, 0, 12) },
+	}
+	for id, points in pairs(walkers) do
+		local person = add(id, {
+			ground = points[1], facing = points[2], walker = true,
+			look = id == "walkerA"
+				and { skin = Color3.fromRGB(238, 204, 178), top = Color3.fromRGB(236, 214, 190), bottom = Color3.fromRGB(150, 120, 130), shoes = Color3.fromRGB(120, 90, 80) }
+				or { skin = Color3.fromRGB(190, 140, 110), top = Color3.fromRGB(150, 170, 150), bottom = Color3.fromRGB(90, 84, 80), shoes = Color3.fromRGB(70, 56, 50) },
+			hair = id == "walkerA" and { "lowBun", Color3.fromRGB(60, 42, 36) } or { "short", Color3.fromRGB(30, 26, 24) },
+			pieces = id == "walkerA" and { "sweater" } or {},
+		})
+		if person then
+			People.wander(person, points, 4)
+		end
 	end
 	refs.people = people
 end
@@ -1107,6 +1596,7 @@ function Lobby.build(StoryData, Config)
 	local refs = { snacks = {}, petals = {} }
 
 	local terrain = buildTerrain()
+	TERRAIN = terrain
 	if not terrain then
 		P(lobby, "Ground", V(440, 2, 440), V(0, -1, 0), Color3.fromRGB(110, 160, 90), M.Grass)
 	end
@@ -1138,7 +1628,7 @@ function Lobby.build(StoryData, Config)
 
 	-- Leaderboards (left) and Pip's Lantern Fund stall (right), each on a short path
 	refs.leaderboard = buildLeaderboard(lobby, SPAWN + V(-36, 0, 2), SPAWN)
-	pathLine(paths, SPAWN + V(-15, 0, 0.5), SPAWN + V(-32, 0, 1.5), 4)
+	pathLine(paths, SPAWN + V(-15, 0, 0.5), SPAWN + V(-30, 0, 1.5), 6, "spawn -> leaderboards")
 	local fundCF = CFrame.lookAt(SPAWN + V(36, 0, 0), SPAWN + V(37, 0, 0))
 	buildStall(lobby, fundCF, { sign = "Lantern Fund", model = "LanternFund", width = 10, items = function(shop, top)
 		COUNTER_ITEMS.fund(shop, top, refs)
@@ -1146,7 +1636,7 @@ function Lobby.build(StoryData, Config)
 		fillShelves(shop, shelves, w, { "jar", "box", "bowl" }, LANTERNS)
 	end })
 	refs.pipSpot = { ground = at(fundCF, 3.2, 0, 5.4), facing = at(fundCF, 1, 0, 12) }
-	pathLine(paths, SPAWN + V(15, 0, 0), SPAWN + V(31, 0, 0), 4)
+	pathLine(paths, SPAWN + V(15, 0, 0), SPAWN + V(29, 0, 0), 6, "spawn -> lantern fund")
 
 	-- Notice board (read the posters) and the welcome sign, either side of the street
 	local boardPos = SPAWN + V(-12, 0, -20)
@@ -1179,21 +1669,22 @@ function Lobby.build(StoryData, Config)
 	-- Main street + the paths to every area
 	-----------------------------------------------------------------
 	-- cobbles on the big paths, stepping stones on the small ones
-	pathLine(paths, SPAWN + V(0, 0, -15), CROSS + V(0, 0, 12), 8) -- spawn -> market street -> crossroads
-	pathLine(paths, CROSS + V(0, 0, -12), V(0, 0, LAWN_Z), 7) -- crossroads -> waiting rooms
-	pathLine(paths, CROSS + V(-12, 0, 0), POND + V(28, 0, 0), 6) -- crossroads -> pond
-	pathLine(paths, CROSS + V(12, 0, 0), SHRINE + V(-32, 0, 0), 6) -- crossroads -> shrine
-	pathLine(paths, V(BREAK_ROOM.X, 0, CROSS.Z + 3), V(BREAK_ROOM.X, 0, BREAK_ROOM.Z - 14), 4) -- -> Break Room
-	pathLine(paths, V(HUT_XS[1] - 6, 0, LAWN_Z), V(HUT_XS[4] + 6, 0, LAWN_Z), 6) -- the lawn in front of the waiting rooms
+	pathLine(paths, SPAWN + V(0, 0, -15), CROSS + V(0, 0, 12), 8, "spawn -> market street -> crossroads")
+	pathLine(paths, CROSS + V(0, 0, -12), V(0, 0, LAWN_Z), 7, "crossroads -> waiting rooms")
+	pathLine(paths, CROSS + V(-12, 0, 0), POND + V(28, 0, 0), 7, "crossroads -> koi pond")
+	pathLine(paths, CROSS + V(12, 0, 0), SHRINE + V(-32, 0, 0), 7, "crossroads -> shrine")
+	pathLine(paths, V(BREAK_ROOM.X, 0, CROSS.Z + 4), V(BREAK_ROOM.X, 0, BREAK_ROOM.Z - 14), 6, "shrine path -> Break Room + arcade")
+	pathLine(paths, V(FORTUNE.X, 0, CROSS.Z + 4), V(FORTUNE.X, 0, FORTUNE.Z - 5), 6, "shrine path -> fortune teller")
+	pathLine(paths, V(HUT_XS[1] - 6, 0, LAWN_Z), V(HUT_XS[4] + 6, 0, LAWN_Z), 7, "waiting room lawn")
 	for _, x in ipairs(HUT_XS) do
-		pathLine(paths, V(x, 0, LAWN_Z), V(x, 0, HUT_Z + 10), 4)
+		pathLine(paths, V(x, 0, LAWN_Z - 4), V(x, 0, HUT_Z + 10), 6)
 	end
 	-- round the pond to both ends of the bridge
 	local pc = POND
-	pathLine(paths, pc + V(28, 0, 0), pc + V(19, 0, 23), 4)
-	pathLine(paths, pc + V(19, 0, 23), pc + V(0, 0, 23), 4)
-	pathLine(paths, pc + V(28, 0, 0), pc + V(20, 0, -23), 4)
-	pathLine(paths, pc + V(20, 0, -23), pc + V(0, 0, -23), 4)
+	pathLine(paths, pc + V(28, 0, 0), pc + V(19, 0, 23), 4, nil, true)
+	pathLine(paths, pc + V(19, 0, 23), pc + V(0, 0, 23), 4, nil, true)
+	pathLine(paths, pc + V(28, 0, 0), pc + V(20, 0, -23), 4, nil, true)
+	pathLine(paths, pc + V(20, 0, -23), pc + V(0, 0, -23), 4, nil, true)
 
 	-- signs only for the far places, where the paths leave the crossroads
 	-- (the Break Room is right there, so it needs no sign)
@@ -1255,7 +1746,7 @@ function Lobby.build(StoryData, Config)
 		Build.nobori(lobby, V(-8, 0, z - 3), (i % 2 == 0) and ROSE or CREAM, { trim = WOOD, height = 11 })
 		Build.nobori(lobby, V(7, 0, z - 4), (i % 2 == 0) and CREAM or ROSE, { trim = DUSTY_ROSE, height = 10.5 })
 	end
-	for _, x in ipairs({ -46, 46 }) do -- a few along the side paths too
+	for _, x in ipairs({ -36, 36 }) do -- a few along the side paths too
 		Build.nobori(lobby, V(x, 0, CROSS.Z - 6), ROSE, { trim = WOOD, height = 10 })
 	end
 
@@ -1271,37 +1762,38 @@ function Lobby.build(StoryData, Config)
 		table.insert(refs.huts, buildHut(lobby, V(HUT_XS[i], 0, HUT_Z), hut[1], hut[2], i, Config))
 	end
 	Build.paperLantern(lobby, V(0, 7, LAWN_Z), LANTERNS[1])
-	for _, x in ipairs({ -52, 0, 52 }) do
+	for _, x in ipairs({ -39, 0, 39 }) do
 		Build.stoneLantern(lobby, V(x, 0, LAWN_Z - 7))
 	end
 
 	-- Trees: around the edges and between areas, never on a path
 	local treeSpots = {
 		-- around the spawn
-		V(-44, 0, 128), V(44, 0, 130), V(-60, 0, 170), V(58, 0, 174), V(-80, 0, 146), V(82, 0, 140),
+		V(-40, 0, 100), V(40, 0, 104), V(-52, 0, 132), V(50, 0, 134), V(-70, 0, 112), V(72, 0, 110),
 		-- behind the market stalls
-		V(-44, 0, 92), V(44, 0, 108), V(-46, 0, 62), V(36, 0, 74), V(-40, 0, 34),
+		V(-40, 0, 70), V(40, 0, 84), V(-42, 0, 46), V(34, 0, 60),
 		-- around the pond and the west path
-		V(-56, 0, 34), V(-92, 0, 42), V(-186, 0, 50), V(-190, 0, -34), V(-86, 0, -26),
-		-- the east side, Break Room and shrine
-		V(104, 0, 66), V(104, 0, -22), V(194, 0, 52), V(194, 0, -30), V(42, 0, -24),
+		V(-40, 0, -12), V(-70, 0, 36), V(-145, 0, 44), V(-148, 0, -30), V(-66, 0, -24),
+		-- the east side
+		V(82, 0, 56), V(104, 0, -22), V(30, 0, -22), V(74, 0, -20),
 		-- behind the waiting rooms
-		V(-110, 0, -140), V(-52, 0, -150), V(0, 0, -152), V(52, 0, -150), V(110, 0, -140),
-		-- far corners
-		V(-130, 0, 100), V(130, 0, 96), V(-170, 0, 150), V(170, 0, 150),
+		V(-84, 0, -100), V(-40, 0, -100), V(0, 0, -100), V(40, 0, -100), V(84, 0, -100),
+		-- between the waiting rooms and the pond / shrine sides
+		V(-100, 0, -60), V(100, 0, -58), V(-120, 0, 90), V(120, 0, 92),
 	}
 	for i, pos in ipairs(treeSpots) do
 		Build.sakuraTree(lobby, pos, 1 + (i % 4) * 0.15, i * 17)
 	end
-	Build.fireflies(lobby, V(260, 12, 240), V(0, 6, 20), 18)
+	Build.fireflies(lobby, V(EDGE.east - EDGE.west, 12, EDGE.south - EDGE.north), V((EDGE.west + EDGE.east) / 2, 6, (EDGE.north + EDGE.south) / 2), 22)
 
 	-- Glowing petals to collect (scattered on the grass, not inside buildings or water)
 	local keepOut = {
-		{ -30, 30, 28, 128 }, -- market street + stalls
-		{ -48, -24, 140, 162 }, { 26, 48, 138, 160 }, -- leaderboard, lantern fund
-		{ 50, 90, 30, 62 }, -- Break Room
+		{ -30, 30, 24, 102 }, -- market street + stalls
+		{ -46, -24, 104, 126 }, { 24, 46, 104, 126 }, -- leaderboard, lantern fund
+		{ 32, 72, 22, 52 }, -- Break Room
+		{ 84, 108, 18, 38 }, -- fortune teller
 		{ 112, 192, -26, 46 }, -- shrine
-		{ -92, 92, -132, -106 }, -- waiting rooms
+		{ -70, 70, -98, -76 }, -- waiting rooms
 	}
 	local function blocked(pos)
 		if inPond(POND, pos, -4) then
@@ -1319,7 +1811,7 @@ function Lobby.build(StoryData, Config)
 	local count, tries = 0, 0
 	while count < 34 and tries < 2000 do
 		tries += 1
-		local pos = V(rng:NextNumber(-180, 180), 1.6, rng:NextNumber(-140, 175))
+		local pos = V(rng:NextNumber(EDGE.west + 8, EDGE.east - 8), 1.6, rng:NextNumber(EDGE.north + 8, EDGE.south - 8))
 		if not blocked(pos) then
 			count += 1
 			local petal = P(petalFolder, "Petal", V(1, 0.2, 1.4), CFrame.new(pos) * CFrame.Angles(math.rad(20), rng:NextNumber(0, 6), 0), Color3.fromRGB(255, 170, 200), M.Neon, { CanCollide = false, CastShadow = false })
@@ -1328,21 +1820,60 @@ function Lobby.build(StoryData, Config)
 		end
 	end
 
-	Build.boundary(lobby, V(420, 60, 1), V(0, 30, 200))
-	Build.boundary(lobby, V(420, 60, 1), V(0, 30, -170))
-	Build.boundary(lobby, V(1, 60, 370), V(-205, 30, 15))
-	Build.boundary(lobby, V(1, 60, 370), V(205, 30, 15))
+	-- invisible walls just inside the hedge
+	local midX, midZ = (EDGE.west + EDGE.east) / 2, (EDGE.north + EDGE.south) / 2
+	local spanX, spanZ = EDGE.east - EDGE.west, EDGE.south - EDGE.north
+	Build.boundary(lobby, V(spanX, 60, 1), V(midX, 30, EDGE.south - 1))
+	Build.boundary(lobby, V(spanX, 60, 1), V(midX, 30, EDGE.north + 1))
+	Build.boundary(lobby, V(1, 60, spanZ), V(EDGE.west + 1, 30, midZ))
+	Build.boundary(lobby, V(1, 60, spanZ), V(EDGE.east - 1, 30, midZ))
+	buildEdge(lobby)
+	decorateLobby(lobby, refs, StoryData, Config)
 
 	spawnPeople(lobby, refs, StoryData, Config)
 
-	lobby:SetAttribute("CameraFocus", V(0, 10, 80))
+	lobby:SetAttribute("CameraFocus", V(0, 10, 60))
 	lobby:SetAttribute("SpawnPoint", SPAWN + V(0, 3, 0)) -- the title screen films around this spot
 	refs.model = lobby
 	refs.spawn = CFrame.lookAt(SPAWN + V(0, 3, 0), SPAWN + V(0, 3, -30))
 	return refs
 end
 
--- Koi swim in slow circles. Feeding makes them gather at the dock for a while.
+-- Koi swim in lazy loops just under the surface. When someone feeds them,
+-- they turn toward the food, rise, splash, gulp, then drift away (about 5s).
+function Lobby.feedKoi(refs, spot)
+	refs.feedSpot = spot
+	refs.feedStart = os.clock()
+	refs.feedUntil = os.clock() + 5
+	-- the pellets land and make little ripples
+	local pellets = {}
+	for k = 1, 6 do
+		local pos = spot + Vector3.new(math.random(-12, 12) / 10, 0, math.random(-12, 12) / 10)
+		local pellet = Build.part(refs.model, "KoiPellet", Vector3.one * 0.12, CFrame.new(pos + Vector3.new(0, 0.06, 0)), Color3.fromRGB(168, 112, 70), Enum.Material.SmoothPlastic, { CanCollide = false, CanQuery = false, CanTouch = false })
+		pellet.Shape = Enum.PartType.Ball
+		table.insert(pellets, pellet)
+		local ring = Build.part(refs.model, "Ripple", Vector3.new(0.05, 0.4, 0.4), CFrame.new(pos + Vector3.new(0, 0.03, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(235, 245, 250), Enum.Material.SmoothPlastic, { CanCollide = false, CanQuery = false, CanTouch = false, Transparency = 0.3 })
+		ring.Shape = Enum.PartType.Cylinder
+		game:GetService("TweenService"):Create(ring, TweenInfo.new(1.4), { Size = Vector3.new(0.05, 3, 3), Transparency = 1 }):Play()
+		game:GetService("Debris"):AddItem(ring, 1.5)
+	end
+	task.delay(2.6, function()
+		-- the koi reach the food: a splash and a gulp, the pellets are gone
+		local splash = Build.part(refs.model, "Splash", Vector3.one * 0.2, CFrame.new(spot + Vector3.new(0, 0.1, 0)), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, { CanCollide = false, CanQuery = false, CanTouch = false, Transparency = 1 })
+		local emitter = Build.make("ParticleEmitter", {
+			Color = ColorSequence.new(Color3.fromRGB(230, 244, 250)), Size = NumberSequence.new(0.16, 0.04),
+			Transparency = NumberSequence.new(0.2, 1), Lifetime = NumberRange.new(0.4, 0.7), Rate = 0,
+			Speed = NumberRange.new(3, 5), SpreadAngle = Vector2.new(35, 35), Acceleration = Vector3.new(0, -18, 0),
+		}, splash)
+		emitter:Emit(24)
+		game:GetService("Debris"):AddItem(splash, 1.5)
+		for _, pellet in ipairs(pellets) do
+			pellet:Destroy()
+		end
+	end)
+	print("[MochiMoon] Koi feeding: pellets landed, koi on their way")
+end
+
 function Lobby.animateKoi(refs)
 	task.spawn(function()
 		local t = 0
@@ -1350,18 +1881,33 @@ function Lobby.animateKoi(refs)
 			local dt = task.wait(0.05)
 			t += dt
 			local feeding = refs.feedUntil and os.clock() < refs.feedUntil
-			for _, fish in ipairs(refs.koi) do
+			local feedT = feeding and (os.clock() - refs.feedStart) or 0
+			for index, fish in ipairs(refs.koi) do
 				local angle = t * fish.speed + fish.phase
 				local target
-				if feeding then
-					target = refs.dockSpot + Vector3.new(math.cos(angle * 3) * 2.5, 0, math.sin(angle * 3) * 2.5)
+				local depth = -0.55
+				if feeding and index <= 4 then
+					-- turn and swim to the food, rise to the surface, then sink back
+					target = refs.feedSpot + Vector3.new(math.cos(index * 1.7) * 0.9, 0, math.sin(index * 1.7) * 0.9)
+					depth = (feedT > 1.8 and feedT < 3.6) and -0.12 or -0.45
 				else
 					target = refs.pondCenter + Vector3.new(math.cos(angle) * fish.radius, 0, math.sin(angle) * fish.radius * 0.6)
 				end
-				local current = fish.part.Position
-				local nextPos = current:Lerp(target, feeding and 0.06 or 0.08)
-				if (nextPos - current).Magnitude > 0.01 then
-					fish.part.CFrame = CFrame.lookAt(nextPos, nextPos + (nextPos - current))
+				target = Vector3.new(target.X, refs.waterLevel + depth, target.Z)
+				local current = fish.cf.Position
+				local nextPos = current:Lerp(target, feeding and 0.05 or 0.06)
+				local move = nextPos - current
+				local look = fish.cf.LookVector
+				if move.Magnitude > 0.005 then
+					look = look:Lerp(move.Unit, 0.15)
+				end
+				fish.cf = CFrame.lookAt(nextPos, nextPos + Vector3.new(look.X, look.Y * 0.3, look.Z))
+				local wag = math.sin(t * (feeding and 9 or 4) + fish.phase) * 0.35
+				for _, piece in ipairs(fish.parts) do
+					piece.part.CFrame = fish.cf * piece.offset
+				end
+				for _, piece in ipairs(fish.tail) do
+					piece.part.CFrame = fish.cf * CFrame.new(0, 0, 0.95) * CFrame.Angles(0, wag, 0) * CFrame.new(0, 0, -0.95) * piece.offset
 				end
 			end
 		end

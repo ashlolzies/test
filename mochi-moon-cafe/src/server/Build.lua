@@ -14,6 +14,11 @@ local NUNITO = Font.fromEnum(Enum.Font.Nunito).Family
 Build.SERIF = Font.new(NUNITO, Enum.FontWeight.Heavy) -- big signs and titles
 Build.SOFT = Font.new(NUNITO, Enum.FontWeight.Bold) -- labels
 Build.HAND = Font.new(NUNITO, Enum.FontWeight.SemiBold) -- notes and handwriting
+-- World signs, stall names, billboards, banners and floating name tags use ONE font.
+-- GameServer sets this from Config.FONTS.signs before anything is built.
+Build.SIGN_FONT = Font.fromEnum(Enum.Font.PatrickHand)
+Build.SIGN_INK = Color3.fromRGB(88, 58, 44) -- dark warm brown, no outline
+Build.SIGN_INK_LIGHT = Color3.fromRGB(252, 240, 222) -- for the rare dark board
 
 function Build.make(className, props, parent)
 	local inst = Instance.new(className)
@@ -87,8 +92,8 @@ function Build.sign(part, text, face, options)
 		BackgroundTransparency = options.bg and 0 or 1,
 		Text = text,
 		TextScaled = true,
-		FontFace = options.font or Build.SERIF,
-		TextColor3 = options.color or Color3.fromRGB(90, 60, 70),
+		FontFace = Build.SIGN_FONT,
+		TextColor3 = options.onDark and Build.SIGN_INK_LIGHT or Build.SIGN_INK,
 	}, gui)
 	Build.make("UIPadding", {
 		PaddingLeft = UDim.new(0.05, 0),
@@ -101,31 +106,37 @@ end
 
 -- Floating text above a part
 function Build.label(part, text, offsetY, width, height)
+	-- AlwaysOnTop = false: walls and counters in front of it hide it
 	local gui = Build.make("BillboardGui", {
 		Size = UDim2.fromOffset(width or 220, height or 50),
 		StudsOffset = Vector3.new(0, offsetY or 3, 0),
-		MaxDistance = 90,
+		MaxDistance = 60,
+		AlwaysOnTop = false,
+		LightInfluence = 0.3,
 	}, part)
-	return Build.make("TextLabel", {
+	local label = Build.make("TextLabel", {
 		Name = "Label",
 		Size = UDim2.fromScale(1, 1),
-		BackgroundTransparency = 1,
+		BackgroundColor3 = Color3.fromRGB(250, 242, 228),
+		BackgroundTransparency = 0.12,
 		Text = text,
 		TextScaled = true,
-		FontFace = Build.SOFT,
-		TextColor3 = Color3.fromRGB(255, 248, 240),
-		TextStrokeTransparency = 0.55,
-		TextStrokeColor3 = Color3.fromRGB(60, 30, 40),
+		FontFace = Build.SIGN_FONT,
+		TextColor3 = Build.SIGN_INK,
 	}, gui)
+	Build.make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, label)
+	Build.make("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4) }, label)
+	return label
 end
 
-function Build.prompt(part, actionText, objectText, hold, distance)
+function Build.prompt(part, actionText, objectText, hold, distance, seeThrough)
+	-- RequiresLineOfSight: the "E" prompt does not show through walls and counters
 	local prompt = Build.make("ProximityPrompt", {
 		ActionText = actionText,
 		ObjectText = objectText or "",
 		HoldDuration = hold or 0,
 		MaxActivationDistance = distance or 10,
-		RequiresLineOfSight = false,
+		RequiresLineOfSight = not seeThrough,
 	}, part)
 	-- every E press shows up in the Output window, so you can see the server got it
 	prompt.Triggered:Connect(function(player)
@@ -371,7 +382,7 @@ function Build.stall(parent, cf, width, name, clothA, clothB)
 		local x = -width / 2 + (i + 0.5) * (width / strips)
 		Build.part(stall, "Roof", Vector3.new(width / strips, 0.2, 6), cf * CFrame.new(x, 9.2, -1.2) * CFrame.Angles(math.rad(-14), 0, 0), (i % 2 == 0) and clothA or clothB, M.SmoothPlastic)
 	end
-	local signPart = Build.part(stall, "Sign", Vector3.new(width * 0.7, 1.6, 0.25), cf * CFrame.new(0, 8, 1.4), Color3.fromRGB(70, 48, 40), M.Wood)
+	local signPart = Build.part(stall, "Sign", Vector3.new(width * 0.7, 1.6, 0.25), cf * CFrame.new(0, 8, 1.4), Color3.fromRGB(232, 210, 178), M.Wood)
 	Build.sign(signPart, name, Enum.NormalId.Front, { color = Color3.fromRGB(255, 236, 210) })
 	Build.sign(signPart, name, Enum.NormalId.Back, { color = Color3.fromRGB(255, 236, 210) })
 	Build.paperLantern(stall, (cf * CFrame.new(width / 2 - 0.6, 6.4, 1.4)).Position, Color3.fromRGB(255, 150, 160))
@@ -438,13 +449,16 @@ function Build.artSurface(part, face, imageId, label, style)
 	else
 		local frame = Build.make("Frame", { Name = "Placeholder_" .. label, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(150, 104, 74), BorderSizePixel = 0 }, gui)
 		local inner = Build.make("Frame", { Size = UDim2.new(1, -12, 1, -12), Position = UDim2.fromOffset(6, 6), BorderSizePixel = 0,
-			BackgroundColor3 = style.dark and Color3.fromRGB(52, 38, 54) or Color3.fromRGB(248, 238, 222) }, frame)
+			BackgroundColor3 = style.dark and Color3.fromRGB(70, 52, 44) or Color3.fromRGB(248, 238, 222) }, frame)
 		Build.make("UICorner", { CornerRadius = UDim.new(0, 6) }, inner)
-		local ink = style.dark and Color3.fromRGB(246, 210, 214) or Color3.fromRGB(110, 74, 58)
-		Build.make("TextLabel", { Size = UDim2.fromScale(0.9, style.sub and 0.5 or 0.7), Position = UDim2.fromScale(0.05, style.sub and 0.12 or 0.15), BackgroundTransparency = 1,
+		local ink = style.dark and Color3.fromRGB(248, 232, 214) or Color3.fromRGB(110, 74, 58)
+		-- style.top = true keeps the writing in the top part (room for something underneath)
+		local titleH = style.top and 0.32 or (style.sub and 0.5 or 0.7)
+		local titleY = style.top and 0.06 or (style.sub and 0.12 or 0.15)
+		Build.make("TextLabel", { Size = UDim2.fromScale(0.9, titleH), Position = UDim2.fromScale(0.05, titleY), BackgroundTransparency = 1,
 			Text = style.title or label, TextScaled = true, FontFace = Build.SOFT, TextColor3 = ink }, inner)
 		if style.sub then
-			Build.make("TextLabel", { Size = UDim2.fromScale(0.8, 0.2), Position = UDim2.fromScale(0.1, 0.66), BackgroundTransparency = 1,
+			Build.make("TextLabel", { Size = UDim2.fromScale(0.8, style.top and 0.16 or 0.2), Position = UDim2.fromScale(0.1, style.top and 0.42 or 0.66), BackgroundTransparency = 1,
 				Text = style.sub, TextScaled = true, FontFace = Build.SOFT, TextColor3 = Color3.fromRGB(214, 160, 168) }, inner)
 		end
 	end

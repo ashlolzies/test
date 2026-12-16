@@ -51,6 +51,12 @@ local SOUNDS = {
 	dayCard = "", -- "Day One" title appears
 	textBlip = "", -- soft blip while dialogue types out
 	hum = "", -- Grandma Ume humming (a short, quiet, looping tune)
+	bite = "", -- one bite of a snack
+	sip = "", -- one sip of a drink
+	paper = "", -- a note or fortune being unfolded
+	toss = "", -- koi food leaving your fingers
+	koiSplash = "", -- a koi gulping at the surface
+	cameraClick = "", -- the ending polaroid's camera click
 }
 local SFX_VOLUME = 0.6
 
@@ -67,6 +73,7 @@ local ART_SIZES = {
 	arcadeBackdrop = "1024 x 768",
 	dialogueBox = "600 x 200 (9-slice: keep 48 px corners)",
 	endingCard = "1600 x 900",
+	readPhoto = "600 x 600",
 }
 
 local Players = game:GetService("Players")
@@ -82,6 +89,8 @@ local StarterGui = game:GetService("StarterGui")
 -- The Roblox hotbar (your lobby snacks) hides while the dialogue box or the
 -- waiting card is open, so it never sits on top of them.
 local hotbarBlocks = {}
+local setLobbyPetals = function(_n) end -- (the lobby petal counter, made with the menu)
+local talkingSpeaker = nil -- the name of whoever's line is typing out right now (their head bobs)
 local function blockHotbar(reason, on)
 	hotbarBlocks[reason] = on and true or nil
 	local show = next(hotbarBlocks) == nil
@@ -107,12 +116,15 @@ local F_SEMI = Font.new(NUNITO, Enum.FontWeight.SemiBold)
 local F_BOLD = Font.new(NUNITO, Enum.FontWeight.Bold)
 local F_HEAVY = Font.new(NUNITO, Enum.FontWeight.Heavy)
 
-local CREAM = Color3.fromRGB(255, 247, 240)
-local BLUSH = Color3.fromRGB(255, 214, 224)
-local PLUM = Color3.fromRGB(104, 52, 78)
-local PILL = Color3.fromRGB(34, 22, 38) -- the grey pill colour
-local PILL_T = 0.25
-local SOFT_TEXT = Color3.fromRGB(205, 190, 200)
+-- One style everywhere: soft cream paper, warm wood, muted pink, brown writing.
+local CREAM = Color3.fromRGB(255, 247, 240) -- backgrounds
+local INK = Color3.fromRGB(96, 66, 52) -- writing (dark warm brown)
+local BLUSH = Color3.fromRGB(234, 196, 200) -- muted pink (filled buttons, highlights)
+local PLUM = Color3.fromRGB(110, 70, 62) -- (old name) writing on pink buttons: warm brown now
+local PILL = Color3.fromRGB(250, 242, 228) -- the cream paper panel colour
+local PILL_T = 0.04
+local WOOD_EDGE = Color3.fromRGB(190, 150, 115) -- thin warm wood border on panels
+local SOFT_TEXT = Color3.fromRGB(160, 124, 108) -- quieter writing
 
 local function make(className, props, parent)
 	local inst = Instance.new(className)
@@ -140,7 +152,7 @@ local function tween(inst, seconds, goal, style, direction)
 end
 
 local function text(parent, props)
-	local l = make("TextLabel", { BackgroundTransparency = 1, FontFace = F_BOLD, TextScaled = true, TextColor3 = CREAM, Text = "", BorderSizePixel = 0 }, parent)
+	local l = make("TextLabel", { BackgroundTransparency = 1, FontFace = F_BOLD, TextScaled = true, TextColor3 = INK, Text = "", BorderSizePixel = 0 }, parent)
 	for key, value in pairs(props) do
 		l[key] = value
 	end
@@ -162,6 +174,7 @@ local function pill(parent, props, radius)
 		f[key] = value
 	end
 	corner(f, radius)
+	stroke(f, WOOD_EDGE, 1.5, 0.2)
 	return f
 end
 
@@ -466,7 +479,8 @@ runSection("Hands", function()
 	-- maps a Roblox arm part (fingers along -Y) into hand space (fingers along -Z, palm down)
 	local ORIENT_R = CFrame.fromMatrix(Vector3.zero, Vector3.new(0, 1, 0), Vector3.new(0, 0, 1), Vector3.new(1, 0, 0))
 	local ORIENT_L = CFrame.fromMatrix(Vector3.zero, Vector3.new(0, -1, 0), Vector3.new(0, 0, 1), Vector3.new(-1, 0, 0))
-	local HAND_WIDTH = 0.62 -- how wide a hand looks, in studs
+	local HAND_WIDTH = 0.5 -- how wide a hand looks, in studs (smaller, like a real Roblox hand)
+	local LOWER = CFrame.new(0, -0.22, 0.05) -- everything sits a little lower, coming up from the bottom of the screen
 
 	local function quiet(p)
 		p.Anchored = true
@@ -534,10 +548,7 @@ runSection("Hands", function()
 				skin = colors.RightArmColor3
 				sleeve = colors.TorsoColor3
 			end
-			local shirt = character:FindFirstChildOfClass("Shirt")
-			if shirt then
-				shirt:Clone().Parent = model
-			end
+			sleeve = skin -- a plain Roblox arm in your skin tone (no sleeve texture)
 		end
 		-- a Humanoid inside the model is what makes the shirt texture show on the copied arms
 		make("Humanoid", { RigType = Enum.HumanoidRigType.R15, DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None, HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff, RequiresNeck = false, BreakJointsOnDeath = false, EvaluateStateMachine = false }, model)
@@ -902,6 +913,19 @@ runSection("Hands", function()
 	end
 
 	Hands.actions = { "brew", "pour", "grab", "serve", "mix", "bake", "clean", "drawer", "pickup", "readNote" }
+	Hands.REST_R, Hands.REST_L = REST_R, REST_L
+	Hands.cf = cf
+	Hands.model = model
+	function Hands.prepare()
+		if needRebuild then
+			needRebuild = false
+			rebuild()
+		end
+		current = nil
+		hideAllProps(nil)
+		holding = nil
+		wantHold = false
+	end
 
 	local function sample(keys, t)
 		for i = 2, #keys do
@@ -965,7 +989,7 @@ runSection("Hands", function()
 
 		-- hidden completely while tucked away (you only see your hands during tasks)
 		local tucked = (pose.R.Position - REST_R.Position).Magnitude < 0.05 and (pose.L.Position - REST_L.Position).Magnitude < 0.05
-		local shouldShow = current ~= nil or not tucked
+		local shouldShow = current ~= nil or not tucked or Hands.custom ~= nil
 		if shouldShow ~= visible then
 			visible = shouldShow
 			model.Parent = visible and camera or nil
@@ -989,9 +1013,16 @@ runSection("Hands", function()
 		local walk = (moving and Hands.bobEnabled) and 1 or 0
 		local bob = CFrame.new(math.sin(bobTime) * 0.03 * walk, -math.abs(math.cos(bobTime)) * 0.035 * walk + math.sin(clock * 1.6) * 0.008, 0)
 
-		local base = camCF * sway * bob
+		local base = camCF * sway * bob * LOWER
 		local rootR = base * pose.R
 		local rootL = base * pose.L
+		if Hands.custom then
+			-- reading, koi food and eating drive the wrists themselves (in camera space)
+			local okCustom, cR, cL = pcall(Hands.custom, dt, base)
+			if okCustom and cR then
+				rootR, rootL = base * cR, base * (cL or REST_L)
+			end
+		end
 		placeSide(right, rootR)
 		placeSide(left, rootL)
 		for _, p in pairs(props) do
@@ -1022,10 +1053,10 @@ local function showPopup(message, kind)
 	popupCount += 1
 	local creepy = kind == "whisper"
 	sfx(creepy and "whisper" or "popup")
-	local p = pill(popupHolder, { Size = UDim2.fromOffset(0, 38), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = creepy and Color3.fromRGB(42, 14, 24) or PILL, BackgroundTransparency = 1, LayoutOrder = popupCount })
+	local p = pill(popupHolder, { Size = UDim2.fromOffset(0, 38), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = creepy and Color3.fromRGB(244, 230, 226) or PILL, BackgroundTransparency = 1, LayoutOrder = popupCount })
 	make("UIPadding", { PaddingLeft = UDim.new(0, 20), PaddingRight = UDim.new(0, 20) }, p)
 	local scale = make("UIScale", { Scale = 0.85 }, p)
-	local label = text(p, { Size = UDim2.fromOffset(0, 38), AutomaticSize = Enum.AutomaticSize.X, TextScaled = false, TextSize = 19, TextColor3 = creepy and Color3.fromRGB(255, 180, 190) or CREAM, Text = fillName(message), TextTransparency = 1 })
+	local label = text(p, { Size = UDim2.fromOffset(0, 38), AutomaticSize = Enum.AutomaticSize.X, TextScaled = false, TextSize = 19, TextColor3 = creepy and Color3.fromRGB(150, 84, 92) or INK, Text = fillName(message), TextTransparency = 1 })
 	tween(p, 0.35, { BackgroundTransparency = PILL_T })
 	tween(label, 0.35, { TextTransparency = 0 })
 	tween(scale, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
@@ -1038,6 +1069,363 @@ end
 
 -- (shared with the rest of the screen)
 local hudGui, soft, groupSize, onHUD
+---------------------------------------------------------------------
+-- Hands, part 2: reading papers, feeding the koi, eating and drinking.
+-- These drive the wrists through Hands.custom (camera space).
+---------------------------------------------------------------------
+runSection("Hands: reading, koi food, eating", function()
+	local cf = Hands.cf
+	local rad = math.rad
+	local holder = make("Model", { Name = "MochiHeldThings" })
+	local function quietPart(props, shape)
+		local p = make("Part", props, holder)
+		if shape then
+			p.Shape = shape
+		end
+		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+		p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+		return p
+	end
+	local function clearHolder()
+		holder:ClearAllChildren()
+		holder.Parent = nil
+	end
+	local function lerpTo(a, b, t)
+		return a:Lerp(b, ease(t))
+	end
+	local HAND_FONT = Font.fromEnum(Enum.Font.IndieFlower) -- built-in handwriting
+	local INK = Color3.fromRGB(78, 54, 44)
+
+	-------------------------------------------------------------------
+	-- Reading: pick it up from the table, bring it close, hold, lower
+	-------------------------------------------------------------------
+	local PAPER = {
+		note = { size = Vector2.new(0.92, 1.15), color = Color3.fromRGB(252, 247, 236) },
+		fortune = { size = Vector2.new(0.6, 1.25), color = Color3.fromRGB(250, 242, 226) },
+		photo = { size = Vector2.new(0.95, 1.15), color = Color3.fromRGB(252, 252, 248) },
+		flyer = { size = Vector2.new(1, 1.3), color = Color3.fromRGB(250, 248, 240) },
+	}
+	local TABLE_X = cf(0.4, -1.95, -2.4, -75, 0, 8)
+	local READ_X = cf(0, 0.2, -1.75, 0, 0, 0)
+	local DOWN_X = cf(0.35, -2.5, -2.0, -60, 0, 0)
+	local reading = nil
+
+	local function buildPaper(info)
+		local look = PAPER[info.kind or "note"] or PAPER.note
+		local w, h = look.size.X, look.size.Y
+		local paper = quietPart({ Name = "Paper", Size = Vector3.new(w, h, 0.02), Color = look.color, Material = Enum.Material.SmoothPlastic })
+		local gui = make("SurfaceGui", { Face = Enum.NormalId.Back, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 260, LightInfluence = 0.2 }, paper)
+		local title = info.title or ""
+		if info.kind == "photo" then
+			artSlot(gui, info.art or "readPhoto", "Photo", { Size = UDim2.fromScale(0.86, 0.7), Position = UDim2.fromScale(0.07, 0.06) })
+			text(gui, { Size = UDim2.fromScale(0.86, 0.18), Position = UDim2.fromScale(0.07, 0.79), FontFace = HAND_FONT, TextColor3 = INK, Text = fillName(info.body or ""), TextWrapped = true })
+		else
+			local top = 0.05
+			if title ~= "" then
+				text(gui, { Size = UDim2.fromScale(0.86, 0.12), Position = UDim2.fromScale(0.07, top), FontFace = F_HEAVY, TextColor3 = (title == "MISSING") and Color3.fromRGB(150, 62, 70) or INK, Text = title })
+				top = 0.2
+			end
+			text(gui, { Size = UDim2.fromScale(0.86, 0.92 - top), Position = UDim2.fromScale(0.07, top), FontFace = HAND_FONT, TextColor3 = INK, Text = fillName(info.body or ""), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
+		end
+		return paper, w, h
+	end
+
+	local function gripFor(w, h, sideSign)
+		return CFrame.new(sideSign * (w / 2 - 0.06), -h / 2 + 0.04, 0.07) * CFrame.Angles(rad(72), 0, rad(-sideSign * 12))
+	end
+
+	local function readStep(dt)
+		local r = reading
+		local t = os.clock() - r.start
+		local X
+		if r.phase == "up" then
+			X = (t < 0.45) and TABLE_X or lerpTo(TABLE_X, READ_X, (t - 0.45) / 0.65)
+			if t >= 1.1 then
+				r.phase, r.start = "hold", os.clock()
+			end
+		elseif r.phase == "hold" then
+			X = READ_X * CFrame.new(0, math.sin(os.clock() * 1.4) * 0.008, 0)
+			if t > r.auto then
+				Hands.endRead()
+			end
+		else
+			X = lerpTo(READ_X, DOWN_X, t / 0.7)
+			if t >= 0.75 then
+				reading = nil
+				Hands.custom = nil
+				clearHolder()
+				return nil
+			end
+		end
+		r.paper.CFrame = r.base * X
+		local R = X * r.gripR
+		if r.phase == "up" and t < 0.45 then
+			R = lerpTo(Hands.REST_R, TABLE_X * r.gripR, t / 0.45)
+		end
+		local wantL = r.phase == "hold" or (r.phase == "up" and t > 0.75) or (r.phase == "down" and t < 0.35)
+		r.L = r.L:Lerp(wantL and X * r.gripL or Hands.REST_L, 1 - math.exp(-dt * 12))
+		return R, r.L
+	end
+
+	-- info = { kind = "note" | "fortune" | "photo" | "flyer", title, body, auto = seconds }
+	function Hands.read(info)
+		Hands.prepare()
+		clearHolder()
+		local paper, w, h = buildPaper(info)
+		reading = { phase = "up", start = os.clock(), paper = paper, gripR = gripFor(w, h, 1), gripL = gripFor(w, h, -1), L = Hands.REST_L, auto = info.auto or 30, base = camera.CFrame }
+		holder.Parent = camera
+		sfx("paper")
+		Hands.custom = function(dt, base)
+			reading.base = base
+			return readStep(dt)
+		end
+		print("[MochiMoon] Reading a " .. (info.kind or "note") .. ": " .. string.sub(info.title or info.body or "", 1, 30))
+	end
+
+	function Hands.endRead()
+		if reading and reading.phase ~= "down" then
+			reading.phase, reading.start = "down", os.clock()
+		end
+	end
+
+	-------------------------------------------------------------------
+	-- Koi food: dip into the bowl, pinch, lift, toss
+	-------------------------------------------------------------------
+	local FEED_KEYS = {
+		{ t = 0, R = Hands.REST_R },
+		{ t = 0.4, R = cf(0.55, -1.7, -2.2, -55, 0, -10) },
+		{ t = 0.65, R = cf(0.5, -1.62, -2.15, -45, 0, -10) },
+		{ t = 1.0, R = cf(0.35, -0.95, -2.4, 10, 0, -10) },
+		{ t = 1.2, R = cf(0.22, -0.8, -3.0, -28, 0, -10) },
+		{ t = 1.85, R = Hands.REST_R },
+	}
+	local function sampleR(keys, t)
+		for i = 2, #keys do
+			local a, b = keys[i - 1], keys[i]
+			if t <= b.t then
+				return lerpTo(a.R, b.R, (t - a.t) / math.max(b.t - a.t, 0.001))
+			end
+		end
+		return keys[#keys].R
+	end
+
+	function Hands.feed()
+		Hands.prepare()
+		clearHolder()
+		local pinch = {}
+		for i = 1, 4 do
+			table.insert(pinch, quietPart({ Name = "Pellet", Size = Vector3.one * 0.08, Color = Color3.fromRGB(168, 112, 70), Material = Enum.Material.SmoothPlastic, Transparency = 1 }, Enum.PartType.Ball))
+		end
+		holder.Parent = camera
+		local start = os.clock()
+		local flying = nil
+		Hands.custom = function(_, base)
+			local t = os.clock() - start
+			local R = sampleR(FEED_KEYS, t)
+			local tip = base * R * CFrame.new(0, -0.05, -0.55)
+			if t >= 0.6 and t < 1.2 then
+				for i, p in ipairs(pinch) do
+					p.Transparency = 0
+					p.CFrame = tip * CFrame.new((i % 2) * 0.06 - 0.03, 0, -(i * 0.03))
+				end
+			elseif t >= 1.2 then
+				if not flying then
+					flying = { from = tip.Position, vel = camera.CFrame.LookVector * 16 + Vector3.new(0, 6, 0), at = os.clock() }
+					sfx("toss")
+				end
+				local ft = os.clock() - flying.at
+				for i, p in ipairs(pinch) do
+					p.CFrame = CFrame.new(flying.from + flying.vel * ft * (0.9 + i * 0.05) + Vector3.new(0, -16 * ft * ft, 0))
+					p.Transparency = math.clamp((ft - 0.5) * 3, 0, 1)
+				end
+			end
+			if t >= 1.85 then
+				Hands.custom = nil
+				clearHolder()
+				return nil
+			end
+			return R, nil
+		end
+		print("[MochiMoon] Hands: tossing koi food")
+	end
+
+	-------------------------------------------------------------------
+	-- Eating and drinking: lift the real snack, bite (it gets smaller),
+	-- chew (the camera bobs), crumbs fall, "nom". Drinks tilt and the level drops.
+	-------------------------------------------------------------------
+	local bitesTaken = {} -- item name -> bites taken so far (resets when it is gone)
+	local chewUntil = 0
+	RunService:BindToRenderStep("MochiChew", Enum.RenderPriority.Camera.Value + 1, function()
+		local left = chewUntil - os.clock()
+		if left > 0 then
+			camera.CFrame = camera.CFrame * CFrame.new(0, math.abs(math.sin(left * 18)) * 0.035, 0) * CFrame.Angles(rad(math.sin(left * 18) * 0.6), 0, 0)
+		end
+	end)
+
+	local function copySnack(tool, scale)
+		local handle = tool:FindFirstChild("Handle")
+		if not handle then
+			return nil
+		end
+		local pieces = {}
+		for _, src in ipairs(tool:GetDescendants()) do
+			if src:IsA("BasePart") then
+				local copy = quietPart({ Name = src.Name, Size = src.Size * scale, Color = src.Color, Material = src.Material, Transparency = src.Transparency })
+				if src:IsA("Part") then
+					copy.Shape = src.Shape
+				end
+				table.insert(pieces, { part = copy, offset = handle.CFrame:ToObjectSpace(src.CFrame), size = src.Size * scale })
+				src.LocalTransparencyModifier = 1
+			end
+		end
+		return pieces, handle
+	end
+
+	-- info = { item, drink, left (bites left after this one), total }
+	function Hands.eat(info)
+		local character = player.Character
+		local tool = info.source or (character and character:FindFirstChild(info.item))
+		if not tool then
+			return
+		end
+		Hands.prepare()
+		clearHolder()
+		local SCALE = 0.6 -- real size in your hand
+		local pieces, handle = copySnack(tool, SCALE)
+		if not pieces then
+			return
+		end
+		holder.Parent = camera
+		local taken = bitesTaken[info.item] or 0
+		local long = handle.Size.Z > handle.Size.Y * 1.4
+		local orient = long and CFrame.Angles(0, rad(80), rad(8)) or CFrame.new()
+		local tilt = info.drink and CFrame.Angles(rad(55), 0, 0) or CFrame.new()
+		local HOLD_X = CFrame.new(0.55, -0.9, -2.3) * orient
+		local MOUTH_X = CFrame.new(0.06, -0.38, -1.2) * tilt * orient
+		local START_X = CFrame.new(0.8, -2.5, -2.0) * orient
+		local grip = CFrame.new(0.2, -0.25, 0.22) * CFrame.Angles(0, 0, rad(-90))
+		local function sizeFor(bites)
+			return info.drink and 1 or math.max(0.25, 1 - bites * 0.28)
+		end
+		-- the drink level (a cream-white band inside the glass that goes down)
+		local level
+		if info.drink then
+			level = quietPart({ Name = "DrinkLevel", Size = Vector3.new(handle.Size.X * SCALE * 0.9, handle.Size.Y * SCALE * 0.8, handle.Size.Z * SCALE * 0.9), Color = Color3.fromRGB(200, 236, 250), Material = Enum.Material.Glass, Transparency = 0.2 }, nil)
+		end
+		local crumbs = quietPart({ Name = "Crumbs", Size = Vector3.one * 0.1, Transparency = 1 })
+		local emitter = make("ParticleEmitter", { Color = ColorSequence.new(handle.Color), Size = NumberSequence.new(0.05, 0.02), Lifetime = NumberRange.new(0.5, 0.8), Rate = 0, Speed = NumberRange.new(0.5, 1.5), SpreadAngle = Vector2.new(60, 60), Acceleration = Vector3.new(0, -12, 0), LightEmission = 0 }, crumbs)
+		local start = os.clock()
+		local bitten = false
+		Hands.custom = function(_, base)
+			local t = os.clock() - start
+			local X
+			if t < 0.35 then
+				X = lerpTo(START_X, HOLD_X, t / 0.35)
+			elseif t < 0.7 then
+				X = lerpTo(HOLD_X, MOUTH_X, (t - 0.35) / 0.35)
+			elseif t < 0.95 then
+				X = MOUTH_X
+				if not bitten then
+					bitten = true
+					taken += 1
+					bitesTaken[info.item] = taken
+					if info.drink then
+						sfx("sip")
+						showPopup(info.left <= 0 and "*gulp* ...all gone. So fizzy." or "*sip* Cold and fizzy.", "whisper")
+					else
+						sfx("bite")
+						emitter:Emit(10)
+						showPopup("*nom*", "whisper")
+						chewUntil = os.clock() + 0.9
+					end
+				end
+			elseif t < 1.3 then
+				X = lerpTo(MOUTH_X, HOLD_X, (t - 0.95) / 0.35)
+			elseif t < 1.75 then
+				X = lerpTo(HOLD_X, START_X, (t - 1.3) / 0.45)
+			else
+				Hands.custom = nil
+				clearHolder()
+				if info.left <= 0 then
+					bitesTaken[info.item] = nil
+				end
+				return nil
+			end
+			local k = sizeFor(bitten and taken or taken)
+			local snackCF = base * X
+			for _, piece in ipairs(pieces) do
+				piece.part.Size = piece.size * k
+				piece.part.CFrame = snackCF * CFrame.new(piece.offset.Position * SCALE * k) * piece.offset.Rotation
+			end
+			if level then
+				local full = 1 - (taken / math.max(info.total, 1))
+				level.Size = Vector3.new(level.Size.X, math.max(0.02, handle.Size.Y * SCALE * 0.8 * full), level.Size.Z)
+				level.Transparency = full <= 0.01 and 1 or 0.2
+				level.CFrame = snackCF * CFrame.new(0, -handle.Size.Y * SCALE * 0.4 + level.Size.Y / 2, 0)
+			end
+			crumbs.CFrame = base * CFrame.new(0.05, -0.55, -1.1)
+			return X * grip, nil
+		end
+		print("[MochiMoon] Hands: " .. (info.drink and "sip of " or "bite of ") .. info.item .. " (" .. info.left .. " left)")
+	end
+end)
+
+
+---------------------------------------------------------------------
+-- Talking heads: while someone's line types out, their head bobs a little,
+-- and if People.lua > FACES has a "talk" face for them, it swaps back and forth.
+-- Also: no blue selection box around buttons or hotbar slots.
+---------------------------------------------------------------------
+runSection("Talking heads", function()
+	local CollectionService = game:GetService("CollectionService")
+	local GuiService = game:GetService("GuiService")
+	-- an empty selection image = no blue box when a button or slot is selected
+	local noSelect = make("Frame", { Name = "NoSelectionBox", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) })
+	local playerGui = player:WaitForChild("PlayerGui")
+	playerGui.SelectionImageObject = noSelect
+	pcall(function()
+		GuiService.AutoSelectGuiEnabled = false
+	end)
+	local talking = {} -- model -> { neck, c0, face }
+	local clock = 0
+	RunService.Heartbeat:Connect(function(dt)
+		clock += dt
+		local name = talkingSpeaker
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		for _, model in ipairs(CollectionService:GetTagged("MochiNPC")) do
+			local isTalking = name ~= nil and model:GetAttribute("SpeakerName") == name
+			local head = model:FindFirstChild("Head")
+			if isTalking and head and root and (head.Position - root.Position).Magnitude > 80 then
+				isTalking = false
+			end
+			local state = talking[model]
+			if isTalking and head then
+				if not state then
+					local neck = head:FindFirstChild("Neck")
+					state = { neck = neck, c0 = neck and neck.C0, face = head:FindFirstChildOfClass("Decal") }
+					talking[model] = state
+				end
+				if state.neck then
+					state.neck.C0 = state.c0 * CFrame.Angles(math.rad(math.sin(clock * 9) * 4), math.rad(math.sin(clock * 2.3) * 3), 0)
+				end
+				local talkFace = model:GetAttribute("TalkTexture")
+				if state.face and talkFace then
+					state.face.Texture = (math.floor(clock * 7) % 2 == 0) and talkFace or (model:GetAttribute("FaceTexture") or state.face.Texture)
+				end
+			elseif state then
+				if state.neck and state.c0 then
+					state.neck.C0 = state.c0
+				end
+				if state.face and model:GetAttribute("FaceTexture") then
+					state.face.Texture = model:GetAttribute("FaceTexture")
+				end
+				talking[model] = nil
+			end
+		end
+	end)
+	print("[MochiMoon] Talking heads ready (no selection box on buttons)")
+end)
+
 runSection("HUD", function()
 	---------------------------------------------------------------------
 	-- In-game HUD (grey pills)
@@ -1098,12 +1486,12 @@ runSection("HUD", function()
 		end
 	end
 
-	local timerPill = pill(hudGui, { Size = UDim2.fromOffset(120, 44), Position = UDim2.new(1, -18, 0, 58), AnchorPoint = Vector2.new(1, 0), BackgroundColor3 = Color3.fromRGB(42, 12, 20), Visible = false })
+	local timerPill = pill(hudGui, { Size = UDim2.fromOffset(120, 44), Position = UDim2.new(1, -18, 0, 58), AnchorPoint = Vector2.new(1, 0), BackgroundColor3 = PILL, Visible = false })
 	autoScale(timerPill)
-	local timerLabel = text(timerPill, { Size = UDim2.new(1, -24, 1, -14), Position = UDim2.fromOffset(12, 7), FontFace = F_HEAVY, TextColor3 = Color3.fromRGB(255, 120, 135) })
+	local timerLabel = text(timerPill, { Size = UDim2.new(1, -24, 1, -14), Position = UDim2.fromOffset(12, 7), FontFace = F_HEAVY, TextColor3 = Color3.fromRGB(176, 84, 92) })
 
 	soft = function(str)
-		return '<font color="#CDBEC8" weight="semibold">' .. str .. "</font>"
+		return '<font color="#A07C6C" weight="semibold">' .. str .. "</font>"
 	end
 
 	groupSize = 1
@@ -1250,7 +1638,7 @@ runSection("Fades + loading screen", function()
 	local cardTitle = text(card, { Size = UDim2.new(1, 0, 0, 84), Position = UDim2.fromOffset(0, 30), FontFace = F_HEAVY, TextColor3 = CREAM, TextTransparency = 1, ZIndex = 3 })
 	local cardLine = box(card, { Size = UDim2.fromOffset(0, 2), Position = UDim2.new(0.5, 0, 0, 128), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = BLUSH, BackgroundTransparency = 0.3, ZIndex = 3 })
 	corner(cardLine)
-	local cardSub = text(card, { Size = UDim2.new(1, 0, 0, 26), Position = UDim2.fromOffset(0, 142), FontFace = F_SEMI, TextColor3 = SOFT_TEXT, TextTransparency = 1, ZIndex = 3 })
+	local cardSub = text(card, { Size = UDim2.new(1, 0, 0, 26), Position = UDim2.fromOffset(0, 142), FontFace = F_SEMI, TextColor3 = Color3.fromRGB(226, 206, 192), TextTransparency = 1, ZIndex = 3 })
 	local cardScale = make("UIScale", {}, cardTitle)
 
 	fade = function(direction)
@@ -1299,7 +1687,7 @@ runSection("Fades + loading screen", function()
 		"Look closely at the photos on the wall.",
 		"If someone warns you, maybe listen.",
 	}
-	loading = box(fadeGui, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(26, 16, 28), Visible = false, ZIndex = 20 })
+	loading = box(fadeGui, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(246, 234, 216), Visible = false, ZIndex = 20 })
 	local loadingInner = box(loading, { Size = UDim2.fromOffset(560, 140), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, ZIndex = 21 })
 	autoScale(loadingInner)
 	local loadingText = text(loadingInner, { Size = UDim2.new(1, 0, 0, 36), Position = UDim2.fromOffset(0, 10), FontFace = F_HEAVY, Text = "Opening the café", ZIndex = 21 })
@@ -1346,8 +1734,9 @@ runSection("Dialogue box", function()
 	local THEMES = {
 		-- cream paper, warm wood edge, soft brown writing
 		cute = { bg = Color3.fromRGB(250, 242, 228), bgT = 0.03, text = Color3.fromRGB(96, 66, 52), narration = Color3.fromRGB(146, 116, 102), accent = Color3.fromRGB(196, 160, 128), arrow = Color3.fromRGB(214, 150, 160), button = Color3.fromRGB(250, 242, 228), buttonText = Color3.fromRGB(96, 66, 52), art = Color3.new(1, 1, 1), dark = false },
-		-- the same box after dark (story scenes and the bad endings)
-		dark = { bg = Color3.fromRGB(26, 18, 22), bgT = 0.06, text = Color3.fromRGB(236, 214, 216), narration = Color3.fromRGB(196, 172, 178), accent = Color3.fromRGB(110, 70, 78), arrow = Color3.fromRGB(214, 150, 160), button = Color3.fromRGB(36, 24, 30), buttonText = Color3.fromRGB(240, 214, 218), art = Color3.fromRGB(96, 80, 86), dark = true },
+		-- after dark (Milo, the escape, the endings): the SAME cream box, a touch dimmer,
+		-- so there are no dark plum boxes left anywhere
+		dark = { bg = Color3.fromRGB(242, 230, 214), bgT = 0.03, text = Color3.fromRGB(88, 60, 48), narration = Color3.fromRGB(140, 110, 96), accent = Color3.fromRGB(176, 136, 104), arrow = Color3.fromRGB(196, 132, 142), button = Color3.fromRGB(242, 230, 214), buttonText = Color3.fromRGB(88, 60, 48), art = Color3.fromRGB(236, 226, 214), dark = false },
 	}
 	theme = THEMES.cute
 
@@ -1593,8 +1982,14 @@ runSection("Dialogue box", function()
 		if line.effect then
 			handleEffect(line.effect)
 		end
+		if line.read and Hands.read then
+			-- the paper comes up in your hands while the line is shown
+			Hands.read(line.read)
+		end
 		arrow.Visible = false
+		talkingSpeaker = line.speaker and speaker and speaker.name or nil
 		typeText(fillName(line.text or ""))
+		talkingSpeaker = nil
 		if line.choices then
 			return askChoice(line.choices)
 		end
@@ -1621,6 +2016,9 @@ runSection("Dialogue box", function()
 			end
 			if #queue == 0 then
 				openDialogue(false)
+			end
+			if Hands.endRead then
+				Hands.endRead() -- lower the paper and put it away
 			end
 			if item.id and remotes then
 				remotes.DialogueDone:FireServer(item.id, pick)
@@ -1729,8 +2127,9 @@ local shopList = make("ScrollingFrame", { Size = UDim2.new(1, -36, 1, -136), Pos
 make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, shopList)
 
 local function pillButton(parent, label, size, position, filled)
-	local b = make("TextButton", { Size = size, Position = position, AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = filled and BLUSH or PILL, BackgroundTransparency = filled and 0 or 0.4, AutoButtonColor = false, FontFace = F_BOLD, TextSize = 17, TextColor3 = filled and PLUM or CREAM, Text = label }, parent)
+	local b = make("TextButton", { Size = size, Position = position, AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = filled and BLUSH or PILL, BackgroundTransparency = 0, AutoButtonColor = false, FontFace = F_BOLD, TextSize = 17, TextColor3 = filled and PLUM or INK, Text = label }, parent)
 	corner(b)
+	stroke(b, WOOD_EDGE, 1.5, filled and 0.5 or 0.1)
 	local s = make("UIScale", {}, b)
 	b.MouseEnter:Connect(function()
 		sfx("hover", 0.5)
@@ -1792,6 +2191,7 @@ end
 local function openShop(state)
 	clearShop()
 	petalsNow = state.petals or petalsNow
+	setLobbyPetals(petalsNow)
 	shopTitle.Text = "Sakura Goods"
 	shopSubtitle.Text = "you have " .. tostring(petalsNow) .. " petals"
 	for i, item in ipairs(state.items or {}) do
@@ -1935,6 +2335,7 @@ runSection("Menus, leaderboard, NPC life, Mochi Catch", function()
 		local p = rewardsPanel
 		p.clear()
 		p.subtitle.Text = tostring(state.petals or 0) .. " petals   ·   " .. tostring(state.revives or 0) .. " revives"
+		setLobbyPetals(state.petals or 0)
 		-- daily strip: seven little days, today's one outlined
 		local daily = state.daily or {}
 		local strip = rowFrame(p, 1, 132)
@@ -1948,7 +2349,7 @@ runSection("Menus, leaderboard, NPC life, Mochi Catch", function()
 			local d = box(days, { Size = UDim2.fromOffset(52, 66), BackgroundColor3 = isToday and BLUSH or Color3.new(1, 1, 1), BackgroundTransparency = isToday and 0.1 or (done and 0.94 or 0.86), LayoutOrder = i, Rotation = (i % 2 == 0) and 1.5 or -1 })
 			corner(d, 12)
 			text(d, { Size = UDim2.new(1, -8, 0, 16), Position = UDim2.fromOffset(4, 8), FontFace = F_SEMI, TextColor3 = isToday and PLUM or SOFT_TEXT, Text = "day " .. i })
-			text(d, { Size = UDim2.new(1, -8, 0, 24), Position = UDim2.fromOffset(4, 30), FontFace = F_HEAVY, TextColor3 = isToday and PLUM or CREAM, TextTransparency = done and 0.5 or 0, Text = tostring(amount) })
+			text(d, { Size = UDim2.new(1, -8, 0, 24), Position = UDim2.fromOffset(4, 30), FontFace = F_HEAVY, TextColor3 = isToday and PLUM or INK, TextTransparency = done and 0.5 or 0, Text = tostring(amount) })
 		end
 		local claim = pillButton(strip, daily.ready and "Claim" or "Come back tomorrow", UDim2.fromOffset(140, 40), UDim2.new(1, -86, 0, 80), daily.ready)
 		if daily.ready then
@@ -2089,7 +2490,7 @@ runSection("Menus, leaderboard, NPC life, Mochi Catch", function()
 				local on = getValue() == item.value
 				item.button.BackgroundColor3 = on and BLUSH or PILL
 				item.button.BackgroundTransparency = on and 0 or 0.4
-				item.button.TextColor3 = on and PLUM or CREAM
+				item.button.TextColor3 = on and PLUM or INK
 			end
 		end
 		local width = 80
@@ -2183,6 +2584,14 @@ runSection("Menus, leaderboard, NPC life, Mochi Catch", function()
 	---------------------------------------------------------------------
 
 	local menuGui = screen("MochiLobbyMenu", 5, false)
+	-- your petals, top left in the lobby (spend them at Sakura Goods)
+	local petalPill = pill(menuGui, { Size = UDim2.fromOffset(0, 40), AutomaticSize = Enum.AutomaticSize.X, Position = UDim2.fromOffset(18, 58) })
+	autoScale(petalPill)
+	make("UIPadding", { PaddingLeft = UDim.new(0, 18), PaddingRight = UDim.new(0, 18) }, petalPill)
+	local petalLabel = text(petalPill, { Size = UDim2.fromOffset(0, 40), AutomaticSize = Enum.AutomaticSize.X, TextScaled = false, TextSize = 19, FontFace = F_HEAVY, RichText = true, Text = "0 petals" })
+	setLobbyPetals = function(n)
+		petalLabel.Text = tostring(n or 0) .. ' <font color="#C48C96">petals</font>'
+	end
 	local menuStack = box(menuGui, { Size = UDim2.fromOffset(180, 300), Position = UDim2.new(0, 18, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), BackgroundTransparency = 1 })
 	autoScale(menuStack)
 	make("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }, menuStack)
@@ -2271,7 +2680,7 @@ runSection("Menus, leaderboard, NPC life, Mochi Catch", function()
 			local on = i == leaderboard.index
 			tab.BackgroundColor3 = on and BLUSH or PILL
 			tab.BackgroundTransparency = on and 0 or 0.35
-			tab.TextColor3 = on and PLUM or CREAM
+			tab.TextColor3 = on and PLUM or INK
 		end
 		for _, child in ipairs(ui.list:GetChildren()) do
 			if child:IsA("GuiObject") then
@@ -2315,7 +2724,7 @@ runSection("Menus, leaderboard, NPC life, Mochi Catch", function()
 		local tabs = {}
 		local names = { "Longest Run", "Most Time Played", "Most Spent" }
 		for i, name in ipairs(names) do
-			local tab = make("TextButton", { Size = UDim2.new(1 / 3, -14, 0, 44), Position = UDim2.new((i - 1) / 3, 7, 0, 54), BackgroundColor3 = PILL, AutoButtonColor = false, FontFace = F_BOLD, TextSize = 20, TextColor3 = CREAM, Text = name, Rotation = (i == 2) and 0.8 or -0.6 }, bg)
+			local tab = make("TextButton", { Size = UDim2.new(1 / 3, -14, 0, 44), Position = UDim2.new((i - 1) / 3, 7, 0, 54), BackgroundColor3 = PILL, AutoButtonColor = false, FontFace = F_BOLD, TextSize = 20, TextColor3 = INK, Text = name, Rotation = (i == 2) and 0.8 or -0.6 }, bg)
 			corner(tab)
 			tab.Activated:Connect(function()
 				switchBoard(i)
@@ -2563,6 +2972,7 @@ runSection("Menus, leaderboard, NPC life, Mochi Catch", function()
 
 	local function stopArcade()
 		arcadeRunning = false
+		blockHotbar("arcade", false)
 		if arcadeConnection then
 			arcadeConnection:Disconnect()
 			arcadeConnection = nil
@@ -2579,6 +2989,7 @@ runSection("Menus, leaderboard, NPC life, Mochi Catch", function()
 		print("[MochiMoon] Mochi Catch started")
 		stopArcade()
 		arcadePanel.open()
+		blockHotbar("arcade", true) -- no hotbar over the game
 		arcadeRunning = true
 		local score, timeLeft, spawnIn = 0, 30, 0.6
 		local basketX = 0.5
@@ -2645,7 +3056,12 @@ runSection("Menus, leaderboard, NPC life, Mochi Catch", function()
 			end
 			if timeLeft <= 0 then
 				arcadeRunning = false
-				arcadeMessage.Text = "time's up!  score " .. score .. ((score > (info and info.best or 0)) and "  (new best)" or "")
+				local winScore = (info and info.winScore) or 25
+				if score >= winScore then
+					arcadeMessage.Text = "you win!  score " .. score .. "  (+3 petals)"
+				else
+					arcadeMessage.Text = "time's up!  score " .. score .. "  (catch " .. winScore .. " to win)"
+				end
 				if remotes then
 					remotes.Menu:FireServer("arcade", score)
 				end
@@ -2662,39 +3078,97 @@ runSection("Menus, leaderboard, NPC life, Mochi Catch", function()
 	if RunService:IsStudio() then
 		local testGui = screen("MochiHandTest", 60)
 		local toggle = pillButton(testGui, "Hand test", UDim2.fromOffset(130, 36), UDim2.new(1, -84, 1, -40), false)
-		toggle.BackgroundTransparency = PILL_T
-		local list = box(testGui, { Size = UDim2.fromOffset(150, 0), AutomaticSize = Enum.AutomaticSize.Y, Position = UDim2.new(1, -19, 1, -68), AnchorPoint = Vector2.new(1, 1), BackgroundTransparency = 1, Visible = false })
-		make("UIListLayout", { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }, list)
-		local function testButton(order, label, onClick)
-			local holder = box(list, { Size = UDim2.fromOffset(150, 32), BackgroundTransparency = 1, LayoutOrder = order })
+		-- a scrolling list: mouse wheel, finger drag, or the Up / Down arrow keys
+		local panel = pill(testGui, { Size = UDim2.fromOffset(190, 330), Position = UDim2.new(1, -18, 1, -66), AnchorPoint = Vector2.new(1, 1), Visible = false }, 14)
+		text(panel, { Size = UDim2.new(1, -20, 0, 22), Position = UDim2.fromOffset(10, 8), TextScaled = false, TextSize = 16, FontFace = F_HEAVY, Text = "Hand test (Studio only)" })
+		local list = make("ScrollingFrame", { Size = UDim2.new(1, -16, 1, -88), Position = UDim2.fromOffset(8, 36), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 6, ScrollBarImageColor3 = WOOD_EDGE, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), ScrollingDirection = Enum.ScrollingDirection.Y, ScrollingEnabled = true, Selectable = false }, panel)
+		make("UIListLayout", { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center }, list)
+		make("UIPadding", { PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 2) }, list)
+		local closeTest = pillButton(panel, "Close", UDim2.fromOffset(120, 34), UDim2.new(0.5, 0, 1, -26), true)
+		local count = 0
+		local function testButton(label, onClick)
+			count += 1
+			local holder = box(list, { Size = UDim2.new(1, -12, 0, 32), BackgroundTransparency = 1, LayoutOrder = count })
 			local b = pillButton(holder, label, UDim2.fromScale(1, 1), UDim2.fromScale(0.5, 0.5), false)
-			b.BackgroundTransparency = PILL_T
 			b.TextSize = 15
-			b.Activated:Connect(onClick)
+			b.Activated:Connect(function()
+				print("[MochiMoon] Hand test: " .. label)
+				onClick()
+			end)
 		end
-		for i, name in ipairs(Hands.actions) do
-			testButton(i, name, function()
+		local function fakeSnack(drink)
+			local folder = make("Folder", { Name = "HandTestSnack" })
+			local handle = make("Part", { Name = "Handle", Anchored = true, CanCollide = false, Size = drink and Vector3.new(0.5, 1.4, 0.5) or Vector3.new(0.35, 0.9, 1.6), Color = drink and Color3.fromRGB(150, 210, 240) or Color3.fromRGB(205, 140, 70), Material = drink and Enum.Material.Glass or Enum.Material.SmoothPlastic, Transparency = drink and 0.3 or 0 }, folder)
+			handle:SetAttribute("TestOnly", true)
+			return folder
+		end
+		local testBites = { eat = 3, drink = 3 }
+		for _, name in ipairs({ "brew", "pour", "grab", "serve", "mix", "bake", "clean", "drawer", "pickup", "readNote" }) do
+			testButton(name, function()
 				Hands.play(name, { color = Color3.fromRGB(214, 170, 120) })
 				Hands.setHolding(true)
 			end)
 		end
-		local n = #Hands.actions
-		testButton(n + 1, "hold cup", function()
+		testButton("holdCup", function()
 			Hands.hold("cup")
 		end)
-		testButton(n + 2, "hold key", function()
+		testButton("holdKey", function()
 			Hands.hold("key")
 		end)
-		testButton(n + 3, "hold note", function()
+		testButton("holdNote", function()
 			Hands.hold("note")
 		end)
-		testButton(n + 4, "put away", function()
+		testButton("putAway", function()
 			Hands.hold(nil)
+			if Hands.endRead then
+				Hands.endRead()
+			end
 		end)
+		testButton("eat", function()
+			testBites.eat = (testBites.eat <= 1) and 3 or testBites.eat - 1
+			Hands.eat({ item = "Test snack", source = fakeSnack(false), drink = false, left = testBites.eat - 1, total = 3 })
+		end)
+		testButton("drink", function()
+			testBites.drink = (testBites.drink <= 1) and 3 or testBites.drink - 1
+			Hands.eat({ item = "Test drink", source = fakeSnack(true), drink = true, left = testBites.drink - 1, total = 3 })
+		end)
+		testButton("read note", function()
+			Hands.read({ kind = "note", title = "Day Three", body = "This is a test note. You should be able to read every word of it.", auto = 5 })
+		end)
+		testButton("read fortune", function()
+			Hands.read({ kind = "fortune", title = "Great Blessing", body = "Something sweet is waiting for you.", auto = 5 })
+		end)
+		testButton("read photo", function()
+			Hands.read({ kind = "photo", body = "you, asleep", auto = 5 })
+		end)
+		testButton("read flyer", function()
+			Hands.read({ kind = "flyer", title = "MISSING", body = "Have you seen Haruto? He said he was just closing up.", auto = 5 })
+		end)
+		testButton("feed koi", function()
+			Hands.feed()
+		end)
+		local function setOpen(on)
+			panel.Visible = on
+			toggle.Visible = not on
+			needMouse("handtest", on)
+		end
 		toggle.Activated:Connect(function()
-			list.Visible = not list.Visible
-			needMouse("handtest", list.Visible)
+			setOpen(true)
 		end)
+		closeTest.Activated:Connect(function()
+			setOpen(false)
+		end)
+		UserInputService.InputBegan:Connect(function(input)
+			if not panel.Visible then
+				return
+			end
+			local step = (input.KeyCode == Enum.KeyCode.Down or input.KeyCode == Enum.KeyCode.PageDown) and 74 or ((input.KeyCode == Enum.KeyCode.Up or input.KeyCode == Enum.KeyCode.PageUp) and -74 or 0)
+			if step ~= 0 then
+				local maxY = math.max(0, list.AbsoluteCanvasSize.Y - list.AbsoluteWindowSize.Y)
+				list.CanvasPosition = Vector2.new(0, math.clamp(list.CanvasPosition.Y + step, 0, maxY))
+			end
+		end)
+		print("[MochiMoon] Studio only: hand test panel ready (bottom right)")
 	end
 
 end)
@@ -2713,9 +3187,9 @@ runSection("Title screen", function()
 	local shotFade = box(titleRoot, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(16, 8, 16), BackgroundTransparency = 1, ZIndex = 0 })
 
 	-- Soft colour wash only at the top and bottom, so the lobby film shows through
-	local topWash = box(titleRoot, { Size = UDim2.fromScale(1, 0.5), BackgroundColor3 = Color3.fromRGB(70, 42, 86), ZIndex = 1 })
+	local topWash = box(titleRoot, { Size = UDim2.fromScale(1, 0.5), BackgroundColor3 = Color3.fromRGB(110, 82, 74), ZIndex = 1 })
 	make("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 1) }) }, topWash)
-	local bottomWash = box(titleRoot, { Size = UDim2.fromScale(1, 0.45), Position = UDim2.fromScale(0, 0.55), BackgroundColor3 = Color3.fromRGB(60, 30, 52), ZIndex = 1 })
+	local bottomWash = box(titleRoot, { Size = UDim2.fromScale(1, 0.45), Position = UDim2.fromScale(0, 0.55), BackgroundColor3 = Color3.fromRGB(96, 68, 60), ZIndex = 1 })
 	make("UIGradient", { Rotation = -90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(1, 1) }) }, bottomWash)
 
 	local function circle(parent, size, position, color, z)
@@ -2820,7 +3294,7 @@ runSection("Title screen", function()
 		local token = bubbleToken
 		local line = pokes % 7 == 0 and BUNNY_LINES[#BUNNY_LINES] or BUNNY_LINES[(pokes - 1) % (#BUNNY_LINES - 1) + 1]
 		bubbleText.Text = line
-		bubble.BackgroundColor3 = line == BUNNY_LINES[#BUNNY_LINES] and Color3.fromRGB(60, 10, 24) or PILL
+		bubble.BackgroundColor3 = line == BUNNY_LINES[#BUNNY_LINES] and Color3.fromRGB(244, 222, 220) or PILL
 		bubble.Visible = true
 		squish = 1
 		sfx("click")
@@ -2877,7 +3351,7 @@ runSection("Title screen", function()
 	friendsCard = artButton(menuArea, "friendsCard", "With Friends card", UDim2.fromOffset(240, 314), UDim2.new(0.5, 140, 0.5, 0))
 	local soloW = wobbly(soloCard, -3, 1.3)
 	local friendsW = wobbly(friendsCard, 2.5, 2.4)
-	local backButton = make("TextButton", { Size = UDim2.fromOffset(110, 34), Position = UDim2.new(0.5, 0, 1, 14), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = PILL, BackgroundTransparency = PILL_T, AutoButtonColor = false, FontFace = F_BOLD, TextSize = 16, TextColor3 = CREAM, Text = "back", ZIndex = 20, Visible = false }, menuArea)
+	local backButton = make("TextButton", { Size = UDim2.fromOffset(110, 34), Position = UDim2.new(0.5, 0, 1, 14), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = PILL, BackgroundTransparency = PILL_T, AutoButtonColor = false, FontFace = F_BOLD, TextSize = 16, TextColor3 = INK, Text = "back", ZIndex = 20, Visible = false }, menuArea)
 	corner(backButton)
 
 	local menuState = "start"
@@ -3188,6 +3662,12 @@ local function handleEffectNow(name, arg)
 		flicker()
 	elseif name == "whisper" then
 		showPopup(arg, "whisper")
+	elseif name == "read" and Hands.read then
+		Hands.read(arg)
+	elseif name == "eat" and Hands.eat then
+		Hands.eat(arg)
+	elseif name == "koiFeed" and Hands.feed then
+		Hands.feed()
 	elseif name == "popup" then
 		showPopup(arg)
 	elseif name == "music" then
@@ -3207,6 +3687,7 @@ local function handleEffectNow(name, arg)
 		openPremium(arg)
 	elseif name == "petals" then
 		petalsNow = arg
+		setLobbyPetals(arg)
 	elseif name == "hidePetal" then
 		hidePetal(arg)
 	elseif name == "hands" then

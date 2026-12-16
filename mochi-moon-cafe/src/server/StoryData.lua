@@ -286,7 +286,7 @@ StoryData.Escape = {
 	},
 	plushie = {
 		{ text = "Your bunny plushie. The seam on its back has been stitched shut with pink thread." },
-		{ text = "Something hard is inside. A name tag: MILO, Employee of the Month." },
+		{ text = "Something hard is inside. A name tag: MILO, Employee of the Month.", read = { kind = "note", title = "MILO", body = "Employee of the Month. Scratched on the back: the code is the day he hired you" } },
 		{
 			text = "Scratched on the back, in tiny letters: \"the code is the day he hired you\"",
 			choices = {
@@ -297,13 +297,13 @@ StoryData.Escape = {
 	},
 	calendar = {
 		{ text = "A calendar. One day is circled in pink, again and again, until the paper tore." },
-		{ text = "Underneath it says: \"Day One. They finally came.\"" },
+		{ text = "Underneath it says: \"Day One. They finally came.\"", read = { kind = "note", title = "Day One", body = "They finally came." } },
 		{ speaker = "You", text = "(The day I started... that could be the code.)" },
 	},
 	polaroids = {
 		{ text = "A corkboard covered in polaroids." },
 		{ text = "You walking home. You at the café window. You waiting for the bus." },
-		{ text = "You, asleep.", effect = "flicker" },
+		{ text = "You, asleep.", effect = "flicker", read = { kind = "photo", body = "you, asleep" } },
 		{ speaker = "You", text = "(When did he take these?)" },
 	},
 	drawerLocked = {
@@ -312,7 +312,7 @@ StoryData.Escape = {
 	drawer = {
 		{ text = "Click. The drawer slides open." },
 		{ text = "A pink notebook and a heart-shaped key." },
-		{ speaker = "Note", text = "\"Day Three. Left a note on their locker and blamed it on Milo. Now they'll let me walk them home.\"" },
+		{ speaker = "Note", text = "\"Day Three. Left a note on their locker and blamed it on Milo. Now they'll let me walk them home.\"", read = { kind = "note", title = "Day Three", body = "Left a note on their locker and blamed it on Milo. Now they'll let me walk them home." } },
 		{ speaker = "You", text = "(It was him. It was always him.)", effect = "flicker" },
 		{ text = "You take the key." },
 	},
@@ -415,17 +415,32 @@ StoryData.Notices = {
 	{ title = "MISSING", body = "Milo Arai, 19\nlast seen leaving work\non Sakura Street\nplease call if seen" },
 }
 
+-- Madame Lune's fortune slips. Mostly cute. The three marked odd = true are
+-- slightly wrong on purpose (they pay off later in the story).
 StoryData.Fortunes = {
-	"Great Blessing. Something sweet is waiting for you.",
-	"Blessing. A new job will change your life.",
-	"Small Blessing. Wear something pink today.",
-	"Blessing. A stranger will tell you the truth.",
-	"Small Blessing. Drink your tea slowly.",
-	"Uncertain. Someone is thinking about you. Constantly.",
-	"Blessing. You will be remembered forever.",
-	"Curse. Do not stay late.",
-	"Great Blessing. Your favorite flavor is strawberry.",
-	"Uncertain. Count the photos on the wall.",
+	{ title = "Great Blessing", text = "Something sweet is waiting for you around the corner." },
+	{ title = "Blessing", text = "A new job will change your life." },
+	{ title = "Small Blessing", text = "Wear something pink today. It suits you." },
+	{ title = "Blessing", text = "A stranger will tell you the truth. Listen." },
+	{ title = "Small Blessing", text = "Drink your tea slowly. Good things take time." },
+	{ title = "Great Blessing", text = "Your favourite flavour is strawberry. (Correct.)" },
+	{ title = "Blessing", text = "A cat will choose you as its friend this week." },
+	{ title = "Small Blessing", text = "The next lantern you see is for you." },
+	{ title = "Blessing", text = "Someone is proud of you. Say thank you." },
+	{ title = "Small Blessing", text = "Try the shaved ice. Trust the shaved ice." },
+	{ title = "Great Blessing", text = "Lucky colour: cream. Lucky number: 7." },
+	{ title = "Blessing", text = "A small kindness today comes back to you tomorrow." },
+	{ title = "Small Blessing", text = "You will win at Mochi Catch. Eventually." },
+	{ title = "Blessing", text = "Your plants are happy. Water them anyway." },
+	{ title = "Small Blessing", text = "Take the long way home. The flowers are nice." },
+	{ title = "Blessing", text = "A friend is thinking of a joke to tell you." },
+	{ title = "Great Blessing", text = "Petals will find their way into your pockets." },
+	{ title = "Small Blessing", text = "Bring an umbrella. Or don't. It's only a little rain." },
+	{ title = "Blessing", text = "Something you lost will turn up in a funny place." },
+	{ title = "Small Blessing", text = "Say hello to the koi. They remember faces." },
+	{ title = "Uncertain", text = "Someone already knows your coffee order. And your shift times.", odd = true },
+	{ title = "Curse", text = "Do not stay after closing. Whatever he says.", odd = true },
+	{ title = "Uncertain", text = "Count the photos on the café wall. Then count them again.", odd = true },
 }
 
 -- Things to buy at the Sakura Goods stall (with petals you collect)
@@ -448,6 +463,30 @@ StoryData.GamePasses = {
 ---------------------------------------------------------------------
 
 StoryData.LobbyPeople = {
+	madame = {
+		name = "Madame Lune", -- the fortune teller in the tent by the shrine path
+		talk = {
+			{ { speaker = "Madame Lune", text = "The cards like you. That is rarer than you would think." } },
+		},
+	},
+	walkerA = {
+		name = "Aiko", -- out for a walk
+		talk = {
+			{ -- DRAFT
+				{ speaker = "Aiko", text = "Have you seen the flyers on the board? Another one went up this week." },
+				{ speaker = "Aiko", text = "I'm sure it's nothing. People move away all the time." },
+			},
+		},
+	},
+	walkerB = {
+		name = "Taro", -- walking his evening loop
+		talk = {
+			{ -- DRAFT
+				{ speaker = "Taro", text = "Evening! I walk this loop every night. Fountain, koi, shrine, home." },
+				{ speaker = "Taro", text = "The café lights stay on very late, don't they?" },
+			},
+		},
+	},
 	fumiko = {
 		name = "Fumiko", -- runs the Sakura Goods stall
 		talk = {
