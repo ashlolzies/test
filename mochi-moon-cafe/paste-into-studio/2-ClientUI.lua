@@ -173,7 +173,7 @@ local function makeTab(parent, label)
 end
 
 -- Picture slots. With an image ID (in Config.lua > ART) they show your picture;
--- without one they show a grey box with the slot's name and size on it.
+-- without one they show a cream card with the slot's name and size on it.
 local artSlots = {}
 local function refreshArtSlot(slot)
 	local id = ART[slot.key] or ""
@@ -183,7 +183,7 @@ local function refreshArtSlot(slot)
 	slot.outline.Enabled = id == ""
 end
 local function artSlot(parent, key, label, props, className)
-	local gui = make(className or "ImageLabel", { Name = label, BackgroundColor3 = Color3.fromRGB(150, 150, 150), BorderSizePixel = 0, ScaleType = Enum.ScaleType.Fit }, parent)
+	local gui = make(className or "ImageLabel", { Name = label, BackgroundColor3 = Color3.fromRGB(248, 238, 222), BorderSizePixel = 0, ScaleType = Enum.ScaleType.Fit }, parent)
 	if gui:IsA("ImageButton") then
 		gui.AutoButtonColor = false
 	end
@@ -192,9 +192,9 @@ local function artSlot(parent, key, label, props, className)
 	end
 	local z = gui.ZIndex
 	local placeholder = box(gui, { Name = "Placeholder", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = z })
-	local outline = stroke(gui, Color3.fromRGB(105, 105, 105), 2, 0.2)
-	text(placeholder, { Size = UDim2.new(0.86, 0, 0.3, 0), Position = UDim2.fromScale(0.5, 0.42), AnchorPoint = Vector2.new(0.5, 0.5), FontFace = F_HEAVY, TextColor3 = Color3.fromRGB(55, 55, 55), Text = label, ZIndex = z + 1 })
-	text(placeholder, { Size = UDim2.new(0.86, 0, 0.12, 0), Position = UDim2.fromScale(0.5, 0.66), AnchorPoint = Vector2.new(0.5, 0.5), FontFace = F_SEMI, TextColor3 = Color3.fromRGB(80, 80, 80), Text = "ART." .. key .. "  ·  " .. (ART_SIZES[key] or ""), ZIndex = z + 1 })
+	local outline = stroke(gui, Color3.fromRGB(176, 132, 100), 3, 0)
+	text(placeholder, { Size = UDim2.new(0.86, 0, 0.3, 0), Position = UDim2.fromScale(0.5, 0.42), AnchorPoint = Vector2.new(0.5, 0.5), FontFace = F_HEAVY, TextColor3 = Color3.fromRGB(110, 74, 58), Text = label, ZIndex = z + 1 })
+	text(placeholder, { Size = UDim2.new(0.86, 0, 0.12, 0), Position = UDim2.fromScale(0.5, 0.66), AnchorPoint = Vector2.new(0.5, 0.5), FontFace = F_SEMI, TextColor3 = Color3.fromRGB(196, 140, 150), Text = "ART." .. key .. " - " .. (ART_SIZES[key] or ""), ZIndex = z + 1 })
 	local slot = { key = key, gui = gui, placeholder = placeholder, outline = outline }
 	artSlots[key] = artSlots[key] or {}
 	table.insert(artSlots[key], slot)
@@ -418,6 +418,21 @@ local function flicker()
 end
 
 ---------------------------------------------------------------------
+-- Safety: each big part of the screen runs on its own. If one part breaks,
+-- the Output window says which one, and everything else still works.
+---------------------------------------------------------------------
+
+local function runSection(name, fn)
+	local ok, err = xpcall(fn, debug.traceback)
+	if ok then
+		print("[MochiMoon] screen part ready: " .. name)
+	else
+		warn("[MochiMoon] screen part FAILED: " .. name .. "\n" .. tostring(err))
+	end
+	return ok
+end
+
+---------------------------------------------------------------------
 -- First-person hands
 -- Copies of your own avatar's hands and lower arms, moved with smooth eased
 -- keyframes. They only show up while you're doing something.
@@ -425,7 +440,7 @@ end
 ---------------------------------------------------------------------
 
 local Hands = {}
-do
+runSection("Hands", function()
 	-- The hands are copies of YOUR avatar's lower arms and hands (same skin tone,
 	-- same shirt). If your avatar is R6 or has no arm parts, simple blocky hands
 	-- in your skin colour are used instead.
@@ -573,10 +588,14 @@ do
 		local body, r1 = cyl("CupBody", 0.6, 0.48, CREAM)
 		local sleeveBand, r2 = cyl("CupSleeve", 0.24, 0.5, Color3.fromRGB(200, 150, 110), Enum.Material.Cardboard)
 		local lid, r3 = cyl("CupRim", 0.04, 0.52, Color3.fromRGB(240, 230, 222))
+		local lidTop, r5 = cyl("CupLidTop", 0.07, 0.4, Color3.fromRGB(236, 226, 218))
+		local sip, r6 = cyl("CupSip", 0.04, 0.1, Color3.fromRGB(150, 110, 90))
 		addProp("cup", "R", CFrame.new(0, -0.58, -0.04) * CFrame.Angles(0, 0, rad(90)), {
 			piece(body, CFrame.new(0, 0, 0), r1),
 			piece(sleeveBand, CFrame.new(0, -0.02, 0), r2),
 			piece(lid, CFrame.new(0, 0.3, 0), r3),
+			piece(lidTop, CFrame.new(0, 0.35, 0), r5),
+			piece(sip, CFrame.new(0.12, 0.4, 0), r6),
 			{ part = cupLiquid, offset = function()
 				return CFrame.new(0, -0.26 + 0.52 * cupFill, 0) * CYL
 			end },
@@ -649,7 +668,7 @@ do
 
 	-- Note (for Stage 3: a folded-open paper held up to read)
 	addProp("note", "R", CFrame.new(0, -0.62, -0.05) * CFrame.Angles(0, 0, rad(90)), {
-		piece(propPart("Note", Vector3.new(0.85, 1.05, 0.02), Color3.fromRGB(252, 247, 236), nil, Enum.Material.Paper), CFrame.new(0, 0.12, 0) * CFrame.Angles(0, rad(-8), rad(-3))),
+		piece(propPart("Note", Vector3.new(0.85, 1.05, 0.02), Color3.fromRGB(252, 247, 236), nil, Enum.Material.SmoothPlastic), CFrame.new(0, 0.12, 0) * CFrame.Angles(0, rad(-8), rad(-3))),
 	})
 
 	-------------------------------------------------------------------
@@ -974,7 +993,7 @@ do
 			end
 		end
 	end)
-end
+end)
 
 ---------------------------------------------------------------------
 -- Popups (coins, petals, whispers) - same grey pills
@@ -1006,7 +1025,7 @@ end
 
 -- (shared with the rest of the screen)
 local hudGui, soft, groupSize, onHUD
-do
+runSection("HUD", function()
 	---------------------------------------------------------------------
 	-- In-game HUD (grey pills)
 	---------------------------------------------------------------------
@@ -1080,11 +1099,11 @@ do
 		end
 	end
 
-end
+end)
 
 -- (shared with the rest of the screen)
 local waitGui, onLobbyStatus, hidePetal
-do
+runSection("Waiting room UI", function()
 	---------------------------------------------------------------------
 	-- Lobby: waiting at a café table (same box + name tab as the dialogue)
 	---------------------------------------------------------------------
@@ -1104,8 +1123,14 @@ do
 
 	onLobbyStatus = function(status)
 		if not status then
+			if waitGui.Enabled then
+				print("[MochiMoon] Waiting card hidden")
+			end
 			waitGui.Enabled = false
 			return
+		end
+		if not waitGui.Enabled then
+			print("[MochiMoon] Waiting card shown: Table for " .. tostring(status.capacity))
 		end
 		waitGui.Enabled = true
 		waitTitle.Text = "Table for " .. (NUMBER_WORDS[status.capacity] or tostring(status.capacity))
@@ -1164,11 +1189,11 @@ do
 		end)
 	end)
 
-end
+end)
 
 -- (shared with the rest of the screen)
 local card, fade, showCard, loading, showLoading, hideLoading
-do
+runSection("Fades + loading screen", function()
 	---------------------------------------------------------------------
 	-- Fades, day cards, endings, loading
 	---------------------------------------------------------------------
@@ -1261,11 +1286,11 @@ do
 		loading.Visible = false
 	end
 
-end
+end)
 
 -- (shared with the rest of the screen)
 local theme, textSpeed, arrow, setTextSpeed, openDialogue, handleEffect, remotes, queue, queueDialogue, showEndingCard
-do
+runSection("Dialogue box", function()
 	---------------------------------------------------------------------
 	-- Dialogue box (visual-novel style)
 	-- A wide, rounded, slightly see-through box at the bottom with a little
@@ -1516,6 +1541,7 @@ do
 		running = true
 		while #queue > 0 do
 			local item = table.remove(queue, 1)
+			print("[MochiMoon] Dialogue box opened (" .. #item.lines .. " line(s))")
 			openDialogue(true)
 			local pick
 			for _, line in ipairs(item.lines) do
@@ -1568,7 +1594,7 @@ do
 		end)
 	end
 
-end
+end)
 
 ---------------------------------------------------------------------
 -- Shop + premium panels
@@ -1676,7 +1702,7 @@ end
 
 -- (shared with the rest of the screen)
 local panels, rewardsDot, openRewards, wantedProfile, openEndings, openProfile, settings, applySettings, openDonate, setLobbyMenu, leaderboard, drawLeaderboard, startArcade
-do
+runSection("Menus, leaderboard, NPC life, Mochi Catch", function()
 	---------------------------------------------------------------------
 	-- Panels: Rewards, Endings, Profile, Settings, Lantern Fund, Mochi Catch.
 	-- Every panel looks the same: the rounded see-through box with a name tab.
@@ -2270,6 +2296,7 @@ do
 				addHum(p)
 			end
 			table.insert(people, p)
+			print("[MochiMoon] NPC ready: " .. tostring(p.id))
 		end
 		for _, child in ipairs(lobby:GetChildren()) do
 			task.spawn(addPerson, child)
@@ -2298,7 +2325,8 @@ do
 			local t = os.clock()
 			local myRoot = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 			for _, p in ipairs(people) do
-				if p.root and p.root.Parent then
+				if p.root and p.root.Parent and not p.broken then
+					local ok, err = pcall(function()
 					local s = t + p.phase
 					local near = myRoot and (myRoot.Position - p.root.Position).Magnitude < 14
 					if near then
@@ -2390,6 +2418,11 @@ do
 					end
 					p.look = p.look:Lerp(goal, 1 - math.exp(-dt * 5))
 					layer(p.neck, p.look)
+					end)
+					if not ok then
+						p.broken = true -- stop moving this one person, keep the rest going
+						warn("[MochiMoon] NPC movement FAILED for " .. tostring(p.id) .. ": " .. tostring(err))
+					end
 				end
 			end
 		end)
@@ -2426,6 +2459,7 @@ do
 	arcadePanel.onClose = stopArcade
 
 	startArcade = function(info)
+		print("[MochiMoon] Mochi Catch started")
 		stopArcade()
 		arcadePanel.open()
 		arcadeRunning = true
@@ -2546,11 +2580,11 @@ do
 		end)
 	end
 
-end
+end)
 
 -- (shared with the rest of the screen)
 local moon, logo, bunny, body, head, cup, handle, petals, startButton, soloCard, friendsCard, closeTitle, openTitle
-do
+runSection("Title screen", function()
 	---------------------------------------------------------------------
 	-- Title screen
 	---------------------------------------------------------------------
@@ -2789,6 +2823,7 @@ do
 
 	-- Smoothly fly the camera from the film into your own eyes, then hand control back
 	local function glideToPlayer()
+		print("[MochiMoon] Flying the camera into your eyes")
 		local character = player.Character
 		local headPart = character and character:FindFirstChild("Head")
 		local startCF = camera.CFrame
@@ -2846,6 +2881,7 @@ do
 			return
 		end
 		titleOpen = true
+		print("[MochiMoon] Title screen open (camera film running)")
 		needMouse("title", true)
 		setLobbyMenu(false)
 		queue = {}
@@ -3005,13 +3041,13 @@ do
 		end)
 	end)
 
-end
+end)
 
 ---------------------------------------------------------------------
 -- Effects from the server
 ---------------------------------------------------------------------
 
-handleEffect = function(name, arg)
+local function handleEffectNow(name, arg)
 	if name == "fade" then
 		if arg == "in" then
 			hideLoading()
@@ -3086,8 +3122,21 @@ handleEffect = function(name, arg)
 	end
 end
 
+local QUIET_EFFECTS = { petals = true, leaderboard = true, rewardsDot = true, music = true, lighting = true, popup = true }
+handleEffect = function(name, arg)
+	if not QUIET_EFFECTS[name] then
+		print("[MochiMoon] screen got: " .. tostring(name))
+	end
+	local ok, err = pcall(handleEffectNow, name, arg)
+	if not ok then
+		warn("[MochiMoon] couldn't show \"" .. tostring(name) .. "\": " .. tostring(err))
+	end
+end
+
 -- Show the title screen straight away
-openTitle()
+runSection("Open the title screen", function()
+	openTitle()
+end)
 
 ---------------------------------------------------------------------
 -- Connect to the server (after the screen is already up)

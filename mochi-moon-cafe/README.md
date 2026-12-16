@@ -62,6 +62,42 @@ The place file already has it on. If you use your own place, or it ever looks fl
    **Editor Quality Level** to the highest level. Also check that your Roblox graphics
    quality isn't set very low.
 
+## What the Output window should say
+
+Open **View > Output** before you press Play. When everything works you see these
+lines (your name instead of `Name`). If a line says **FAILED**, copy the lines
+under it and send them to me. That part broke, but the rest of the screen keeps working.
+
+When you press Play:
+
+```
+[MochiMoon] Lobby built!
+[MochiMoon] Server ready!
+[MochiMoon] Name joined!
+[MochiMoon] screen part ready: Hands
+[MochiMoon] screen part ready: HUD
+[MochiMoon] screen part ready: Waiting room UI
+[MochiMoon] screen part ready: Fades + loading screen
+[MochiMoon] screen part ready: Dialogue box
+[MochiMoon] screen part ready: Menus, leaderboard, NPC life, Mochi Catch
+[MochiMoon] screen part ready: Title screen
+[MochiMoon] Title screen open (camera film running)
+[MochiMoon] screen part ready: Open the title screen
+[MochiMoon] Screen UI connected to the server
+[MochiMoon] NPC ready: fumiko   (one line for each lobby person)
+```
+
+Then, step by step:
+
+| You do this | You should see |
+| --- | --- |
+| Click Start, then Play Alone | `Flying the camera into your eyes` |
+| Press E on a person | `E pressed: Talk (Fumiko) by Name`, `screen got: lobbyDialogue`, `Dialogue box opened` |
+| Press E on an arcade machine | `E pressed: Play Mochi Catch (Arcade) by Name`, `screen got: arcade`, `Mochi Catch started` |
+| Press E on a cushion | `E pressed: Sit (Cushion) by Name`, `Name sat down on a cushion` |
+| Walk into a waiting room | `Name joined waiting room: Table for 2 ...`, `Waiting card shown: Table for 2` |
+| Wait for the countdown | `Countdown finished at Table for 2 ...`, `screen got: loading`, `Started a party game ...`, `Teleporting 1 player(s) to café world #1`, `screen got: fade`, `screen got: title` |
+
 ## The lobby map
 
 ```
@@ -117,7 +153,7 @@ the Output window and uses the built look instead.
 Any line marked **DRAFT** is placeholder writing. Rewrite it however you like.
 After editing, run `python3 tools/build.py` (or ask Claude to) to rebuild the `.rbxlx`.
 
-## Placeholders (grey boxes until you add a picture)
+## Placeholders (cream cards until you add a picture)
 
 Upload a picture (Creator Hub > Development Items > Decals, or Studio's Asset Manager),
 copy its ID number, and paste it into `Config.ART` in `src/server/Config.lua`.

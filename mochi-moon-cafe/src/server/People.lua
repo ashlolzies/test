@@ -111,19 +111,38 @@ local HAIR = {
 ---------------------------------------------------------------------
 
 local function faceFolder(model, head)
-	local old = head:FindFirstChild("face") or head:FindFirstChildOfClass("Decal")
-	if old then
-		old:Destroy()
+	-- clear Roblox's own face first (decals, a face texture, expression controls) so only ours shows
+	for _, child in ipairs(head:GetChildren()) do
+		if child:IsA("Decal") or child:IsA("FaceControls") then
+			child:Destroy()
+		end
+	end
+	if head:IsA("MeshPart") then
+		pcall(function()
+			head.TextureID = ""
+		end)
 	end
 	local folder = Build.make("Folder", { Name = "Face" }, model)
 	return folder, head.Size
 end
 
--- (front = a tiny step forward, so overlapping bits never flicker)
+-- Face pieces sit just OUTSIDE the front of the head's box (the head's round surface is always
+-- inside that box, so nothing pokes through and flickers). "front" lifts a piece one layer up
+-- when it overlaps another piece (a shine on an eye, the second half of a smile).
+local FACE_DEPTH = 0.02
 local function feature(folder, head, name, size, x, y, color, rot, shape, front)
 	local h = head.Size
-	local p = attach(folder, head, name, size, CF(x * h.X, y * h.Y, -h.Z * 0.5 + 0.03 - (front or 0)) * A(0, 0, rad(rot or 0)), color or EYE, M.SmoothPlastic, shape)
-	return p
+	local layer = 0
+	if front and front > 0 then
+		layer = front >= 0.015 and 2 or 1
+	end
+	local z = -h.Z * 0.5 - 0.012 - FACE_DEPTH / 2 - layer * 0.014
+	return attach(folder, head, name, V(size.X, size.Y, FACE_DEPTH), CF(x * h.X, y * h.Y, z) * A(0, 0, rad(rot or 0)), color or EYE, M.SmoothPlastic, shape)
+end
+
+-- blush is a solid colour (see-through parts on a face flicker)
+local function cheek(head)
+	return head.Color:Lerp(BLUSH, 0.55)
 end
 
 local FACES = {
@@ -133,7 +152,7 @@ local FACES = {
 		for _, side in ipairs({ -1, 1 }) do
 			feature(f, head, "EyeArcA", V(0.11, 0.035, 0.05), side * 0.2 - 0.04, 0.06, EYE, 18)
 			feature(f, head, "EyeArcB", V(0.11, 0.035, 0.05), side * 0.2 + 0.04, 0.06, EYE, -18, nil, 0.006)
-			feature(f, head, "Cheek", V(0.16, 0.08, 0.04), side * 0.3, -0.06, BLUSH).Transparency = 0.35
+			feature(f, head, "Cheek", V(0.16, 0.08, 0.04), side * 0.3, -0.06, cheek(head))
 		end
 		local smile = Build.make("Folder", { Name = "MouthSmile" }, f)
 		feature(smile, head, "SmileL", V(0.13, 0.035, 0.05), -0.05, -0.17, EYE, -16)
@@ -146,7 +165,7 @@ local FACES = {
 		for _, side in ipairs({ -1, 1 }) do
 			feature(f, head, "Eye", V(0.13, 0.17, 0.05), side * 0.19, 0.06, EYE, 0, Enum.PartType.Block)
 			feature(f, head, "Shine", V(0.04, 0.04, 0.05), side * 0.19 + 0.03, 0.1, Color3.new(1, 1, 1), 0, nil, 0.02)
-			feature(f, head, "Cheek", V(0.15, 0.08, 0.04), side * 0.31, -0.07, BLUSH).Transparency = 0.3
+			feature(f, head, "Cheek", V(0.15, 0.08, 0.04), side * 0.31, -0.07, cheek(head))
 		end
 		feature(f, head, "Mouth", V(0.09, 0.07, 0.05), 0, -0.17, Color3.fromRGB(150, 70, 80))
 	end,
@@ -166,7 +185,7 @@ local FACES = {
 		for _, side in ipairs({ -1, 1 }) do
 			feature(f, head, "EyeArcA", V(0.1, 0.03, 0.05), side * 0.19 - 0.035, 0.05, EYE, 20)
 			feature(f, head, "EyeArcB", V(0.1, 0.03, 0.05), side * 0.19 + 0.035, 0.05, EYE, -20, nil, 0.006)
-			feature(f, head, "Cheek", V(0.17, 0.09, 0.04), side * 0.3, -0.07, BLUSH).Transparency = 0.25
+			feature(f, head, "Cheek", V(0.17, 0.09, 0.04), side * 0.3, -0.07, cheek(head))
 		end
 		feature(f, head, "MouthL", V(0.08, 0.03, 0.05), -0.03, -0.18, EYE, -14)
 		feature(f, head, "MouthR", V(0.08, 0.03, 0.05), 0.03, -0.18, EYE, 14, nil, 0.006)

@@ -695,13 +695,18 @@ local Build = (function()
 	end
 
 	function Build.prompt(part, actionText, objectText, hold, distance)
-		return Build.make("ProximityPrompt", {
+		local prompt = Build.make("ProximityPrompt", {
 			ActionText = actionText,
 			ObjectText = objectText or "",
 			HoldDuration = hold or 0,
 			MaxActivationDistance = distance or 10,
 			RequiresLineOfSight = false,
 		}, part)
+		-- every E press shows up in the Output window, so you can see the server got it
+		prompt.Triggered:Connect(function(player)
+			print("[MochiMoon] E pressed: " .. prompt.ActionText .. " (" .. prompt.ObjectText .. ") by " .. player.Name)
+		end)
+		return prompt
 	end
 
 	function Build.light(part, brightness, range, color, shadows)
@@ -980,7 +985,11 @@ local Build = (function()
 
 	-- A picture on a surface. With an image ID it shows your picture; without one
 	-- it shows a grey placeholder box with its name, so you know what goes there.
-	function Build.artSurface(part, face, imageId, label)
+	function Build.artSurface(part, face, imageId, label, style)
+		-- With an image ID it shows your picture. Without one it shows a stand-in
+		-- in the game's own style: a warm wood frame, cream (or dark screen) inside,
+		-- and soft brown writing. style = { title = "...", sub = "...", dark = true }
+		style = style or {}
 		local gui = Build.make("SurfaceGui", {
 			Name = "Art",
 			Face = face,
@@ -991,8 +1000,17 @@ local Build = (function()
 		if imageId and imageId ~= "" then
 			Build.make("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = "rbxassetid://" .. imageId, ScaleType = Enum.ScaleType.Crop }, gui)
 		else
-			local frame = Build.make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(150, 150, 150), BorderSizePixel = 0 }, gui)
-			Build.make("TextLabel", { Size = UDim2.fromScale(0.9, 0.5), Position = UDim2.fromScale(0.05, 0.25), BackgroundTransparency = 1, Text = label .. "\n(placeholder)", TextScaled = true, FontFace = Build.SOFT, TextColor3 = Color3.fromRGB(60, 60, 60) }, frame)
+			local frame = Build.make("Frame", { Name = "Placeholder_" .. label, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(150, 104, 74), BorderSizePixel = 0 }, gui)
+			local inner = Build.make("Frame", { Size = UDim2.new(1, -12, 1, -12), Position = UDim2.fromOffset(6, 6), BorderSizePixel = 0,
+				BackgroundColor3 = style.dark and Color3.fromRGB(52, 38, 54) or Color3.fromRGB(248, 238, 222) }, frame)
+			Build.make("UICorner", { CornerRadius = UDim.new(0, 6) }, inner)
+			local ink = style.dark and Color3.fromRGB(246, 210, 214) or Color3.fromRGB(110, 74, 58)
+			Build.make("TextLabel", { Size = UDim2.fromScale(0.9, style.sub and 0.5 or 0.7), Position = UDim2.fromScale(0.05, style.sub and 0.12 or 0.15), BackgroundTransparency = 1,
+				Text = style.title or label, TextScaled = true, FontFace = Build.SOFT, TextColor3 = ink }, inner)
+			if style.sub then
+				Build.make("TextLabel", { Size = UDim2.fromScale(0.8, 0.2), Position = UDim2.fromScale(0.1, 0.66), BackgroundTransparency = 1,
+					Text = style.sub, TextScaled = true, FontFace = Build.SOFT, TextColor3 = Color3.fromRGB(214, 160, 168) }, inner)
+			end
 		end
 		return gui
 	end
@@ -1784,19 +1802,38 @@ local People = (function()
 	---------------------------------------------------------------------
 
 	local function faceFolder(model, head)
-		local old = head:FindFirstChild("face") or head:FindFirstChildOfClass("Decal")
-		if old then
-			old:Destroy()
+		-- clear Roblox's own face first (decals, a face texture, expression controls) so only ours shows
+		for _, child in ipairs(head:GetChildren()) do
+			if child:IsA("Decal") or child:IsA("FaceControls") then
+				child:Destroy()
+			end
+		end
+		if head:IsA("MeshPart") then
+			pcall(function()
+				head.TextureID = ""
+			end)
 		end
 		local folder = Build.make("Folder", { Name = "Face" }, model)
 		return folder, head.Size
 	end
 
-	-- (front = a tiny step forward, so overlapping bits never flicker)
+	-- Face pieces sit just OUTSIDE the front of the head's box (the head's round surface is always
+	-- inside that box, so nothing pokes through and flickers). "front" lifts a piece one layer up
+	-- when it overlaps another piece (a shine on an eye, the second half of a smile).
+	local FACE_DEPTH = 0.02
 	local function feature(folder, head, name, size, x, y, color, rot, shape, front)
 		local h = head.Size
-		local p = attach(folder, head, name, size, CF(x * h.X, y * h.Y, -h.Z * 0.5 + 0.03 - (front or 0)) * A(0, 0, rad(rot or 0)), color or EYE, M.SmoothPlastic, shape)
-		return p
+		local layer = 0
+		if front and front > 0 then
+			layer = front >= 0.015 and 2 or 1
+		end
+		local z = -h.Z * 0.5 - 0.012 - FACE_DEPTH / 2 - layer * 0.014
+		return attach(folder, head, name, V(size.X, size.Y, FACE_DEPTH), CF(x * h.X, y * h.Y, z) * A(0, 0, rad(rot or 0)), color or EYE, M.SmoothPlastic, shape)
+	end
+
+	-- blush is a solid colour (see-through parts on a face flicker)
+	local function cheek(head)
+		return head.Color:Lerp(BLUSH, 0.55)
 	end
 
 	local FACES = {
@@ -1806,7 +1843,7 @@ local People = (function()
 			for _, side in ipairs({ -1, 1 }) do
 				feature(f, head, "EyeArcA", V(0.11, 0.035, 0.05), side * 0.2 - 0.04, 0.06, EYE, 18)
 				feature(f, head, "EyeArcB", V(0.11, 0.035, 0.05), side * 0.2 + 0.04, 0.06, EYE, -18, nil, 0.006)
-				feature(f, head, "Cheek", V(0.16, 0.08, 0.04), side * 0.3, -0.06, BLUSH).Transparency = 0.35
+				feature(f, head, "Cheek", V(0.16, 0.08, 0.04), side * 0.3, -0.06, cheek(head))
 			end
 			local smile = Build.make("Folder", { Name = "MouthSmile" }, f)
 			feature(smile, head, "SmileL", V(0.13, 0.035, 0.05), -0.05, -0.17, EYE, -16)
@@ -1819,7 +1856,7 @@ local People = (function()
 			for _, side in ipairs({ -1, 1 }) do
 				feature(f, head, "Eye", V(0.13, 0.17, 0.05), side * 0.19, 0.06, EYE, 0, Enum.PartType.Block)
 				feature(f, head, "Shine", V(0.04, 0.04, 0.05), side * 0.19 + 0.03, 0.1, Color3.new(1, 1, 1), 0, nil, 0.02)
-				feature(f, head, "Cheek", V(0.15, 0.08, 0.04), side * 0.31, -0.07, BLUSH).Transparency = 0.3
+				feature(f, head, "Cheek", V(0.15, 0.08, 0.04), side * 0.31, -0.07, cheek(head))
 			end
 			feature(f, head, "Mouth", V(0.09, 0.07, 0.05), 0, -0.17, Color3.fromRGB(150, 70, 80))
 		end,
@@ -1839,7 +1876,7 @@ local People = (function()
 			for _, side in ipairs({ -1, 1 }) do
 				feature(f, head, "EyeArcA", V(0.1, 0.03, 0.05), side * 0.19 - 0.035, 0.05, EYE, 20)
 				feature(f, head, "EyeArcB", V(0.1, 0.03, 0.05), side * 0.19 + 0.035, 0.05, EYE, -20, nil, 0.006)
-				feature(f, head, "Cheek", V(0.17, 0.09, 0.04), side * 0.3, -0.07, BLUSH).Transparency = 0.25
+				feature(f, head, "Cheek", V(0.17, 0.09, 0.04), side * 0.3, -0.07, cheek(head))
 			end
 			feature(f, head, "MouthL", V(0.08, 0.03, 0.05), -0.03, -0.18, EYE, -14)
 			feature(f, head, "MouthR", V(0.08, 0.03, 0.05), 0.03, -0.18, EYE, 14, nil, 0.006)
@@ -2399,14 +2436,42 @@ local Lobby = (function()
 		if length < 0.5 then
 			return
 		end
+		local forward = dir.Unit
+		local side = V(-forward.Z, 0, forward.X)
 		local mid = (from + to) / 2
+		local darker = PATH_STONE:Lerp(Color3.fromRGB(120, 112, 108), 0.35)
+		if width <= 4 then
+			-- narrow paths: round stepping stones set into the grass
+			local steps = math.max(1, math.floor(length / 3.3))
+			for i = 0, steps do
+				local pos = from + forward * (i * length / steps) + side * (((i % 2) * 2 - 1) * 0.45)
+				local size = 2.5 + ((i * 37) % 5) * 0.15
+				Build.cylinder(parent, "SteppingStone", 0.35, size, V(pos.X, 0.02, pos.Z), (i % 3 == 0) and darker or PATH_STONE, M.Slate)
+			end
+			return
+		end
+		-- wide paths: rows of cobbles on a packed-earth bed
 		P(parent, "PathBed", V(width + 1.2, 0.3, length + 1.2), CFrame.lookAt(V(mid.X, 0.05, mid.Z), V(to.X, 0.05, to.Z)), PATH_BED, M.Ground)
-		local steps = math.floor(length / 4.2)
-		for i = 0, steps do
-			local pos = from + dir.Unit * (i * length / math.max(steps, 1))
-			local jitter = ((i * 37) % 7 - 3) * 0.08
-			local turn = ((i * 53) % 5 - 2) * 1.5
-			P(parent, "PathStone", V(width, 0.4, 3.4), CFrame.lookAt(V(pos.X + jitter, 0.15, pos.Z), V(pos.X + dir.X, 0.15, pos.Z + dir.Z)) * CFrame.Angles(0, math.rad(turn), 0), PATH_STONE, M.Slate)
+		local perRow = math.max(2, math.ceil(width / 2.5))
+		local stoneW = width / perRow
+		local rows = math.floor(length / 2.1)
+		for i = 0, rows do
+			local center = from + forward * (i * length / math.max(rows, 1))
+			local shift = (i % 2 == 0) and 0 or stoneW * 0.5
+			for j = 0, perRow - 1 do
+				local across = -width / 2 + stoneW * (j + 0.5) + shift
+				if across < width / 2 then
+					local w = stoneW - 0.3
+					if across + w / 2 > width / 2 then
+						w = (width / 2 - (across - w / 2))
+						across = width / 2 - w / 2
+					end
+					local pos = center + side * across
+					local turn = (((i * 7 + j * 13) % 5) - 2) * 2.5
+					local tone = ((i * 3 + j * 5) % 4 == 0) and darker or PATH_STONE
+					P(parent, "Cobble", V(w, 0.4, 1.8), CFrame.lookAt(V(pos.X, 0.15, pos.Z), V(pos.X + dir.X, 0.15, pos.Z + dir.Z)) * CFrame.Angles(0, math.rad(turn), 0), tone, M.Slate)
+				end
+			end
 		end
 	end
 
@@ -2418,7 +2483,12 @@ local Lobby = (function()
 			local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 			if humanoid and humanoid.Health > 0 and not seat.Occupant then
 				seat:Sit(humanoid)
+				print("[MochiMoon] " .. player.Name .. " sat down on a " .. string.lower(label or "cushion"))
 			end
+		end)
+		-- no "Sit" prompt while someone is already sitting there
+		seat:GetPropertyChangedSignal("Occupant"):Connect(function()
+			prompt.Enabled = seat.Occupant == nil
 		end)
 		return seat
 	end
@@ -2649,23 +2719,35 @@ local Lobby = (function()
 		end
 	end
 
+	-- a real ramune bottle: body, pinched waist, marble chamber, thin neck, cap
+	local RAMUNE_GLASS = Color3.fromRGB(176, 214, 206)
+	local function ramuneBottle(parent, bottom, scale, capColor)
+		local k = scale or 1
+		local nc = { CanCollide = false, CanQuery = false }
+		local function glass(name, h, d, y, t)
+			Build.cylinder(parent, name, h * k, d * k, bottom + V(0, y * k, 0), RAMUNE_GLASS, M.Glass, { CanCollide = false, CanQuery = false, Transparency = t or 0.15 })
+		end
+		glass("BottleBody", 0.72, 0.5, 0)
+		glass("BottleWaist", 0.16, 0.32, 0.72)
+		Build.ball(parent, "MarbleChamber", 0.4 * k, bottom + V(0, 0.98 * k, 0), RAMUNE_GLASS, M.Glass, { CanCollide = false, CanQuery = false, Transparency = 0.3 })
+		Build.ball(parent, "Marble", 0.18 * k, bottom + V(0, 0.92 * k, 0), Color3.fromRGB(236, 246, 244), M.Glass, nc)
+		glass("BottleNeck", 0.26, 0.24, 1.14)
+		Build.cylinder(parent, "BottleCap", 0.12 * k, 0.3 * k, bottom + V(0, 1.4 * k, 0), capColor or ROSE, M.SmoothPlastic, nc)
+		-- a paper label band so it reads as a drink, not a test tube
+		Build.cylinder(parent, "BottleLabel", 0.26 * k, 0.51 * k, bottom + V(0, 0.2 * k, 0), CREAM, M.SmoothPlastic, nc)
+	end
+
 	COUNTER_ITEMS.ramune = function(shop, top)
-		local glass = Color3.fromRGB(196, 226, 216)
-		-- a wooden tub of ice with bottles in it
+		-- a wooden tub of ice with bottles standing in it
 		Build.cylinder(shop, "Tub", 1, 2.4, at(top, -2.2, 0.02, 0), WOOD, M.Wood, { CanCollide = false })
 		Build.cylinder(shop, "TubBand", 0.2, 2.46, at(top, -2.2, 0.5, 0), DARK_WOOD, M.Metal, { CanCollide = false })
-		box(shop, "Ice", V(1.6, 0.2, 1.6), top * CF(-2.2, 0.95, 0) * CFrame.Angles(0, math.rad(20), 0), Color3.fromRGB(240, 248, 250), M.Ice)
+		box(shop, "Ice", V(1.9, 0.2, 1.9), top * CF(-2.2, 0.95, 0) * CFrame.Angles(0, math.rad(20), 0), Color3.fromRGB(240, 248, 250), M.Ice)
 		for k = 0, 3 do
-			local pos = at(top, -2.2 + math.cos(k * 1.6) * 0.55, 0.6, math.sin(k * 1.6) * 0.55)
-			Build.cylinder(shop, "Bottle", 1.4, 0.45, pos, glass, M.Glass, { CanCollide = false, Transparency = 0.1 })
-			Build.ball(shop, "Cap", 0.3, pos + V(0, 1.45, 0), ROSE, M.SmoothPlastic, { CanCollide = false })
+			ramuneBottle(shop, at(top, -2.2 + math.cos(k * 1.6) * 0.55, 0.55, math.sin(k * 1.6) * 0.55), 0.95, (k % 2 == 0) and ROSE or SAGE)
 		end
 		-- a neat row of bottles
 		for k = 0, 3 do
-			local pos = at(top, 0.8 + k * 0.8, 0.02, 0)
-			Build.cylinder(shop, "Bottle", 1.4, 0.5, pos, glass, M.Glass, { CanCollide = false, Transparency = 0.1 })
-			Build.ball(shop, "Marble", 0.22, pos + V(0, 1.05, 0), CREAM, M.Glass, { CanCollide = false })
-			Build.ball(shop, "Cap", 0.32, pos + V(0, 1.45, 0), (k % 2 == 0) and ROSE or SAGE, M.SmoothPlastic, { CanCollide = false })
+			ramuneBottle(shop, at(top, 0.8 + k * 0.8, 0.02, 0), 1, (k % 2 == 0) and ROSE or SAGE)
 		end
 	end
 
@@ -2674,12 +2756,16 @@ local Lobby = (function()
 		box(shop, "Shaver", V(1.3, 1.8, 1.3), top * CF(-3, 0.9, -0.1), CREAM)
 		box(shop, "ShaverTop", V(1.5, 0.3, 1.5), top * CF(-3, 1.95, -0.1), DUSTY_ROSE)
 		P(shop, "Wheel", V(0.2, 1.3, 1.3), top * CF(-2.2, 1.5, -0.1), DARK_WOOD, M.Wood, { CanCollide = false, Shape = Enum.PartType.Cylinder })
+		box(shop, "CrankArm", V(0.12, 0.6, 0.12), top * CF(-2.05, 1.75, -0.1), DARK_WOOD, M.Wood)
+		Build.cylinder(shop, "CrankKnob", 0.3, 0.22, at(top, -1.95, 1.95, -0.1), CREAM, M.Wood, { CanCollide = false })
+		box(shop, "ShaverChute", V(0.9, 0.12, 0.9), top * CF(-3, 0.75, 0.55), Color3.fromRGB(235, 232, 228), M.Metal)
 		-- three cups of shaved ice with syrup
 		for k, syrup in ipairs({ ROSE, PEACH, SAGE }) do
 			local pos = at(top, -0.8 + k * 1.2, 0.02, 0.1)
 			Build.cylinder(shop, "Cup", 0.7, 0.9, pos, CREAM, M.SmoothPlastic, { CanCollide = false })
 			Build.ball(shop, "Ice", 1.05, pos + V(0, 0.95, 0), Color3.fromRGB(252, 252, 255), M.Snow, { CanCollide = false })
 			Build.ball(shop, "Syrup", 0.75, pos + V(0, 1.3, 0), syrup, M.SmoothPlastic, { CanCollide = false })
+			box(shop, "Spoon", V(0.08, 0.7, 0.05), CF(pos + V(0.2, 1.4, 0)) * CFrame.Angles(0, 0, math.rad(-20)), Color3.fromRGB(240, 236, 230))
 		end
 		-- syrup bottles at the back of the counter
 		for k, syrup in ipairs({ ROSE, PEACH, SAGE }) do
@@ -2867,10 +2953,10 @@ local Lobby = (function()
 			P(room, "Cabinet", V(3.4, 6.4, 2.6), base * CF(0, 3.2, 0), body, M.SmoothPlastic)
 			P(room, "CabinetSide", V(3.5, 6.5, 0.3), base * CF(0, 3.2, -1.2), CREAM, M.SmoothPlastic)
 			local screen = P(room, "Screen", V(2.6, 2, 0.1), base * CF(0, 4.3, 1.32) * CFrame.Angles(math.rad(-10), 0, 0), Color3.fromRGB(32, 24, 34), M.SmoothPlastic, { CanCollide = false })
-			local screenGui = Build.artSurface(screen, Enum.NormalId.Back, Config.ART.arcadeScreen, "Arcade attract screen")
+			local screenGui = Build.artSurface(screen, Enum.NormalId.Back, Config.ART.arcadeScreen, "Arcade attract screen", { dark = true, title = "Mochi Catch", sub = "press E to play" })
 			local best = Build.make("TextLabel", { Name = "Best", Size = UDim2.fromScale(1, 0.22), Position = UDim2.fromScale(0, 0.78), BackgroundTransparency = 0.3, BackgroundColor3 = Color3.fromRGB(40, 28, 40), BorderSizePixel = 0, Text = "best: nobody yet", TextScaled = true, FontFace = Build.SOFT, TextColor3 = SIGN_TEXT }, screenGui)
 			local marquee = P(room, "Marquee", V(3.4, 0.9, 0.2), base * CF(0, 6.1, 1.4), CREAM, M.SmoothPlastic, { CanCollide = false })
-			Build.artSurface(marquee, Enum.NormalId.Back, Config.ART.arcadeMarquee, "Arcade sign")
+			Build.artSurface(marquee, Enum.NormalId.Back, Config.ART.arcadeMarquee, "Arcade sign", { title = "Mochi Catch" })
 			local panel = P(room, "Controls", V(3.2, 0.3, 1.2), base * CF(0, 3.1, 1.9) * CFrame.Angles(math.rad(15), 0, 0), Color3.fromRGB(60, 46, 50), M.SmoothPlastic)
 			for b = 0, 2 do
 				Build.cylinder(room, "Button", 0.16, 0.38, at(panel.CFrame, 0.2 + b * 0.55, 0.14, 0), ({ ROSE, GOLD, SAGE })[b + 1], M.SmoothPlastic, { CanCollide = false })
@@ -3440,9 +3526,11 @@ local Lobby = (function()
 		Build.cylinder(lobby, "CrossroadsPlaza", 0.5, 26, CROSS + V(0, -0.2, 0), STONE, M.Slate)
 		Build.cylinder(lobby, "TreeBed", 1, 8, CROSS + V(0, -0.2, 0), WOOD, M.WoodPlanks)
 		Build.sakuraTree(lobby, CROSS + V(0, 0.8, 0), 1.9, 7)
-		for k = 0, 3 do
+		-- only the two lanterns on the market side: the other two stood inside
+		-- the Koi Pond and Shrine signposts and looked like floating lights
+		for k = 0, 1 do
 			local angle = k / 4 * math.pi * 2 + math.pi / 4
-			Build.stoneLantern(lobby, CROSS + V(math.cos(angle) * 15, 0, math.sin(angle) * 15))
+			Build.stoneLantern(lobby, CROSS + V(math.cos(angle) * 15, 0.3, math.sin(angle) * 15))
 		end
 
 		-----------------------------------------------------------------
@@ -4239,6 +4327,7 @@ end
 
 local function teleportAll(session, cframe)
 	local count = #session.players
+	print("[MochiMoon] Teleporting " .. count .. " player(s) to café world #" .. tostring(session.slot))
 	for i, player in ipairs(session.players) do
 		local sideways = (i - (count + 1) / 2) * 3.5
 		teleportPlayer(player, cframe * CFrame.new(sideways, 0, 0))
@@ -5066,6 +5155,12 @@ task.spawn(function()
 				members[player] = true
 				if not hut.members[player] then
 					someoneNew = true
+					print("[MochiMoon] " .. player.Name .. " joined waiting room: Table for " .. hut.capacity .. " (" .. #inside .. " inside, countdown " .. COUNTDOWN .. "s)")
+				end
+			end
+			for player in pairs(hut.members) do
+				if not members[player] then
+					print("[MochiMoon] " .. player.Name .. " left waiting room: Table for " .. hut.capacity)
 				end
 			end
 			hut.members = members
@@ -5097,6 +5192,7 @@ task.spawn(function()
 			end
 
 			if hut.countdown and hut.countdown <= 0 then
+				print("[MochiMoon] Countdown finished at Table for " .. hut.capacity .. ": starting the café for " .. #inside .. " player(s)")
 				hut.countdown = nil
 				hut.members = {}
 				for _, player in ipairs(inside) do
@@ -5812,7 +5908,7 @@ local function makeTab(parent, label)
 end
 
 -- Picture slots. With an image ID (in Config.lua > ART) they show your picture;
--- without one they show a grey box with the slot's name and size on it.
+-- without one they show a cream card with the slot's name and size on it.
 local artSlots = {}
 local function refreshArtSlot(slot)
 	local id = ART[slot.key] or ""
@@ -5822,7 +5918,7 @@ local function refreshArtSlot(slot)
 	slot.outline.Enabled = id == ""
 end
 local function artSlot(parent, key, label, props, className)
-	local gui = make(className or "ImageLabel", { Name = label, BackgroundColor3 = Color3.fromRGB(150, 150, 150), BorderSizePixel = 0, ScaleType = Enum.ScaleType.Fit }, parent)
+	local gui = make(className or "ImageLabel", { Name = label, BackgroundColor3 = Color3.fromRGB(248, 238, 222), BorderSizePixel = 0, ScaleType = Enum.ScaleType.Fit }, parent)
 	if gui:IsA("ImageButton") then
 		gui.AutoButtonColor = false
 	end
@@ -5831,9 +5927,9 @@ local function artSlot(parent, key, label, props, className)
 	end
 	local z = gui.ZIndex
 	local placeholder = box(gui, { Name = "Placeholder", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = z })
-	local outline = stroke(gui, Color3.fromRGB(105, 105, 105), 2, 0.2)
-	text(placeholder, { Size = UDim2.new(0.86, 0, 0.3, 0), Position = UDim2.fromScale(0.5, 0.42), AnchorPoint = Vector2.new(0.5, 0.5), FontFace = F_HEAVY, TextColor3 = Color3.fromRGB(55, 55, 55), Text = label, ZIndex = z + 1 })
-	text(placeholder, { Size = UDim2.new(0.86, 0, 0.12, 0), Position = UDim2.fromScale(0.5, 0.66), AnchorPoint = Vector2.new(0.5, 0.5), FontFace = F_SEMI, TextColor3 = Color3.fromRGB(80, 80, 80), Text = "ART." .. key .. "  ·  " .. (ART_SIZES[key] or ""), ZIndex = z + 1 })
+	local outline = stroke(gui, Color3.fromRGB(176, 132, 100), 3, 0)
+	text(placeholder, { Size = UDim2.new(0.86, 0, 0.3, 0), Position = UDim2.fromScale(0.5, 0.42), AnchorPoint = Vector2.new(0.5, 0.5), FontFace = F_HEAVY, TextColor3 = Color3.fromRGB(110, 74, 58), Text = label, ZIndex = z + 1 })
+	text(placeholder, { Size = UDim2.new(0.86, 0, 0.12, 0), Position = UDim2.fromScale(0.5, 0.66), AnchorPoint = Vector2.new(0.5, 0.5), FontFace = F_SEMI, TextColor3 = Color3.fromRGB(196, 140, 150), Text = "ART." .. key .. " - " .. (ART_SIZES[key] or ""), ZIndex = z + 1 })
 	local slot = { key = key, gui = gui, placeholder = placeholder, outline = outline }
 	artSlots[key] = artSlots[key] or {}
 	table.insert(artSlots[key], slot)
@@ -6057,6 +6153,21 @@ local function flicker()
 end
 
 ---------------------------------------------------------------------
+-- Safety: each big part of the screen runs on its own. If one part breaks,
+-- the Output window says which one, and everything else still works.
+---------------------------------------------------------------------
+
+local function runSection(name, fn)
+	local ok, err = xpcall(fn, debug.traceback)
+	if ok then
+		print("[MochiMoon] screen part ready: " .. name)
+	else
+		warn("[MochiMoon] screen part FAILED: " .. name .. "\n" .. tostring(err))
+	end
+	return ok
+end
+
+---------------------------------------------------------------------
 -- First-person hands
 -- Copies of your own avatar's hands and lower arms, moved with smooth eased
 -- keyframes. They only show up while you're doing something.
@@ -6064,7 +6175,7 @@ end
 ---------------------------------------------------------------------
 
 local Hands = {}
-do
+runSection("Hands", function()
 	-- The hands are copies of YOUR avatar's lower arms and hands (same skin tone,
 	-- same shirt). If your avatar is R6 or has no arm parts, simple blocky hands
 	-- in your skin colour are used instead.
@@ -6212,10 +6323,14 @@ do
 		local body, r1 = cyl("CupBody", 0.6, 0.48, CREAM)
 		local sleeveBand, r2 = cyl("CupSleeve", 0.24, 0.5, Color3.fromRGB(200, 150, 110), Enum.Material.Cardboard)
 		local lid, r3 = cyl("CupRim", 0.04, 0.52, Color3.fromRGB(240, 230, 222))
+		local lidTop, r5 = cyl("CupLidTop", 0.07, 0.4, Color3.fromRGB(236, 226, 218))
+		local sip, r6 = cyl("CupSip", 0.04, 0.1, Color3.fromRGB(150, 110, 90))
 		addProp("cup", "R", CFrame.new(0, -0.58, -0.04) * CFrame.Angles(0, 0, rad(90)), {
 			piece(body, CFrame.new(0, 0, 0), r1),
 			piece(sleeveBand, CFrame.new(0, -0.02, 0), r2),
 			piece(lid, CFrame.new(0, 0.3, 0), r3),
+			piece(lidTop, CFrame.new(0, 0.35, 0), r5),
+			piece(sip, CFrame.new(0.12, 0.4, 0), r6),
 			{ part = cupLiquid, offset = function()
 				return CFrame.new(0, -0.26 + 0.52 * cupFill, 0) * CYL
 			end },
@@ -6288,7 +6403,7 @@ do
 
 	-- Note (for Stage 3: a folded-open paper held up to read)
 	addProp("note", "R", CFrame.new(0, -0.62, -0.05) * CFrame.Angles(0, 0, rad(90)), {
-		piece(propPart("Note", Vector3.new(0.85, 1.05, 0.02), Color3.fromRGB(252, 247, 236), nil, Enum.Material.Paper), CFrame.new(0, 0.12, 0) * CFrame.Angles(0, rad(-8), rad(-3))),
+		piece(propPart("Note", Vector3.new(0.85, 1.05, 0.02), Color3.fromRGB(252, 247, 236), nil, Enum.Material.SmoothPlastic), CFrame.new(0, 0.12, 0) * CFrame.Angles(0, rad(-8), rad(-3))),
 	})
 
 	-------------------------------------------------------------------
@@ -6613,7 +6728,7 @@ do
 			end
 		end
 	end)
-end
+end)
 
 ---------------------------------------------------------------------
 -- Popups (coins, petals, whispers) - same grey pills
@@ -6645,7 +6760,7 @@ end
 
 -- (shared with the rest of the screen)
 local hudGui, soft, groupSize, onHUD
-do
+runSection("HUD", function()
 	---------------------------------------------------------------------
 	-- In-game HUD (grey pills)
 	---------------------------------------------------------------------
@@ -6719,11 +6834,11 @@ do
 		end
 	end
 
-end
+end)
 
 -- (shared with the rest of the screen)
 local waitGui, onLobbyStatus, hidePetal
-do
+runSection("Waiting room UI", function()
 	---------------------------------------------------------------------
 	-- Lobby: waiting at a café table (same box + name tab as the dialogue)
 	---------------------------------------------------------------------
@@ -6743,8 +6858,14 @@ do
 
 	onLobbyStatus = function(status)
 		if not status then
+			if waitGui.Enabled then
+				print("[MochiMoon] Waiting card hidden")
+			end
 			waitGui.Enabled = false
 			return
+		end
+		if not waitGui.Enabled then
+			print("[MochiMoon] Waiting card shown: Table for " .. tostring(status.capacity))
 		end
 		waitGui.Enabled = true
 		waitTitle.Text = "Table for " .. (NUMBER_WORDS[status.capacity] or tostring(status.capacity))
@@ -6803,11 +6924,11 @@ do
 		end)
 	end)
 
-end
+end)
 
 -- (shared with the rest of the screen)
 local card, fade, showCard, loading, showLoading, hideLoading
-do
+runSection("Fades + loading screen", function()
 	---------------------------------------------------------------------
 	-- Fades, day cards, endings, loading
 	---------------------------------------------------------------------
@@ -6900,11 +7021,11 @@ do
 		loading.Visible = false
 	end
 
-end
+end)
 
 -- (shared with the rest of the screen)
 local theme, textSpeed, arrow, setTextSpeed, openDialogue, handleEffect, remotes, queue, queueDialogue, showEndingCard
-do
+runSection("Dialogue box", function()
 	---------------------------------------------------------------------
 	-- Dialogue box (visual-novel style)
 	-- A wide, rounded, slightly see-through box at the bottom with a little
@@ -7155,6 +7276,7 @@ do
 		running = true
 		while #queue > 0 do
 			local item = table.remove(queue, 1)
+			print("[MochiMoon] Dialogue box opened (" .. #item.lines .. " line(s))")
 			openDialogue(true)
 			local pick
 			for _, line in ipairs(item.lines) do
@@ -7207,7 +7329,7 @@ do
 		end)
 	end
 
-end
+end)
 
 ---------------------------------------------------------------------
 -- Shop + premium panels
@@ -7315,7 +7437,7 @@ end
 
 -- (shared with the rest of the screen)
 local panels, rewardsDot, openRewards, wantedProfile, openEndings, openProfile, settings, applySettings, openDonate, setLobbyMenu, leaderboard, drawLeaderboard, startArcade
-do
+runSection("Menus, leaderboard, NPC life, Mochi Catch", function()
 	---------------------------------------------------------------------
 	-- Panels: Rewards, Endings, Profile, Settings, Lantern Fund, Mochi Catch.
 	-- Every panel looks the same: the rounded see-through box with a name tab.
@@ -7909,6 +8031,7 @@ do
 				addHum(p)
 			end
 			table.insert(people, p)
+			print("[MochiMoon] NPC ready: " .. tostring(p.id))
 		end
 		for _, child in ipairs(lobby:GetChildren()) do
 			task.spawn(addPerson, child)
@@ -7937,7 +8060,8 @@ do
 			local t = os.clock()
 			local myRoot = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 			for _, p in ipairs(people) do
-				if p.root and p.root.Parent then
+				if p.root and p.root.Parent and not p.broken then
+					local ok, err = pcall(function()
 					local s = t + p.phase
 					local near = myRoot and (myRoot.Position - p.root.Position).Magnitude < 14
 					if near then
@@ -8029,6 +8153,11 @@ do
 					end
 					p.look = p.look:Lerp(goal, 1 - math.exp(-dt * 5))
 					layer(p.neck, p.look)
+					end)
+					if not ok then
+						p.broken = true -- stop moving this one person, keep the rest going
+						warn("[MochiMoon] NPC movement FAILED for " .. tostring(p.id) .. ": " .. tostring(err))
+					end
 				end
 			end
 		end)
@@ -8065,6 +8194,7 @@ do
 	arcadePanel.onClose = stopArcade
 
 	startArcade = function(info)
+		print("[MochiMoon] Mochi Catch started")
 		stopArcade()
 		arcadePanel.open()
 		arcadeRunning = true
@@ -8185,11 +8315,11 @@ do
 		end)
 	end
 
-end
+end)
 
 -- (shared with the rest of the screen)
 local moon, logo, bunny, body, head, cup, handle, petals, startButton, soloCard, friendsCard, closeTitle, openTitle
-do
+runSection("Title screen", function()
 	---------------------------------------------------------------------
 	-- Title screen
 	---------------------------------------------------------------------
@@ -8428,6 +8558,7 @@ do
 
 	-- Smoothly fly the camera from the film into your own eyes, then hand control back
 	local function glideToPlayer()
+		print("[MochiMoon] Flying the camera into your eyes")
 		local character = player.Character
 		local headPart = character and character:FindFirstChild("Head")
 		local startCF = camera.CFrame
@@ -8485,6 +8616,7 @@ do
 			return
 		end
 		titleOpen = true
+		print("[MochiMoon] Title screen open (camera film running)")
 		needMouse("title", true)
 		setLobbyMenu(false)
 		queue = {}
@@ -8644,13 +8776,13 @@ do
 		end)
 	end)
 
-end
+end)
 
 ---------------------------------------------------------------------
 -- Effects from the server
 ---------------------------------------------------------------------
 
-handleEffect = function(name, arg)
+local function handleEffectNow(name, arg)
 	if name == "fade" then
 		if arg == "in" then
 			hideLoading()
@@ -8725,8 +8857,21 @@ handleEffect = function(name, arg)
 	end
 end
 
+local QUIET_EFFECTS = { petals = true, leaderboard = true, rewardsDot = true, music = true, lighting = true, popup = true }
+handleEffect = function(name, arg)
+	if not QUIET_EFFECTS[name] then
+		print("[MochiMoon] screen got: " .. tostring(name))
+	end
+	local ok, err = pcall(handleEffectNow, name, arg)
+	if not ok then
+		warn("[MochiMoon] couldn't show \"" .. tostring(name) .. "\": " .. tostring(err))
+	end
+end
+
 -- Show the title screen straight away
-openTitle()
+runSection("Open the title screen", function()
+	openTitle()
+end)
 
 ---------------------------------------------------------------------
 -- Connect to the server (after the screen is already up)

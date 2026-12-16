@@ -558,6 +558,7 @@ end
 
 local function teleportAll(session, cframe)
 	local count = #session.players
+	print("[MochiMoon] Teleporting " .. count .. " player(s) to café world #" .. tostring(session.slot))
 	for i, player in ipairs(session.players) do
 		local sideways = (i - (count + 1) / 2) * 3.5
 		teleportPlayer(player, cframe * CFrame.new(sideways, 0, 0))
@@ -1385,6 +1386,12 @@ task.spawn(function()
 				members[player] = true
 				if not hut.members[player] then
 					someoneNew = true
+					print("[MochiMoon] " .. player.Name .. " joined waiting room: Table for " .. hut.capacity .. " (" .. #inside .. " inside, countdown " .. COUNTDOWN .. "s)")
+				end
+			end
+			for player in pairs(hut.members) do
+				if not members[player] then
+					print("[MochiMoon] " .. player.Name .. " left waiting room: Table for " .. hut.capacity)
 				end
 			end
 			hut.members = members
@@ -1416,6 +1423,7 @@ task.spawn(function()
 			end
 
 			if hut.countdown and hut.countdown <= 0 then
+				print("[MochiMoon] Countdown finished at Table for " .. hut.capacity .. ": starting the café for " .. #inside .. " player(s)")
 				hut.countdown = nil
 				hut.members = {}
 				for _, player in ipairs(inside) do

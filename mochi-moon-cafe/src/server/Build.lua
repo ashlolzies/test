@@ -120,13 +120,18 @@ function Build.label(part, text, offsetY, width, height)
 end
 
 function Build.prompt(part, actionText, objectText, hold, distance)
-	return Build.make("ProximityPrompt", {
+	local prompt = Build.make("ProximityPrompt", {
 		ActionText = actionText,
 		ObjectText = objectText or "",
 		HoldDuration = hold or 0,
 		MaxActivationDistance = distance or 10,
 		RequiresLineOfSight = false,
 	}, part)
+	-- every E press shows up in the Output window, so you can see the server got it
+	prompt.Triggered:Connect(function(player)
+		print("[MochiMoon] E pressed: " .. prompt.ActionText .. " (" .. prompt.ObjectText .. ") by " .. player.Name)
+	end)
+	return prompt
 end
 
 function Build.light(part, brightness, range, color, shadows)
@@ -405,7 +410,11 @@ end
 
 -- A picture on a surface. With an image ID it shows your picture; without one
 -- it shows a grey placeholder box with its name, so you know what goes there.
-function Build.artSurface(part, face, imageId, label)
+function Build.artSurface(part, face, imageId, label, style)
+	-- With an image ID it shows your picture. Without one it shows a stand-in
+	-- in the game's own style: a warm wood frame, cream (or dark screen) inside,
+	-- and soft brown writing. style = { title = "...", sub = "...", dark = true }
+	style = style or {}
 	local gui = Build.make("SurfaceGui", {
 		Name = "Art",
 		Face = face,
@@ -416,8 +425,17 @@ function Build.artSurface(part, face, imageId, label)
 	if imageId and imageId ~= "" then
 		Build.make("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = "rbxassetid://" .. imageId, ScaleType = Enum.ScaleType.Crop }, gui)
 	else
-		local frame = Build.make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(150, 150, 150), BorderSizePixel = 0 }, gui)
-		Build.make("TextLabel", { Size = UDim2.fromScale(0.9, 0.5), Position = UDim2.fromScale(0.05, 0.25), BackgroundTransparency = 1, Text = label .. "\n(placeholder)", TextScaled = true, FontFace = Build.SOFT, TextColor3 = Color3.fromRGB(60, 60, 60) }, frame)
+		local frame = Build.make("Frame", { Name = "Placeholder_" .. label, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(150, 104, 74), BorderSizePixel = 0 }, gui)
+		local inner = Build.make("Frame", { Size = UDim2.new(1, -12, 1, -12), Position = UDim2.fromOffset(6, 6), BorderSizePixel = 0,
+			BackgroundColor3 = style.dark and Color3.fromRGB(52, 38, 54) or Color3.fromRGB(248, 238, 222) }, frame)
+		Build.make("UICorner", { CornerRadius = UDim.new(0, 6) }, inner)
+		local ink = style.dark and Color3.fromRGB(246, 210, 214) or Color3.fromRGB(110, 74, 58)
+		Build.make("TextLabel", { Size = UDim2.fromScale(0.9, style.sub and 0.5 or 0.7), Position = UDim2.fromScale(0.05, style.sub and 0.12 or 0.15), BackgroundTransparency = 1,
+			Text = style.title or label, TextScaled = true, FontFace = Build.SOFT, TextColor3 = ink }, inner)
+		if style.sub then
+			Build.make("TextLabel", { Size = UDim2.fromScale(0.8, 0.2), Position = UDim2.fromScale(0.1, 0.66), BackgroundTransparency = 1,
+				Text = style.sub, TextScaled = true, FontFace = Build.SOFT, TextColor3 = Color3.fromRGB(214, 160, 168) }, inner)
+		end
 	end
 	return gui
 end

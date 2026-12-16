@@ -75,14 +75,42 @@ local function pathLine(parent, from, to, width)
 	if length < 0.5 then
 		return
 	end
+	local forward = dir.Unit
+	local side = V(-forward.Z, 0, forward.X)
 	local mid = (from + to) / 2
+	local darker = PATH_STONE:Lerp(Color3.fromRGB(120, 112, 108), 0.35)
+	if width <= 4 then
+		-- narrow paths: round stepping stones set into the grass
+		local steps = math.max(1, math.floor(length / 3.3))
+		for i = 0, steps do
+			local pos = from + forward * (i * length / steps) + side * (((i % 2) * 2 - 1) * 0.45)
+			local size = 2.5 + ((i * 37) % 5) * 0.15
+			Build.cylinder(parent, "SteppingStone", 0.35, size, V(pos.X, 0.02, pos.Z), (i % 3 == 0) and darker or PATH_STONE, M.Slate)
+		end
+		return
+	end
+	-- wide paths: rows of cobbles on a packed-earth bed
 	P(parent, "PathBed", V(width + 1.2, 0.3, length + 1.2), CFrame.lookAt(V(mid.X, 0.05, mid.Z), V(to.X, 0.05, to.Z)), PATH_BED, M.Ground)
-	local steps = math.floor(length / 4.2)
-	for i = 0, steps do
-		local pos = from + dir.Unit * (i * length / math.max(steps, 1))
-		local jitter = ((i * 37) % 7 - 3) * 0.08
-		local turn = ((i * 53) % 5 - 2) * 1.5
-		P(parent, "PathStone", V(width, 0.4, 3.4), CFrame.lookAt(V(pos.X + jitter, 0.15, pos.Z), V(pos.X + dir.X, 0.15, pos.Z + dir.Z)) * CFrame.Angles(0, math.rad(turn), 0), PATH_STONE, M.Slate)
+	local perRow = math.max(2, math.ceil(width / 2.5))
+	local stoneW = width / perRow
+	local rows = math.floor(length / 2.1)
+	for i = 0, rows do
+		local center = from + forward * (i * length / math.max(rows, 1))
+		local shift = (i % 2 == 0) and 0 or stoneW * 0.5
+		for j = 0, perRow - 1 do
+			local across = -width / 2 + stoneW * (j + 0.5) + shift
+			if across < width / 2 then
+				local w = stoneW - 0.3
+				if across + w / 2 > width / 2 then
+					w = (width / 2 - (across - w / 2))
+					across = width / 2 - w / 2
+				end
+				local pos = center + side * across
+				local turn = (((i * 7 + j * 13) % 5) - 2) * 2.5
+				local tone = ((i * 3 + j * 5) % 4 == 0) and darker or PATH_STONE
+				P(parent, "Cobble", V(w, 0.4, 1.8), CFrame.lookAt(V(pos.X, 0.15, pos.Z), V(pos.X + dir.X, 0.15, pos.Z + dir.Z)) * CFrame.Angles(0, math.rad(turn), 0), tone, M.Slate)
+			end
+		end
 	end
 end
 
@@ -94,7 +122,12 @@ local function sitSpot(parent, cf, size, label)
 		local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 		if humanoid and humanoid.Health > 0 and not seat.Occupant then
 			seat:Sit(humanoid)
+			print("[MochiMoon] " .. player.Name .. " sat down on a " .. string.lower(label or "cushion"))
 		end
+	end)
+	-- no "Sit" prompt while someone is already sitting there
+	seat:GetPropertyChangedSignal("Occupant"):Connect(function()
+		prompt.Enabled = seat.Occupant == nil
 	end)
 	return seat
 end
@@ -325,23 +358,35 @@ COUNTER_ITEMS.dango = function(shop, top)
 	end
 end
 
+-- a real ramune bottle: body, pinched waist, marble chamber, thin neck, cap
+local RAMUNE_GLASS = Color3.fromRGB(176, 214, 206)
+local function ramuneBottle(parent, bottom, scale, capColor)
+	local k = scale or 1
+	local nc = { CanCollide = false, CanQuery = false }
+	local function glass(name, h, d, y, t)
+		Build.cylinder(parent, name, h * k, d * k, bottom + V(0, y * k, 0), RAMUNE_GLASS, M.Glass, { CanCollide = false, CanQuery = false, Transparency = t or 0.15 })
+	end
+	glass("BottleBody", 0.72, 0.5, 0)
+	glass("BottleWaist", 0.16, 0.32, 0.72)
+	Build.ball(parent, "MarbleChamber", 0.4 * k, bottom + V(0, 0.98 * k, 0), RAMUNE_GLASS, M.Glass, { CanCollide = false, CanQuery = false, Transparency = 0.3 })
+	Build.ball(parent, "Marble", 0.18 * k, bottom + V(0, 0.92 * k, 0), Color3.fromRGB(236, 246, 244), M.Glass, nc)
+	glass("BottleNeck", 0.26, 0.24, 1.14)
+	Build.cylinder(parent, "BottleCap", 0.12 * k, 0.3 * k, bottom + V(0, 1.4 * k, 0), capColor or ROSE, M.SmoothPlastic, nc)
+	-- a paper label band so it reads as a drink, not a test tube
+	Build.cylinder(parent, "BottleLabel", 0.26 * k, 0.51 * k, bottom + V(0, 0.2 * k, 0), CREAM, M.SmoothPlastic, nc)
+end
+
 COUNTER_ITEMS.ramune = function(shop, top)
-	local glass = Color3.fromRGB(196, 226, 216)
-	-- a wooden tub of ice with bottles in it
+	-- a wooden tub of ice with bottles standing in it
 	Build.cylinder(shop, "Tub", 1, 2.4, at(top, -2.2, 0.02, 0), WOOD, M.Wood, { CanCollide = false })
 	Build.cylinder(shop, "TubBand", 0.2, 2.46, at(top, -2.2, 0.5, 0), DARK_WOOD, M.Metal, { CanCollide = false })
-	box(shop, "Ice", V(1.6, 0.2, 1.6), top * CF(-2.2, 0.95, 0) * CFrame.Angles(0, math.rad(20), 0), Color3.fromRGB(240, 248, 250), M.Ice)
+	box(shop, "Ice", V(1.9, 0.2, 1.9), top * CF(-2.2, 0.95, 0) * CFrame.Angles(0, math.rad(20), 0), Color3.fromRGB(240, 248, 250), M.Ice)
 	for k = 0, 3 do
-		local pos = at(top, -2.2 + math.cos(k * 1.6) * 0.55, 0.6, math.sin(k * 1.6) * 0.55)
-		Build.cylinder(shop, "Bottle", 1.4, 0.45, pos, glass, M.Glass, { CanCollide = false, Transparency = 0.1 })
-		Build.ball(shop, "Cap", 0.3, pos + V(0, 1.45, 0), ROSE, M.SmoothPlastic, { CanCollide = false })
+		ramuneBottle(shop, at(top, -2.2 + math.cos(k * 1.6) * 0.55, 0.55, math.sin(k * 1.6) * 0.55), 0.95, (k % 2 == 0) and ROSE or SAGE)
 	end
 	-- a neat row of bottles
 	for k = 0, 3 do
-		local pos = at(top, 0.8 + k * 0.8, 0.02, 0)
-		Build.cylinder(shop, "Bottle", 1.4, 0.5, pos, glass, M.Glass, { CanCollide = false, Transparency = 0.1 })
-		Build.ball(shop, "Marble", 0.22, pos + V(0, 1.05, 0), CREAM, M.Glass, { CanCollide = false })
-		Build.ball(shop, "Cap", 0.32, pos + V(0, 1.45, 0), (k % 2 == 0) and ROSE or SAGE, M.SmoothPlastic, { CanCollide = false })
+		ramuneBottle(shop, at(top, 0.8 + k * 0.8, 0.02, 0), 1, (k % 2 == 0) and ROSE or SAGE)
 	end
 end
 
@@ -350,12 +395,16 @@ COUNTER_ITEMS.ice = function(shop, top)
 	box(shop, "Shaver", V(1.3, 1.8, 1.3), top * CF(-3, 0.9, -0.1), CREAM)
 	box(shop, "ShaverTop", V(1.5, 0.3, 1.5), top * CF(-3, 1.95, -0.1), DUSTY_ROSE)
 	P(shop, "Wheel", V(0.2, 1.3, 1.3), top * CF(-2.2, 1.5, -0.1), DARK_WOOD, M.Wood, { CanCollide = false, Shape = Enum.PartType.Cylinder })
+	box(shop, "CrankArm", V(0.12, 0.6, 0.12), top * CF(-2.05, 1.75, -0.1), DARK_WOOD, M.Wood)
+	Build.cylinder(shop, "CrankKnob", 0.3, 0.22, at(top, -1.95, 1.95, -0.1), CREAM, M.Wood, { CanCollide = false })
+	box(shop, "ShaverChute", V(0.9, 0.12, 0.9), top * CF(-3, 0.75, 0.55), Color3.fromRGB(235, 232, 228), M.Metal)
 	-- three cups of shaved ice with syrup
 	for k, syrup in ipairs({ ROSE, PEACH, SAGE }) do
 		local pos = at(top, -0.8 + k * 1.2, 0.02, 0.1)
 		Build.cylinder(shop, "Cup", 0.7, 0.9, pos, CREAM, M.SmoothPlastic, { CanCollide = false })
 		Build.ball(shop, "Ice", 1.05, pos + V(0, 0.95, 0), Color3.fromRGB(252, 252, 255), M.Snow, { CanCollide = false })
 		Build.ball(shop, "Syrup", 0.75, pos + V(0, 1.3, 0), syrup, M.SmoothPlastic, { CanCollide = false })
+		box(shop, "Spoon", V(0.08, 0.7, 0.05), CF(pos + V(0.2, 1.4, 0)) * CFrame.Angles(0, 0, math.rad(-20)), Color3.fromRGB(240, 236, 230))
 	end
 	-- syrup bottles at the back of the counter
 	for k, syrup in ipairs({ ROSE, PEACH, SAGE }) do
@@ -543,10 +592,10 @@ local function buildBreakRoom(parent, cf, refs, Config)
 		P(room, "Cabinet", V(3.4, 6.4, 2.6), base * CF(0, 3.2, 0), body, M.SmoothPlastic)
 		P(room, "CabinetSide", V(3.5, 6.5, 0.3), base * CF(0, 3.2, -1.2), CREAM, M.SmoothPlastic)
 		local screen = P(room, "Screen", V(2.6, 2, 0.1), base * CF(0, 4.3, 1.32) * CFrame.Angles(math.rad(-10), 0, 0), Color3.fromRGB(32, 24, 34), M.SmoothPlastic, { CanCollide = false })
-		local screenGui = Build.artSurface(screen, Enum.NormalId.Back, Config.ART.arcadeScreen, "Arcade attract screen")
+		local screenGui = Build.artSurface(screen, Enum.NormalId.Back, Config.ART.arcadeScreen, "Arcade attract screen", { dark = true, title = "Mochi Catch", sub = "press E to play" })
 		local best = Build.make("TextLabel", { Name = "Best", Size = UDim2.fromScale(1, 0.22), Position = UDim2.fromScale(0, 0.78), BackgroundTransparency = 0.3, BackgroundColor3 = Color3.fromRGB(40, 28, 40), BorderSizePixel = 0, Text = "best: nobody yet", TextScaled = true, FontFace = Build.SOFT, TextColor3 = SIGN_TEXT }, screenGui)
 		local marquee = P(room, "Marquee", V(3.4, 0.9, 0.2), base * CF(0, 6.1, 1.4), CREAM, M.SmoothPlastic, { CanCollide = false })
-		Build.artSurface(marquee, Enum.NormalId.Back, Config.ART.arcadeMarquee, "Arcade sign")
+		Build.artSurface(marquee, Enum.NormalId.Back, Config.ART.arcadeMarquee, "Arcade sign", { title = "Mochi Catch" })
 		local panel = P(room, "Controls", V(3.2, 0.3, 1.2), base * CF(0, 3.1, 1.9) * CFrame.Angles(math.rad(15), 0, 0), Color3.fromRGB(60, 46, 50), M.SmoothPlastic)
 		for b = 0, 2 do
 			Build.cylinder(room, "Button", 0.16, 0.38, at(panel.CFrame, 0.2 + b * 0.55, 0.14, 0), ({ ROSE, GOLD, SAGE })[b + 1], M.SmoothPlastic, { CanCollide = false })
@@ -1116,9 +1165,11 @@ function Lobby.build(StoryData, Config)
 	Build.cylinder(lobby, "CrossroadsPlaza", 0.5, 26, CROSS + V(0, -0.2, 0), STONE, M.Slate)
 	Build.cylinder(lobby, "TreeBed", 1, 8, CROSS + V(0, -0.2, 0), WOOD, M.WoodPlanks)
 	Build.sakuraTree(lobby, CROSS + V(0, 0.8, 0), 1.9, 7)
-	for k = 0, 3 do
+	-- only the two lanterns on the market side: the other two stood inside
+	-- the Koi Pond and Shrine signposts and looked like floating lights
+	for k = 0, 1 do
 		local angle = k / 4 * math.pi * 2 + math.pi / 4
-		Build.stoneLantern(lobby, CROSS + V(math.cos(angle) * 15, 0, math.sin(angle) * 15))
+		Build.stoneLantern(lobby, CROSS + V(math.cos(angle) * 15, 0.3, math.sin(angle) * 15))
 	end
 
 	-----------------------------------------------------------------
