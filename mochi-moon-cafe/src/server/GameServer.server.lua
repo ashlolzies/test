@@ -60,10 +60,8 @@ if not Lighting:FindFirstChildOfClass("Atmosphere") then
 	Build.make("Atmosphere", { Density = 0.3, Offset = 0.2, Color = Color3.fromRGB(255, 215, 225), Decay = Color3.fromRGB(255, 180, 200), Glare = 0.3, Haze = 1.5 }, Lighting)
 end
 
-local LobbyWorld = Lobby.build(StoryData, Config)
-Lobby.animateKoi(LobbyWorld)
-print("[MochiMoon] Lobby built!")
-
+-- The Remotes come FIRST, so every screen can find the server even if a part
+-- of the lobby fails to build.
 local remotes = Instance.new("Folder")
 remotes.Name = "Remotes"
 local function newRemote(name)
@@ -81,6 +79,44 @@ local MenuRemote = newRemote("Menu") -- C->S: title screen choices
 local ProfileRemote = newRemote("Profile") -- S->C: save info for the title screen
 local ShopRemote = newRemote("Shop") -- C->S: buy things at Sakura Goods
 remotes.Parent = ReplicatedStorage
+print("[MochiMoon] Remotes ready")
+
+local LobbyWorld
+do
+	local ok, result = pcall(Lobby.build, StoryData, Config)
+	if ok and result then
+		LobbyWorld = result
+		print("[MochiMoon] Lobby built!")
+	else
+		warn("[MochiMoon] FAILED: the lobby did not finish building: " .. tostring(result))
+		LobbyWorld = { snacks = {}, petals = {}, huts = {}, arcade = {}, people = {}, spawn = CFrame.new(0, 5, 115) }
+	end
+end
+do
+	local ok, err = pcall(Lobby.animateKoi, LobbyWorld)
+	if not ok then
+		warn("[MochiMoon] FAILED: koi animation: " .. tostring(err))
+	end
+end
+
+-- Connects a lobby prompt. If that part of the lobby is missing, it says so
+-- and carries on (instead of stopping the whole server).
+local function onPrompt(prompt, name, handler)
+	if prompt == false then
+		return -- nothing to connect, on purpose
+	end
+	if not prompt then
+		warn("[MochiMoon] FAILED: no '" .. name .. "' prompt in the lobby, so it won't do anything")
+		return
+	end
+	prompt.Triggered:Connect(function(player)
+		local ok, err = pcall(handler, player)
+		if not ok then
+			warn("[MochiMoon] FAILED: " .. name .. " (pressed by " .. player.Name .. "): " .. tostring(err))
+		end
+	end)
+end
+
 
 -- Your pictures (Config.ART) are shared with every player's screen from here
 do
@@ -419,13 +455,13 @@ MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passI
 end)
 
 -- Lobby activities
-LobbyWorld.shopPrompt.Triggered:Connect(function(player)
+onPrompt(LobbyWorld.shopPrompt, "shopPrompt", function(player)
 	if profiles[player] then
 		EffectRemote:FireClient(player, "shop", shopState(player))
 	end
 end)
 
-LobbyWorld.premiumPrompt.Triggered:Connect(function(player)
+onPrompt(LobbyWorld.premiumPrompt, "premiumPrompt", function(player)
 	local profile = profiles[player]
 	if not profile then
 		return
@@ -437,14 +473,14 @@ LobbyWorld.premiumPrompt.Triggered:Connect(function(player)
 	EffectRemote:FireClient(player, "premium", passes)
 end)
 
-for _, snack in ipairs(LobbyWorld.snacks) do
+for _, snack in ipairs(LobbyWorld.snacks or {}) do
 	snack.prompt.Triggered:Connect(function(player)
 		giveSnack(player, snack.item)
 	end)
 end
 
 -- One free fortune a day at Madame Lune's tent. The paper comes up in your hands.
-LobbyWorld.fortunePrompt.Triggered:Connect(function(player)
+onPrompt(LobbyWorld.fortunePrompt, "fortunePrompt", function(player)
 	local profile = profiles[player]
 	if not profile then
 		return
@@ -472,8 +508,8 @@ LobbyWorld.fortunePrompt.Triggered:Connect(function(player)
 	saveProfile(player)
 end)
 
-if LobbyWorld.flyerPrompt then
-	LobbyWorld.flyerPrompt.Triggered:Connect(function(player)
+do
+	onPrompt(LobbyWorld.flyerPrompt, "flyerPrompt", function(player)
 		local lines = {}
 		for _, flyer in ipairs(LobbyWorld.flyers) do
 			table.insert(lines, { text = "You peel a flyer off the board.", read = { kind = "flyer", title = flyer.title, body = flyer.body } })
@@ -499,7 +535,7 @@ local function swingBell()
 	bellBusy = false
 	return true
 end
-LobbyWorld.bellPrompt.Triggered:Connect(function(player)
+onPrompt(LobbyWorld.bellPrompt, "bellPrompt", function(player)
 	if not bellBusy then
 		task.spawn(swingBell)
 		whisper(player, "The bell rings softly. You make a wish.")
@@ -508,7 +544,7 @@ end)
 
 -- Feeding the koi: your hands toss a pinch of food, then the koi come up for it
 local koiCooldown = {}
-LobbyWorld.koiPrompt.Triggered:Connect(function(player)
+onPrompt(LobbyWorld.koiPrompt, "koiPrompt", function(player)
 	if koiCooldown[player] and os.clock() - koiCooldown[player] < 8 then
 		whisper(player, "The koi are still chewing. Give them a moment.")
 		return
@@ -531,7 +567,7 @@ LobbyWorld.koiPrompt.Triggered:Connect(function(player)
 	end)
 end)
 
-LobbyWorld.noticePrompt.Triggered:Connect(function(player)
+onPrompt(LobbyWorld.noticePrompt, "noticePrompt", function(player)
 	local lines = {}
 	for _, notice in ipairs(StoryData.Notices) do
 		local body = string.gsub(notice.body, "\n", " ")
@@ -543,7 +579,7 @@ end)
 
 -- Collecting petals: each one comes back for you after a minute
 local petalTimes = {} -- player -> { [petal] = time collected }
-for _, petal in ipairs(LobbyWorld.petals) do
+for _, petal in ipairs(LobbyWorld.petals or {}) do
 	petal.Touched:Connect(function(hit)
 		local character = hit.Parent
 		local player = character and Players:GetPlayerFromCharacter(character)
@@ -1585,7 +1621,7 @@ local function isInside(zone, position)
 	return math.abs(localPos.X) <= half.X and math.abs(localPos.Y) <= half.Y and math.abs(localPos.Z) <= half.Z
 end
 
-for _, hut in ipairs(LobbyWorld.huts) do
+for _, hut in ipairs(LobbyWorld.huts or {}) do
 	hut.members = {}
 end
 local hutOf = {} -- player -> hut they're waiting in
@@ -1594,7 +1630,7 @@ task.spawn(function()
 	while true do
 		local dt = task.wait(0.5)
 		local seen = {}
-		for _, hut in ipairs(LobbyWorld.huts) do
+		for _, hut in ipairs(LobbyWorld.huts or {}) do
 			local inside, full = {}, {}
 			for _, player in ipairs(Players:GetPlayers()) do
 				local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
@@ -1678,7 +1714,8 @@ end)
 for id, person in pairs(LobbyWorld.people or {}) do
 	local info = StoryData.LobbyPeople[id]
 	local homeFacing = person.spec.facing
-	person.prompt.Triggered:Connect(function(player)
+	-- (some people, like Madame Lune, have no Talk prompt of their own)
+	onPrompt(person.prompt or false, "talk to " .. id, function(player)
 		if not info or not profiles[player] then
 			return
 		end
@@ -1928,7 +1965,7 @@ MenuActions.settings = function(player, new)
 end
 
 -- Donations ----------------------------------------------------------------
-LobbyWorld.donatePrompt.Triggered:Connect(function(player)
+onPrompt(LobbyWorld.donatePrompt, "donatePrompt", function(player)
 	local options = {}
 	for i, donation in ipairs(Config.DONATIONS) do
 		table.insert(options, { index = i, robux = donation.robux, ready = donation.id ~= 0 })
@@ -1994,7 +2031,7 @@ MenuActions.arcade = function(player, score)
 	end
 	if score > arcadeRecord.score then
 		arcadeRecord = { name = player.DisplayName, score = score }
-		for _, cabinet in ipairs(LobbyWorld.arcade) do
+		for _, cabinet in ipairs(LobbyWorld.arcade or {}) do
 			cabinet.best.Text = "best: " .. arcadeRecord.name .. "  " .. score
 		end
 	end
@@ -2185,7 +2222,7 @@ Players.PlayerRemoving:Connect(function(player)
 	hutOf[player] = nil
 	starting[player] = nil
 	petalTimes[player] = nil
-	fortuneCooldown[player] = nil
+	koiCooldown[player] = nil
 	arcadeTimes[player] = nil
 	talkIndex[player] = nil
 end)
@@ -2197,3 +2234,4 @@ game:BindToClose(function()
 end)
 
 print("[MochiMoon] Server ready!")
+print("[MochiMoon] GameServer ready")

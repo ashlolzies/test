@@ -128,8 +128,8 @@ local INK = Color3.fromRGB(96, 66, 52) -- writing (dark warm brown)
 local BLUSH = Color3.fromRGB(234, 196, 200) -- muted pink (filled buttons, highlights)
 local PLUM = Color3.fromRGB(110, 70, 62) -- (old name) writing on pink buttons: warm brown now
 local PILL = Color3.fromRGB(250, 242, 228) -- the cream paper panel colour
-local PILL_T = 0.04
-local WOOD_EDGE = Color3.fromRGB(190, 150, 115) -- thin warm wood border on panels
+local PILL_T = 0.03
+local WOOD_EDGE = Color3.fromRGB(196, 160, 128) -- the warm wood edge of the café dialogue box
 local SOFT_TEXT = Color3.fromRGB(160, 124, 108) -- quieter writing
 
 local function make(className, props, parent)
@@ -179,8 +179,8 @@ local function pill(parent, props, radius)
 	for key, value in pairs(props) do
 		f[key] = value
 	end
-	corner(f, radius)
-	stroke(f, WOOD_EDGE, 1.5, 0.2)
+	corner(f, radius or 18) -- same soft corners as the café dialogue box
+	stroke(f, WOOD_EDGE, 2, 0) -- same warm wood edge
 	return f
 end
 
@@ -1408,19 +1408,26 @@ runSection("Talking heads", function()
 			if isTalking and head then
 				if not state then
 					local neck = head:FindFirstChild("Neck")
-					state = { neck = neck, c0 = neck and neck.C0, face = head:FindFirstChildOfClass("Decal") }
+					local okC0, c0 = pcall(function()
+						return neck and neck:IsA("Motor6D") and neck.C0
+					end)
+					state = { neck = okC0 and c0 and neck or nil, c0 = okC0 and c0 or nil, face = head:FindFirstChildOfClass("Decal") }
 					talking[model] = state
 				end
-				if state.neck then
-					state.neck.C0 = state.c0 * CFrame.Angles(math.rad(math.sin(clock * 9) * 4), math.rad(math.sin(clock * 2.3) * 3), 0)
+				if state.neck and state.neck:IsA("Motor6D") then
+					pcall(function()
+						state.neck.C0 = state.c0 * CFrame.Angles(math.rad(math.sin(clock * 9) * 4), math.rad(math.sin(clock * 2.3) * 3), 0)
+					end)
 				end
 				local talkFace = model:GetAttribute("TalkTexture")
 				if state.face and talkFace then
 					state.face.Texture = (math.floor(clock * 7) % 2 == 0) and talkFace or (model:GetAttribute("FaceTexture") or state.face.Texture)
 				end
 			elseif state then
-				if state.neck and state.c0 then
-					state.neck.C0 = state.c0
+				if state.neck and state.c0 and state.neck:IsA("Motor6D") then
+					pcall(function()
+						state.neck.C0 = state.c0
+					end)
 				end
 				if state.face and model:GetAttribute("FaceTexture") then
 					state.face.Texture = model:GetAttribute("FaceTexture")
@@ -2125,8 +2132,7 @@ local shopGui = screen("MochiShop", 35, false)
 local shopDim = box(shopGui, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.55 })
 local shopHolder = box(shopGui, { Size = UDim2.fromOffset(560, 470), Position = UDim2.fromScale(0.5, 0.53), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1 })
 local shopScale = autoScale(shopHolder)
-local shopPanel = pill(shopHolder, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 0.12 }, 26)
-stroke(shopPanel, BLUSH, 1.5, 0.75)
+local shopPanel = pill(shopHolder, { Size = UDim2.fromScale(1, 1) }, 18)
 local _, shopTitle = makeTab(shopHolder, "Sakura Goods")
 local shopSubtitle = text(shopPanel, { Size = UDim2.new(1, -56, 0, 20), Position = UDim2.fromOffset(28, 30), TextScaled = false, TextSize = 17, FontFace = F_SEMI, TextColor3 = SOFT_TEXT, TextXAlignment = Enum.TextXAlignment.Left })
 local shopList = make("ScrollingFrame", { Size = UDim2.new(1, -36, 1, -136), Position = UDim2.fromOffset(18, 62), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4, ScrollBarImageColor3 = BLUSH, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new() }, shopPanel)
@@ -2135,7 +2141,7 @@ make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.Layo
 local function pillButton(parent, label, size, position, filled)
 	local b = make("TextButton", { Size = size, Position = position, AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = filled and BLUSH or PILL, BackgroundTransparency = 0, AutoButtonColor = false, FontFace = F_BOLD, TextSize = 17, TextColor3 = filled and PLUM or INK, Text = label }, parent)
 	corner(b)
-	stroke(b, WOOD_EDGE, 1.5, filled and 0.5 or 0.1)
+	stroke(b, WOOD_EDGE, 2, 0)
 	local s = make("UIScale", {}, b)
 	b.MouseEnter:Connect(function()
 		sfx("hover", 0.5)
@@ -2237,8 +2243,7 @@ runSection("Menus, leaderboard, NPC life, Mochi Catch", function()
 		local dim = box(gui, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.6 })
 		local holder = box(gui, { Size = UDim2.fromOffset(width, height), Position = UDim2.fromScale(0.5, 0.53), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1 })
 		local scale = autoScale(holder)
-		local panel = pill(holder, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 0.12 }, 26)
-		stroke(panel, BLUSH, 1.5, 0.75)
+		local panel = pill(holder, { Size = UDim2.fromScale(1, 1) }, 18)
 		local _, tabText = makeTab(holder, title)
 		local subtitle = text(panel, { Size = UDim2.new(1, -56, 0, 20), Position = UDim2.fromOffset(28, 30), TextScaled = false, TextSize = 17, FontFace = F_SEMI, TextColor3 = SOFT_TEXT, TextXAlignment = Enum.TextXAlignment.Left })
 		local p = { gui = gui, panel = panel, subtitle = subtitle, tabText = tabText }

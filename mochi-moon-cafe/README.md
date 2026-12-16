@@ -71,16 +71,18 @@ under it and send them to me. That part broke, but the rest of the screen keeps 
 When you press Play:
 
 ```
+[MochiMoon] Remotes ready
 [MochiMoon] Path check (main street): ground top 0.00, path top 0.25   (one line per path)
-[MochiMoon] Map edge built: hedge, fence and NN trees
+[MochiMoon] Map edge built: hedges, fences, stone walls, bamboo and NN trees
 [MochiMoon] Fortune tent built
 [MochiMoon] Studio only: font test sign at the spawn (PatrickHand, Kalam, Fondamento, Merriweather)
 [MochiMoon] Lobby decorations placed
-[MochiMoon] Madame Lune is sitting in her tent
+[MochiMoon] Madame Lune is sitting in her tent   (or: "... (Roblox sit animation)")
 [MochiMoon] Lobby built!
 [MochiMoon] Sign font: PatrickHand
 [MochiMoon] Collision groups ready (customers pass through each other)
 [MochiMoon] Server ready!
+[MochiMoon] GameServer ready
 [MochiMoon] Name joined!
 [MochiMoon] screen part ready: Hands
 [MochiMoon] screen part ready: Hands: reading, koi food, eating

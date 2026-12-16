@@ -416,6 +416,68 @@ local PROPS = {
 		noPrompt = true (no Talk prompt), faceId / outfitId (which FACES / OUTFITS entry)
 	}
 ]]
+-- One clean classic Roblox head for every NPC: a plain rounded head with ONE face decal.
+-- (Roblox's newer default heads draw their own brows and mouth, which showed as
+-- black lines under our face. This swaps that head for the classic one.)
+local function classicHead(model, skin)
+	local old = model:FindFirstChild("Head")
+	if not old or not old:IsA("BasePart") then
+		return old
+	end
+	local ok, result = pcall(function()
+		local face = old:FindFirstChild("face")
+		local faceTexture = face and face:IsA("Decal") and face.Texture or ""
+		local k = old.Size.Y / 1.25
+		local newHead = Instance.new("Part")
+		newHead.Name = "Head"
+		newHead.Size = Vector3.new(2, 1, 1) * k
+		newHead.CFrame = old.CFrame
+		newHead.Color = skin
+		newHead.Material = Enum.Material.SmoothPlastic
+		newHead.TopSurface = Enum.SurfaceType.Smooth
+		newHead.BottomSurface = Enum.SurfaceType.Smooth
+		newHead.CanCollide = false
+		newHead.Anchored = old.Anchored
+		Instance.new("SpecialMesh", newHead).MeshType = Enum.MeshType.Head
+		newHead:FindFirstChildOfClass("SpecialMesh").Scale = Vector3.new(1.25, 1.25, 1.25)
+		-- keep the joints and attachment points (neck, hair, hats) on the new head
+		for _, child in ipairs(old:GetChildren()) do
+			if child:IsA("Attachment") or child:IsA("JointInstance") or child:IsA("Constraint") then
+				child.Parent = newHead
+			end
+		end
+		for _, d in ipairs(model:GetDescendants()) do
+			if d:IsA("JointInstance") then
+				if d.Part0 == old then
+					d.Part0 = newHead
+				end
+				if d.Part1 == old then
+					d.Part1 = newHead
+				end
+			elseif d:IsA("WeldConstraint") then
+				if d.Part0 == old then
+					d.Part0 = newHead
+				end
+				if d.Part1 == old then
+					d.Part1 = newHead
+				end
+			end
+		end
+		if faceTexture ~= "" then
+			Instance.new("Decal", newHead).Texture = faceTexture
+			newHead:FindFirstChildOfClass("Decal").Name = "face"
+		end
+		newHead.Parent = model
+		old:Destroy()
+		return newHead
+	end)
+	if ok and result then
+		return result
+	end
+	warn("[MochiMoon] FAILED to give " .. model.Name .. " a classic head: " .. tostring(result))
+	return model:FindFirstChild("Head")
+end
+
 local function filled(v)
 	return v ~= nil and v ~= 0 and v ~= "" and not (type(v) == "table" and #v == 0)
 end
@@ -488,7 +550,7 @@ function People.spawn(parent, spec)
 	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
 	humanoid.WalkSpeed = 7
 	local root = model:FindFirstChild("HumanoidRootPart")
-	local head = model:FindFirstChild("Head")
+	local head = classicHead(model, skin)
 
 	-- Stand exactly on the floor: measure where the feet really are, then move the whole body
 	model:PivotTo(CFrame.lookAt(spec.ground + V(0, 5, 0), V(spec.facing.X, spec.ground.Y + 5, spec.facing.Z)))
