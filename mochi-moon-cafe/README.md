@@ -101,7 +101,15 @@ When you press Play:
 [MochiMoon] screen part ready: Dialogue box
 [MochiMoon] Studio only: hand test panel ready (bottom right)
 [MochiMoon] screen part ready: Menus, leaderboard, NPC life, Mochi Catch
+[MochiMoon] art loaded: ART.logo   (one line per picture; "art failed to load: ART.x" means that
+                                   picture shows as a plain cream frame: check the number is the
+                                   IMAGE id, not the Decal id)
+[MochiMoon] choice screen built
 [MochiMoon] screen part ready: Title screen
+[MochiMoon] Hotbar built (0 items)
+[MochiMoon] screen part ready: Hotbar
+[MochiMoon] Moon cursor on (UserInputService.MouseIcon set, drawn 32 px)
+[MochiMoon] screen part ready: Moon cursor
 [MochiMoon] Title screen open (camera film running)
 [MochiMoon] screen part ready: Open the title screen
 [MochiMoon] Screen UI connected to the server
@@ -201,9 +209,10 @@ copy its ID number, and paste it into `Config.ART` in `src/server/Config.lua`.
 | Name you'll see | Slot | Draw it at | Where it shows |
 | --- | --- | --- | --- |
 | Mochi Moon logo | `ART.logo` | 1200 x 600, transparent background | Title screen, top middle |
-| Start button | `ART.startButton` | 600 x 200, transparent background | Title screen |
-| Play Alone card | `ART.soloCard` | 480 x 600 | Title screen, after Start |
-| With Friends card | `ART.friendsCard` | 480 x 600 | Title screen, after Start |
+| Start button | `ART.startButton` | 600 x 200, empty pink pill (the word "Start" is real text) | Title screen |
+| Wood sign | `ART.signBoard` | 420 x 270, empty (the words are real text) | The "By myself" / "With friends" choice screen |
+| Name tab | `ART.nameTab` | 240 x 72, empty pink tab (the name is real text, stretched like a 9-slice) | On every dialogue box and panel |
+| Moon cursor | `ART.mouseIcon` | 128 x 128 | The mouse cursor everywhere, drawn at 32 px |
 | Milo poster photo | `ART.miloPoster` | 400 x 500 | The MISSING poster on the notice board |
 | Waiting room scroll | `ART.hutScroll` | 300 x 900 | Hanging scroll in every waiting room |
 | Arcade sign | `ART.arcadeMarquee` | 1024 x 256 | Top of both arcade machines |

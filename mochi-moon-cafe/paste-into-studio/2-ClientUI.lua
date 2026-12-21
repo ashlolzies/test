@@ -72,8 +72,9 @@ local ART = {}
 local ART_SIZES = {
 	logo = "1200 x 600",
 	startButton = "600 x 200",
-	soloCard = "480 x 600",
-	friendsCard = "480 x 600",
+	signBoard = "420 x 270",
+	nameTab = "240 x 72",
+	mouseIcon = "128 x 128",
 	mochiPiece = "128 x 128",
 	basketPiece = "256 x 128",
 	arcadeBackdrop = "1024 x 768",
@@ -91,15 +92,21 @@ local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local StarterGui = game:GetService("StarterGui")
+local ContentProvider = game:GetService("ContentProvider")
 
 -- The Roblox hotbar (your lobby snacks) hides while the dialogue box or the
 -- waiting card is open, so it never sits on top of them.
 local hotbarBlocks = {}
 local setLobbyPetals = function(_n) end -- (the lobby petal counter, made with the menu)
 local talkingSpeaker = nil -- the name of whoever's line is typing out right now (their head bobs)
+local customHotbar = nil -- (the hand-made hotbar, made below) customHotbar(show)
 local function blockHotbar(reason, on)
 	hotbarBlocks[reason] = on and true or nil
 	local show = next(hotbarBlocks) == nil
+	if customHotbar then
+		customHotbar(show)
+		return
+	end
 	local ok = pcall(function()
 		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, show)
 	end)
@@ -119,18 +126,35 @@ local camera = workspace.CurrentCamera
 local NUNITO = Font.fromEnum(Enum.Font.Nunito).Family
 local F_REG = Font.new(NUNITO, Enum.FontWeight.Regular)
 local F_SEMI = Font.new(NUNITO, Enum.FontWeight.SemiBold)
-local F_BOLD = Font.new(NUNITO, Enum.FontWeight.Bold)
-local F_HEAVY = Font.new(NUNITO, Enum.FontWeight.Heavy)
+-- Buttons, titles, name tabs, the HUD and the hotbar use the rounded FredokaOne font.
+-- (Body text such as the dialogue lines stays in the easy-to-read Nunito above.)
+local F_ROUND = Font.fromEnum(Enum.Font.FredokaOne)
+local F_BOLD = F_ROUND
+local F_HEAVY = F_ROUND
 
 -- One style everywhere: soft cream paper, warm wood, muted pink, brown writing.
-local CREAM = Color3.fromRGB(255, 247, 240) -- backgrounds
-local INK = Color3.fromRGB(96, 66, 52) -- writing (dark warm brown)
-local BLUSH = Color3.fromRGB(234, 196, 200) -- muted pink (filled buttons, highlights)
-local PLUM = Color3.fromRGB(110, 70, 62) -- (old name) writing on pink buttons: warm brown now
-local PILL = Color3.fromRGB(250, 242, 228) -- the cream paper panel colour
-local PILL_T = 0.03
-local WOOD_EDGE = Color3.fromRGB(196, 160, 128) -- the warm wood edge of the café dialogue box
-local SOFT_TEXT = Color3.fromRGB(160, 124, 108) -- quieter writing
+-- The palette (your colours):
+local PAPER = Color3.fromHex("#FBF1E3") -- cream paper
+local PAPER_LIGHT = Color3.fromHex("#FFFDF8") -- lighter cream paper
+local BLUSH_PALE = Color3.fromHex("#FFE3E1") -- blush
+local CANDY = Color3.fromHex("#FFB8C8") -- candy pink (selected slots, pink buttons)
+local CANDY_DEEP = Color3.fromHex("#F58FAE") -- deeper candy pink
+local DUSTY_ROSE = Color3.fromHex("#DDAFB0") -- dusty rose (quiet details)
+local WOOD = Color3.fromHex("#B98A62") -- warm wood
+local EDGE = Color3.fromHex("#7A4E34") -- the thick dark brown edge on every piece
+local INK_BROWN = Color3.fromHex("#4E2F24") -- ink brown writing
+local RING = Color3.fromRGB(255, 255, 255) -- the thin white ring inside the edge
+
+local CREAM = PAPER_LIGHT -- backgrounds
+local INK = INK_BROWN -- writing
+local BLUSH = CANDY -- pink (filled buttons, highlights)
+local PLUM = INK_BROWN -- (old name) writing on pink buttons
+local PILL = PAPER -- the cream paper panel colour
+local PILL_T = 0
+local WOOD_EDGE = EDGE -- (old name) the edge colour
+local SOFT_TEXT = Color3.fromRGB(150, 112, 96) -- quieter writing
+local EDGE_THICK = 3.5 -- the dark brown edge
+local RING_THICK = 1.5 -- the thin white ring just inside it
 
 local function make(className, props, parent)
 	local inst = Instance.new(className)
@@ -149,6 +173,44 @@ end
 
 local function stroke(parent, color, thickness, transparency)
 	return make("UIStroke", { Color = color, Thickness = thickness or 1.5, Transparency = transparency or 0, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, parent)
+end
+
+-- THE RECIPE for every piece of UI: thick dark brown edge, a thin white ring
+-- just inside it, then the fill, with rounded corners.
+-- (The white ring is a see-through frame inset inside the piece with its own thin stroke.)
+local function recipe(frame, fill, radius)
+	frame.BackgroundColor3 = fill or frame.BackgroundColor3
+	frame.BorderSizePixel = 0
+	local r = radius or 18
+	local c = frame:FindFirstChildOfClass("UICorner") or make("UICorner", {}, frame)
+	c.CornerRadius = (radius == "round") and UDim.new(1, 0) or UDim.new(0, r)
+	local edge = frame:FindFirstChild("Edge")
+	if not edge then
+		edge = make("UIStroke", { Name = "Edge", ApplyStrokeMode = Enum.ApplyStrokeMode.Border, LineJoinMode = Enum.LineJoinMode.Round }, frame)
+	end
+	edge.Color = EDGE
+	edge.Thickness = EDGE_THICK
+	edge.Transparency = 0
+	edge.Enabled = true
+	local ring = frame:FindFirstChild("WhiteRing")
+	if not ring then
+		ring = make("Frame", { Name = "WhiteRing", BackgroundTransparency = 1, BorderSizePixel = 0, Active = false, Size = UDim2.new(1, -RING_THICK * 2, 1, -RING_THICK * 2), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = frame.ZIndex }, frame)
+		make("UICorner", { CornerRadius = (radius == "round") and UDim.new(1, 0) or UDim.new(0, math.max(0, r - RING_THICK)) }, ring)
+		make("UIStroke", { Color = RING, Thickness = RING_THICK, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, ring)
+	end
+	ring.Visible = true
+	return frame
+end
+-- turn the recipe off (when your own picture is showing instead)
+local function recipeOff(frame)
+	local edge = frame:FindFirstChild("Edge")
+	if edge then
+		edge.Enabled = false
+	end
+	local ring = frame:FindFirstChild("WhiteRing")
+	if ring then
+		ring.Visible = false
+	end
 end
 
 local function tween(inst, seconds, goal, style, direction)
@@ -179,8 +241,7 @@ local function pill(parent, props, radius)
 	for key, value in pairs(props) do
 		f[key] = value
 	end
-	corner(f, radius or 18) -- same soft corners as the café dialogue box
-	stroke(f, WOOD_EDGE, 2, 0) -- same warm wood edge
+	recipe(f, f.BackgroundColor3, radius or 18) -- brown edge, white ring, cream fill
 	return f
 end
 
@@ -190,21 +251,48 @@ end
 
 -- The little name tab that sits on the top-left corner of boxes and panels.
 -- Soft pink, slightly crooked (the small "off" detail that shows up everywhere).
-local TAB_PINK = Color3.fromRGB(234, 196, 200)
-local TAB_INK = Color3.fromRGB(96, 66, 52)
+local TAB_PINK = CANDY
+local TAB_INK = INK_BROWN
+local registerArt -- (filled in below) registerArt(key, function(url) ... end)
+-- Your pink name tab picture (ART.nameTab, 240 x 72) behind the name, stretched
+-- like a 9-slice so long names fit. Without it: a pink rounded tab with the brown edge.
+local function styleTab(tab)
+	local art = make("ImageLabel", { Name = "NameTabArt", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Slice, SliceCenter = Rect.new(36, 24, 204, 48), SliceScale = 0.5, ZIndex = tab.ZIndex, Visible = false }, tab)
+	recipe(tab, TAB_PINK, 12)
+	registerArt("nameTab", function(url)
+		art.Image = url or ""
+		art.Visible = url ~= nil
+		if url then
+			tab.BackgroundTransparency = 1
+			recipeOff(tab)
+		else
+			tab.BackgroundTransparency = 0
+			recipe(tab, TAB_PINK, 12)
+		end
+	end)
+end
 local function makeTab(parent, label)
 	local tab = box(parent, { Name = "NameTab", Size = UDim2.fromOffset(0, 36), AutomaticSize = Enum.AutomaticSize.X, Position = UDim2.fromOffset(26, -22), Rotation = -2, BackgroundColor3 = TAB_PINK, ZIndex = 4 })
-	corner(tab, 12)
-	make("UIPadding", { PaddingLeft = UDim.new(0, 18), PaddingRight = UDim.new(0, 18) }, tab)
-	local label_ = text(tab, { Size = UDim2.fromOffset(0, 36), AutomaticSize = Enum.AutomaticSize.X, TextScaled = false, TextSize = 20, FontFace = F_HEAVY, TextColor3 = TAB_INK, Text = label, ZIndex = 5 })
+	make("UIPadding", { PaddingLeft = UDim.new(0, 22), PaddingRight = UDim.new(0, 22) }, tab)
+	local label_ = text(tab, { Size = UDim2.fromOffset(0, 36), AutomaticSize = Enum.AutomaticSize.X, TextScaled = false, TextSize = 20, FontFace = F_ROUND, TextColor3 = TAB_INK, Text = label, ZIndex = 5 })
+	styleTab(tab)
 	return tab, label_
 end
 
 -- Picture slots. With an image ID (in Config.lua > ART) they show your picture;
 -- without one they show a cream card with the slot's name and size on it.
 local artSlots = {}
+local ART_STATE = {} -- key -> "ok" or "failed" (after the picture is checked)
+-- the picture's address, or nil if the slot is empty or the picture didn't load
+local function artUrl(key)
+	local id = ART[key] or ""
+	if id == "" or ART_STATE[key] == "failed" then
+		return nil
+	end
+	return "rbxassetid://" .. id
+end
 local function refreshArtSlot(slot)
-	local id = ART[slot.key] or ""
+	local id = (ART_STATE[slot.key] == "failed") and "" or (ART[slot.key] or "")
 	if slot.refresh then
 		slot.refresh(id)
 		return
@@ -234,16 +322,64 @@ local function artSlot(parent, key, label, props, className)
 	return gui
 end
 
+-- registerArt(key, fn): fn(url) runs now and again whenever that picture changes or
+-- fails to load. url is nil when there's no picture (then draw the plain fallback).
+registerArt = function(key, fn)
+	artSlots[key] = artSlots[key] or {}
+	table.insert(artSlots[key], { key = key, refresh = function()
+		fn(artUrl(key))
+	end })
+	local ok, err = pcall(fn, artUrl(key))
+	if not ok then
+		warn("[MochiMoon] FAILED: showing ART." .. key .. ": " .. tostring(err))
+	end
+end
+
 -- Your pictures come from Config.lua (the server shares them in ReplicatedStorage > MochiArt)
 task.spawn(function()
 	local folder = ReplicatedStorage:WaitForChild("MochiArt", 30)
 	if not folder then
 		return
 	end
+	local function refreshKey(key)
+		for _, slot in ipairs(artSlots[key] or {}) do
+			local ok, err = pcall(refreshArtSlot, slot)
+			if not ok then
+				warn("[MochiMoon] FAILED: showing ART." .. key .. ": " .. tostring(err))
+			end
+		end
+	end
+	-- check each picture really loads; if it doesn't, its slot falls back to a
+	-- plain cream frame with a brown edge so the game still works
+	local checking = {}
+	local function checkArt(key, id)
+		checking[key] = id
+		task.spawn(function()
+			local status
+			local ok, err = pcall(function()
+				ContentProvider:PreloadAsync({ "rbxassetid://" .. id }, function(_, s)
+					status = s
+				end)
+			end)
+			if checking[key] ~= id then
+				return -- changed while loading
+			end
+			if ok and status ~= Enum.AssetFetchStatus.Failure and status ~= Enum.AssetFetchStatus.TimedOut then
+				ART_STATE[key] = "ok"
+				print("[MochiMoon] art loaded: ART." .. key)
+			else
+				ART_STATE[key] = "failed"
+				warn("[MochiMoon] art failed to load: ART." .. key .. " (" .. tostring(ok and status or err) .. "). Using a plain cream frame instead. Check the number is the IMAGE id, not the Decal id.")
+			end
+			refreshKey(key)
+		end)
+	end
 	local function update(key)
 		ART[key] = folder:GetAttribute(key) or ""
-		for _, slot in ipairs(artSlots[key] or {}) do
-			refreshArtSlot(slot)
+		ART_STATE[key] = nil
+		refreshKey(key)
+		if ART[key] ~= "" then
+			checkArt(key, ART[key])
 		end
 	end
 	for key in pairs(folder:GetAttributes()) do
@@ -1841,8 +1977,8 @@ runSection("Dialogue box", function()
 	local dialogHolder = box(dialogueGui, { Size = UDim2.fromOffset(BOX_WIDTH, MIN_HEIGHT), Position = UDim2.new(0.5, 0, 1, -30), AnchorPoint = Vector2.new(0.5, 1), BackgroundTransparency = 1, ZIndex = 2 })
 	autoScale(dialogHolder)
 	local dialogBox = box(dialogHolder, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = THEMES.cute.bg, ZIndex = 2 })
-	corner(dialogBox, 18)
-	local boxStroke = stroke(dialogBox, THEMES.cute.accent, 2, 0)
+	-- without your picture: the plain cream box with the brown edge and white ring
+	recipe(dialogBox, THEMES.cute.bg, 18)
 	-- ART.dialogueBox: your own box picture. It stretches like a 9-slice:
 	-- the 48 px corners stay sharp, the middle stretches to fit the text.
 	local boxArt = make("ImageLabel", { Name = "DialogueBoxArt", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Slice, SliceCenter = Rect.new(48, 48, 552, 152), Visible = false, ZIndex = 2 }, dialogBox)
@@ -1855,18 +1991,25 @@ runSection("Dialogue box", function()
 		boxArtOn = id ~= ""
 		boxArt.Image = boxArtOn and ("rbxassetid://" .. id) or ""
 		boxArt.Visible = boxArtOn
-		boxStroke.Enabled = not boxArtOn
+		if boxArtOn then
+			recipeOff(dialogBox)
+		else
+			recipe(dialogBox, theme.bg, 18)
+		end
 		dialogBox.BackgroundTransparency = boxBackgroundT()
 		if boxArtOn then
 			print("[MochiMoon] Dialogue box uses your picture (ART.dialogueBox)")
 		end
 	end })
+	-- (show the picture now if it already arrived before the box was built)
+	pcall(artSlots.dialogueBox[#artSlots.dialogueBox].refresh, artUrl("dialogueBox") and ART.dialogueBox or "")
 
 	-- the name tab: its own little pill sitting on the top-left corner, slightly crooked
+	-- (your pink tab picture, ART.nameTab, with the name as real text on top)
 	local nameTab = box(dialogHolder, { Size = UDim2.fromOffset(0, 36), AutomaticSize = Enum.AutomaticSize.X, Position = UDim2.fromOffset(28, -20), Rotation = -2, BackgroundColor3 = TAB_PINK, ZIndex = 4 })
-	corner(nameTab, 12)
-	make("UIPadding", { PaddingLeft = UDim.new(0, 18), PaddingRight = UDim.new(0, 18) }, nameTab)
-	local nameText = text(nameTab, { Size = UDim2.fromOffset(0, 36), AutomaticSize = Enum.AutomaticSize.X, TextScaled = false, TextSize = 20, FontFace = F_HEAVY, TextColor3 = TAB_INK, ZIndex = 5 })
+	make("UIPadding", { PaddingLeft = UDim.new(0, 22), PaddingRight = UDim.new(0, 22) }, nameTab)
+	local nameText = text(nameTab, { Size = UDim2.fromOffset(0, 36), AutomaticSize = Enum.AutomaticSize.X, TextScaled = false, TextSize = 20, FontFace = F_ROUND, TextColor3 = TAB_INK, ZIndex = 5 })
+	styleTab(nameTab)
 
 	local bodyText = text(dialogBox, { Size = UDim2.new(1, -PAD_X * 2, 1, -(PAD_TOP + PAD_BOTTOM)), Position = UDim2.fromOffset(PAD_X, PAD_TOP), TextScaled = false, TextSize = TEXT_SIZE, FontFace = F_SEMI, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, LineHeight = 1.15, ZIndex = 3 })
 
@@ -1894,7 +2037,6 @@ runSection("Dialogue box", function()
 		dialogBox.BackgroundColor3 = theme.bg
 		dialogBox.BackgroundTransparency = boxBackgroundT()
 		bodyText.TextColor3 = theme.text
-		boxStroke.Color = theme.accent
 		boxArt.ImageColor3 = theme.art
 		for _, bar in ipairs(arrowBars) do
 			bar.BackgroundColor3 = theme.arrow
@@ -2212,9 +2354,8 @@ local shopList = make("ScrollingFrame", { Size = UDim2.new(1, -36, 1, -136), Pos
 make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, shopList)
 
 local function pillButton(parent, label, size, position, filled)
-	local b = make("TextButton", { Size = size, Position = position, AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = filled and BLUSH or PILL, BackgroundTransparency = 0, AutoButtonColor = false, FontFace = F_BOLD, TextSize = 17, TextColor3 = filled and PLUM or INK, Text = label }, parent)
-	corner(b)
-	stroke(b, WOOD_EDGE, 2, 0)
+	local b = make("TextButton", { Size = size, Position = position, AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = filled and BLUSH or PILL, BackgroundTransparency = 0, AutoButtonColor = false, FontFace = F_ROUND, TextSize = 18, TextColor3 = INK_BROWN, Text = label }, parent)
+	recipe(b, filled and CANDY or PAPER_LIGHT, "round")
 	local s = make("UIScale", {}, b)
 	b.MouseEnter:Connect(function()
 		sfx("hover", 0.5)
@@ -2229,12 +2370,37 @@ local function pillButton(parent, label, size, position, filled)
 	return b
 end
 
+-- The round pink close button with a brown X, on the top-right corner of a panel
+local function closeX(panel, onClick)
+	local b = make("TextButton", { Name = "CloseX", Size = UDim2.fromOffset(40, 40), Position = UDim2.new(1, -8, 0, 8), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = CANDY, AutoButtonColor = false, FontFace = F_ROUND, TextSize = 22, TextColor3 = INK_BROWN, Text = "X", ZIndex = (panel.ZIndex or 1) + 5 }, panel)
+	recipe(b, CANDY, "round")
+	local sc = make("UIScale", {}, b)
+	b.MouseEnter:Connect(function()
+		sfx("hover", 0.5)
+		tween(sc, 0.15, { Scale = 1.08 })
+	end)
+	b.MouseLeave:Connect(function()
+		tween(sc, 0.15, { Scale = 1 })
+	end)
+	b.MouseButton1Down:Connect(function()
+		tween(sc, 0.1, { Scale = 0.92 })
+	end)
+	b.Activated:Connect(function()
+		sfx("click")
+		onClick()
+	end)
+	return b
+end
+
 local shopClose = pillButton(shopPanel, "Close", UDim2.fromOffset(140, 40), UDim2.new(0.5, 0, 1, -38), true)
 local function closeShop()
 	shopGui.Enabled = false
 	needMouse("shop", false)
 end
 shopClose.Activated:Connect(closeShop)
+pcall(closeX, shopPanel, function()
+	closeShop()
+end)
 shopDim.InputBegan:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 		closeShop()
@@ -2326,6 +2492,9 @@ runSection("Menus, leaderboard, NPC life, Mochi Catch", function()
 			make("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4) }, p.body)
 		end
 		local closeButton = pillButton(panel, "Close", UDim2.fromOffset(140, 40), UDim2.new(0.5, 0, 1, -36), true)
+		pcall(closeX, panel, function()
+			p.close()
+		end)
 		function p.close()
 			if not gui.Enabled then
 				return
@@ -3413,13 +3582,6 @@ runSection("Title screen", function()
 		petals[i] = { frame = p, x = math.random(), y = math.random() * 1.2 - 0.2, speed = 0.03 + math.random() * 0.04, sway = 0.015 + math.random() * 0.03, phase = math.random() * 6, spin = math.random(-90, 90) }
 	end
 
-	-- Art buttons: your own picture, or a grey placeholder box with its name on it
-	local function artButton(parent, key, placeholderName, size, position)
-		local b = artSlot(parent, key, placeholderName, { Size = size, Position = position, AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 20 }, "ImageButton")
-		corner(b, 18)
-		return b
-	end
-
 	-- Hand-made feel: buttons rest at a slight tilt, bob gently, lean in when hovered, squash when pressed
 	local wobblers = {}
 	local function wobbly(b, restTilt, phase)
@@ -3444,14 +3606,113 @@ runSection("Title screen", function()
 	local menuArea = box(titleRoot, { Size = UDim2.fromOffset(640, 380), Position = UDim2.fromScale(0.5, 0.7), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, ZIndex = 20 })
 	autoScale(menuArea)
 
-	startButton = artButton(menuArea, "startButton", "Start button", UDim2.fromOffset(300, 110), UDim2.new(0.5, 0, 0, 230))
+	-- START: your pink pill picture (ART.startButton) with the word "Start" as real text on top.
+	-- Without the picture: a pink rounded pill with the brown edge and white ring.
+	startButton = make("ImageButton", { Name = "StartButton", Size = UDim2.fromOffset(300, 100), Position = UDim2.new(0.5, 0, 0, 230), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = CANDY, BackgroundTransparency = 1, AutoButtonColor = false, ScaleType = Enum.ScaleType.Fit, ZIndex = 20 }, menuArea)
+	local startFallback = box(startButton, { Name = "Fallback", Size = UDim2.new(1, -24, 1, -24), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Visible = false, ZIndex = 20 })
+	recipe(startFallback, CANDY, "round")
+	text(startButton, { Name = "Words", Size = UDim2.fromScale(0.56, 0.42), Position = UDim2.fromScale(0.5, 0.47), AnchorPoint = Vector2.new(0.5, 0.5), FontFace = F_ROUND, TextColor3 = INK_BROWN, Text = "Start", ZIndex = 22 })
+	registerArt("startButton", function(url)
+		startButton.Image = url or ""
+		startFallback.Visible = url == nil
+	end)
 	wobbly(startButton, -2, 0)
-	soloCard = artButton(menuArea, "soloCard", "Play Alone card", UDim2.fromOffset(240, 314), UDim2.new(0.5, -140, 0.5, 0))
-	friendsCard = artButton(menuArea, "friendsCard", "With Friends card", UDim2.fromOffset(240, 314), UDim2.new(0.5, 140, 0.5, 0))
-	local soloW = wobbly(soloCard, -3, 1.3)
-	local friendsW = wobbly(friendsCard, 2.5, 2.4)
-	local backButton = make("TextButton", { Size = UDim2.fromOffset(110, 34), Position = UDim2.new(0.5, 0, 1, 14), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = PILL, BackgroundTransparency = PILL_T, AutoButtonColor = false, FontFace = F_BOLD, TextSize = 16, TextColor3 = INK, Text = "back", ZIndex = 20, Visible = false }, menuArea)
-	corner(backButton)
+
+	---------------------------------------------------------------------
+	-- The "By myself / With friends" choice screen. Only four things on it:
+	-- a pale pink wall with a darker band at the bottom, a thin wood rail on the
+	-- band's top edge, your logo at the top, and two hanging wood signs.
+	---------------------------------------------------------------------
+	local choiceScreen
+	local signs = {}
+	local ok, err = pcall(function()
+		choiceScreen = box(titleRoot, { Name = "ChoiceScreen", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex("#FFE3E1"), Visible = false, ZIndex = 40 })
+		local BAND_H, RAIL_H = 0.22, 0.017
+		box(choiceScreen, { Name = "Band", Size = UDim2.fromScale(1, BAND_H), Position = UDim2.fromScale(0, 1 - BAND_H), BackgroundColor3 = Color3.fromHex("#F2C9C9"), ZIndex = 41 })
+		box(choiceScreen, { Name = "Rail", Size = UDim2.fromScale(1, RAIL_H), Position = UDim2.fromScale(0, 1 - BAND_H), AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = WOOD, ZIndex = 42 })
+
+		-- your logo, top centre, kept at its own 2:1 shape (never stretched)
+		local choiceLogo = make("ImageLabel", { Name = "Logo", Size = UDim2.fromScale(0.5, 0.27), Position = UDim2.fromScale(0.5, 0.04), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = PAPER_LIGHT, BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit, ZIndex = 43 }, choiceScreen)
+		make("UIAspectRatioConstraint", { AspectRatio = 2, DominantAxis = Enum.DominantAxis.Height }, choiceLogo)
+		local logoWords = text(choiceLogo, { Size = UDim2.fromScale(0.8, 0.4), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), FontFace = F_ROUND, TextColor3 = INK_BROWN, Text = "Mochi Moon Café", Visible = false, ZIndex = 44 })
+		registerArt("logo", function(url)
+			choiceLogo.Image = url or ""
+			-- without the picture: a plain cream rounded frame with the brown edge
+			choiceLogo.BackgroundTransparency = url and 1 or 0
+			logoWords.Visible = url == nil
+			if url then
+				recipeOff(choiceLogo)
+			else
+				recipe(choiceLogo, PAPER_LIGHT, 22)
+			end
+		end)
+
+		-- the sign font (Config.FONTS.signs, your handwritten one)
+		local signFont = Font.fromEnum(Enum.Font.PatrickHand)
+		pcall(function()
+			local name = ReplicatedStorage:GetAttribute("MochiSignFont")
+			if name and Enum.Font[name] then
+				signFont = Font.fromEnum(Enum.Font[name])
+			end
+		end)
+
+		local function makeSign(words, x, tilt)
+			local sign = make("ImageButton", { Name = "Sign_" .. words, Size = UDim2.fromScale(0.3, 1), Position = UDim2.fromScale(x, 0.555), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = tilt, BackgroundColor3 = WOOD, BackgroundTransparency = 1, AutoButtonColor = false, ScaleType = Enum.ScaleType.Fit, ZIndex = 45 }, choiceScreen)
+			make("UIAspectRatioConstraint", { AspectRatio = 420 / 270, DominantAxis = Enum.DominantAxis.Width }, sign)
+			make("UISizeConstraint", { MaxSize = Vector2.new(470, 302) }, sign)
+			local scale = make("UIScale", { Scale = 1 }, sign)
+			local fallback = box(sign, { Name = "Fallback", Size = UDim2.fromScale(1, 1), BackgroundColor3 = PAPER, Visible = false, ZIndex = 45 })
+			recipe(fallback, PAPER, 18)
+			local label = text(sign, { Name = "Words", Size = UDim2.fromScale(0.74, 0.4), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), FontFace = signFont, TextColor3 = INK_BROWN, Text = words, ZIndex = 47 })
+			make("UITextSizeConstraint", { MaxTextSize = 72, MinTextSize = 14 }, label)
+			registerArt("signBoard", function(url)
+				sign.Image = url or ""
+				fallback.Visible = url == nil
+			end)
+
+			-- hover: lifts a tiny bit and grows a little. Press: shrinks a little.
+			local base = sign.Position
+			local hovering, pressing = false, false
+			local function settle()
+				local lift = hovering and -6 or 0
+				local size = pressing and 0.95 or (hovering and 1.05 or 1)
+				tween(sign, 0.14, { Position = base + UDim2.fromOffset(0, lift) }, Enum.EasingStyle.Quad)
+				tween(scale, 0.14, { Scale = size }, Enum.EasingStyle.Quad)
+			end
+			sign.MouseEnter:Connect(function()
+				hovering = true
+				sfx("hover", 0.5)
+				settle()
+			end)
+			sign.MouseLeave:Connect(function()
+				hovering, pressing = false, false
+				settle()
+			end)
+			sign.MouseButton1Down:Connect(function()
+				pressing = true
+				settle()
+			end)
+			sign.MouseButton1Up:Connect(function()
+				pressing = false
+				settle()
+			end)
+			sign.Activated:Connect(function()
+				sfx("click")
+			end)
+			signs[#signs + 1] = { sign = sign, scale = scale, base = base }
+			return sign
+		end
+		soloCard = makeSign("By myself", 0.3, -2.5)
+		friendsCard = makeSign("With friends", 0.7, 1.8)
+	end)
+	if ok then
+		print("[MochiMoon] choice screen built")
+	else
+		warn("[MochiMoon] FAILED: choice screen: " .. tostring(err))
+	end
+	-- (if the choice screen ever fails to build, these keep the rest of the screen working)
+	soloCard = soloCard or make("TextButton", { Visible = false, Text = "" }, menuArea)
+	friendsCard = friendsCard or make("TextButton", { Visible = false, Text = "" }, menuArea)
 
 	local menuState = "start"
 	local function showMenu(which)
@@ -3459,21 +3720,14 @@ runSection("Title screen", function()
 		local cardsOn = which == "mode"
 		startButton.Visible = not cardsOn
 		bunny.Visible = not cardsOn
-		backButton.Visible = cardsOn
-		soloCard.Visible = cardsOn
-		friendsCard.Visible = cardsOn
+		if choiceScreen then
+			choiceScreen.Visible = cardsOn
+		end
 		if cardsOn then
 			sfx("cardsIn")
-			for i, w in ipairs({ soloW, friendsW }) do
-				-- slide up from below with a little spin, one after the other
-				w.entering = true
-				w.button.Position = w.base + UDim2.fromOffset(0, 140)
-				w.button.Rotation = w.tilt + (i == 1 and -12 or 12)
-				task.delay((i - 1) * 0.12, function()
-					tween(w.button, 0.75, { Position = w.base, Rotation = w.tilt }, Enum.EasingStyle.Back).Completed:Connect(function()
-						w.entering = false
-					end)
-				end)
+			for _, s_ in ipairs(signs) do
+				s_.sign.Position = s_.base
+				s_.scale.Scale = 1
 			end
 		end
 	end
@@ -3697,9 +3951,6 @@ runSection("Title screen", function()
 	startButton.Activated:Connect(function()
 		showMenu("mode")
 	end)
-	backButton.Activated:Connect(function()
-		showMenu("start")
-	end)
 
 	-- Play Alone: straight into the café (your saved progress continues)
 	soloCard.Activated:Connect(function()
@@ -3731,6 +3982,229 @@ runSection("Title screen", function()
 		end)
 	end)
 
+end)
+
+---------------------------------------------------------------------
+-- The hotbar (your lobby snacks, the flashlight), hand-made to match the rest:
+-- cream slots with the brown edge and white ring; the one in your hand is pink.
+-- Keys 1-9 or a click/tap pick a slot, the same as Roblox's own hotbar did.
+---------------------------------------------------------------------
+runSection("Hotbar", function()
+	local hotbarGui = screen("MochiHotbar", 20)
+	local bar = box(hotbarGui, { Name = "Hotbar", Size = UDim2.fromOffset(0, 66), AutomaticSize = Enum.AutomaticSize.X, Position = UDim2.new(0.5, 0, 1, -18), AnchorPoint = Vector2.new(0.5, 1), BackgroundTransparency = 1, Visible = false })
+	autoScale(bar)
+	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 10), HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }, bar)
+
+	local order = {} -- tools, in the order you got them
+	local slots = {}
+	local allowed = next(hotbarBlocks) == nil
+	local backpack, character
+
+	local function inHand(tool)
+		return character ~= nil and tool.Parent == character
+	end
+
+	local function toggle(index)
+		local tool = order[index]
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if not tool or not humanoid then
+			return
+		end
+		if inHand(tool) then
+			humanoid:UnequipTools()
+		else
+			humanoid:EquipTool(tool)
+		end
+		sfx("click")
+	end
+
+	local function redraw()
+		for _, slot in ipairs(slots) do
+			slot:Destroy()
+		end
+		slots = {}
+		for i, tool in ipairs(order) do
+			if i > 9 then
+				break
+			end
+			local selected = inHand(tool)
+			local slot = make("TextButton", { Name = "Slot" .. i, Size = UDim2.fromOffset(62, 62), BackgroundColor3 = selected and CANDY or PAPER_LIGHT, AutoButtonColor = false, Text = "", LayoutOrder = i, ZIndex = 2 }, bar)
+			recipe(slot, selected and CANDY or PAPER_LIGHT, 14)
+			text(slot, { Name = "Number", Size = UDim2.fromOffset(16, 16), Position = UDim2.fromOffset(6, 4), TextScaled = false, TextSize = 14, FontFace = F_ROUND, TextColor3 = INK_BROWN, TextXAlignment = Enum.TextXAlignment.Left, Text = tostring(i), ZIndex = 4 })
+			if tool.TextureId ~= "" then
+				make("ImageLabel", { Size = UDim2.fromScale(0.66, 0.66), Position = UDim2.fromScale(0.5, 0.55), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Image = tool.TextureId, ScaleType = Enum.ScaleType.Fit, ZIndex = 3 }, slot)
+			else
+				local name = text(slot, { Name = "ItemName", Size = UDim2.new(1, -10, 0.56, 0), Position = UDim2.new(0.5, 0, 0.6, 0), AnchorPoint = Vector2.new(0.5, 0.5), FontFace = F_ROUND, TextColor3 = INK_BROWN, TextWrapped = true, Text = tool.Name, ZIndex = 3 })
+				make("UITextSizeConstraint", { MaxTextSize = 15, MinTextSize = 8 }, name)
+			end
+			local sc = make("UIScale", {}, slot)
+			slot.MouseEnter:Connect(function()
+				tween(sc, 0.12, { Scale = 1.06 })
+			end)
+			slot.MouseLeave:Connect(function()
+				tween(sc, 0.12, { Scale = 1 })
+			end)
+			slot.Activated:Connect(function()
+				toggle(i)
+			end)
+			slots[i] = slot
+		end
+		bar.Visible = allowed and #order > 0
+	end
+
+	local function sync()
+		-- keep tools you still have (in the same order), then add new ones at the end
+		local have = {}
+		for _, holder in ipairs({ backpack, character }) do
+			if holder then
+				for _, child in ipairs(holder:GetChildren()) do
+					if child:IsA("Tool") then
+						have[child] = true
+					end
+				end
+			end
+		end
+		local kept = {}
+		for _, tool in ipairs(order) do
+			if have[tool] then
+				table.insert(kept, tool)
+				have[tool] = nil
+			end
+		end
+		for tool in pairs(have) do
+			table.insert(kept, tool)
+		end
+		order = kept
+		redraw()
+	end
+
+	local watching = {}
+	local function watch(holder)
+		if not holder then
+			return
+		end
+		table.insert(watching, holder.ChildAdded:Connect(function()
+			task.defer(sync)
+		end))
+		table.insert(watching, holder.ChildRemoved:Connect(function()
+			task.defer(sync)
+		end))
+	end
+	local function hookUp()
+		for _, c in ipairs(watching) do
+			c:Disconnect()
+		end
+		watching = {}
+		backpack = player:FindFirstChildOfClass("Backpack")
+		character = player.Character
+		watch(backpack)
+		watch(character)
+		sync()
+	end
+	player.CharacterAdded:Connect(function()
+		task.wait(0.2) -- the new Backpack arrives with the new body
+		hookUp()
+	end)
+	player.ChildAdded:Connect(function(child)
+		if child:IsA("Backpack") then
+			hookUp()
+		end
+	end)
+	hookUp()
+
+	local KEYS = { Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three, Enum.KeyCode.Four, Enum.KeyCode.Five, Enum.KeyCode.Six, Enum.KeyCode.Seven, Enum.KeyCode.Eight, Enum.KeyCode.Nine }
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if processed or not allowed then
+			return
+		end
+		for i, key in ipairs(KEYS) do
+			if input.KeyCode == key then
+				toggle(i)
+				return
+			end
+		end
+	end)
+
+	-- hide Roblox's own hotbar for good; ours shows and hides instead
+	local ok = pcall(function()
+		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
+	end)
+	if not ok then
+		warn("[MochiMoon] Could not hide Roblox's own hotbar")
+	end
+	customHotbar = function(show)
+		allowed = show
+		bar.Visible = allowed and #order > 0
+	end
+	print("[MochiMoon] Hotbar built (" .. #order .. " items)")
+end)
+
+---------------------------------------------------------------------
+-- The moon cursor (Config.lua > ART.mouseIcon, 128 x 128).
+-- UserInputService.MouseIcon is set to it. Roblox draws MouseIcon at the
+-- picture's full size (128 px is huge), so the moon is also drawn here at a
+-- normal cursor size, on every screen, and in the middle when first person
+-- locks the mouse. The Roblox menu (Esc) gets the normal cursor back.
+---------------------------------------------------------------------
+runSection("Moon cursor", function()
+	local GuiService = game:GetService("GuiService")
+	local CURSOR_SIZE = 32
+	local cursorGui = screen("MochiCursor", 1000)
+	local moonCursor = make("ImageLabel", { Name = "MoonCursor", Size = UDim2.fromOffset(CURSOR_SIZE, CURSOR_SIZE), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Active = false, Visible = false, ScaleType = Enum.ScaleType.Fit, ZIndex = 10 }, cursorGui)
+	local url = nil
+	local menuOpen = false
+	pcall(function()
+		GuiService.MenuOpened:Connect(function()
+			menuOpen = true
+		end)
+		GuiService.MenuClosed:Connect(function()
+			menuOpen = false
+		end)
+	end)
+	registerArt("mouseIcon", function(u)
+		url = u
+		moonCursor.Image = u or ""
+		local ok = pcall(function()
+			UserInputService.MouseIcon = u or ""
+		end)
+		if u and ok then
+			print("[MochiMoon] Moon cursor on (UserInputService.MouseIcon set, drawn " .. CURSOR_SIZE .. " px)")
+		end
+	end)
+	local function usingMouse()
+		local last = UserInputService:GetLastInputType()
+		if last == Enum.UserInputType.Touch or string.sub(last.Name, 1, 7) == "Gamepad" then
+			return false
+		end
+		return UserInputService.MouseEnabled
+	end
+	local shownLast = nil
+	local connection
+	connection = RunService.RenderStepped:Connect(function()
+		local ok = pcall(function()
+			local on = url ~= nil and not menuOpen and usingMouse()
+			if on ~= shownLast then
+				shownLast = on
+				-- while our small moon shows, the big system one is hidden;
+				-- when it doesn't (Esc menu), the plain cursor comes back, not a 128 px moon
+				UserInputService.MouseIcon = on and url or ""
+				UserInputService.MouseIconEnabled = not on
+				moonCursor.Visible = on
+			end
+			if on then
+				local at = UserInputService:GetMouseLocation()
+				moonCursor.Position = UDim2.fromOffset(at.X, at.Y)
+			end
+		end)
+		if not ok then
+			connection:Disconnect()
+			moonCursor.Visible = false
+			pcall(function()
+				UserInputService.MouseIconEnabled = true
+			end)
+			warn("[MochiMoon] Moon cursor stopped; using the normal cursor")
+		end
+	end)
 end)
 
 ---------------------------------------------------------------------

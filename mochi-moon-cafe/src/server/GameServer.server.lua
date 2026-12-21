@@ -123,9 +123,13 @@ do
 	local art = Instance.new("Folder")
 	art.Name = "MochiArt"
 	for key, id in pairs(Config.ART) do
-		art:SetAttribute(key, id)
+		-- "rbxassetid://123" and "123" both work: only the number is shared
+		local number = tostring(id or ""):match("%d+") or ""
+		art:SetAttribute(key, number)
 	end
 	art.Parent = ReplicatedStorage
+	-- the handwritten sign font (Config.FONTS.signs), for the two choice signs on the screen
+	ReplicatedStorage:SetAttribute("MochiSignFont", Config.FONTS and Config.FONTS.signs or "PatrickHand")
 end
 
 ---------------------------------------------------------------------

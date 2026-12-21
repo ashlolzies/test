@@ -1070,6 +1070,7 @@ local Build = (function()
 			PixelsPerStud = 50,
 			LightInfluence = 1,
 		}, part)
+		imageId = imageId and tostring(imageId):match("%d+") or nil -- "rbxassetid://123" or "123"
 		if imageId and imageId ~= "" then
 			Build.make("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = "rbxassetid://" .. imageId, ScaleType = Enum.ScaleType.Crop }, gui)
 		else
@@ -5124,11 +5125,12 @@ local Config = (function()
 	-- (Size = what to draw your picture at.)
 	---------------------------------------------------------------------
 	Config.ART = {
-		-- Title screen
-		logo = "", -- "Mochi Moon logo"          1200 x 600, transparent background
-		startButton = "", -- "Start button"      600 x 200, transparent background
-		soloCard = "", -- "Play Alone card"      480 x 600
-		friendsCard = "", -- "With Friends card" 480 x 600
+		-- Your uploaded pictures. Write them as "rbxassetid://NUMBER" (a bare number works too).
+		-- Title screen and the "By myself / With friends" choice screen
+		logo = "rbxassetid://114357067971807", -- title logo                1200 x 600
+		startButton = "rbxassetid://94240330374565", -- pink pill button    600 x 200 (empty: the word "Start" is real text on top)
+		signBoard = "rbxassetid://127954087507588", -- empty wood sign      420 x 270 (the words are real text on top)
+		mouseIcon = "rbxassetid://106541236673204", -- pink moon cursor     128 x 128 (drawn small, like a normal cursor)
 
 		-- Lobby
 		miloPoster = "", -- "Milo poster photo"          400 x 500 (photo on the MISSING poster)
@@ -5143,9 +5145,9 @@ local Config = (function()
 		readPhoto = "", -- "Photo" you pick up and look at (escape room polaroid)  600 x 600
 
 		-- Screens
-		dialogueBox = "", -- "Dialogue box"   600 x 200 PNG. It stretches like a 9-slice: keep the
-		--                    outer 48 px on every side for the corners and edges, and keep the
-		--                    middle plain (that part stretches). Leave room for text inside.
+		dialogueBox = "rbxassetid://101717728193258", -- cream dialogue box  600 x 200, empty. Stretches like a
+		--                    9-slice: the outer 48 px on every side stay sharp, the middle stretches.
+		nameTab = "rbxassetid://85951168877502", -- pink name tab           240 x 72, empty (the name is real text on top)
 		endingCard = "", -- "Ending picture"  1600 x 900 (16:9), the big picture on the ending card
 	}
 
@@ -5264,9 +5266,13 @@ do
 	local art = Instance.new("Folder")
 	art.Name = "MochiArt"
 	for key, id in pairs(Config.ART) do
-		art:SetAttribute(key, id)
+		-- "rbxassetid://123" and "123" both work: only the number is shared
+		local number = tostring(id or ""):match("%d+") or ""
+		art:SetAttribute(key, number)
 	end
 	art.Parent = ReplicatedStorage
+	-- the handwritten sign font (Config.FONTS.signs), for the two choice signs on the screen
+	ReplicatedStorage:SetAttribute("MochiSignFont", Config.FONTS and Config.FONTS.signs or "PatrickHand")
 end
 
 ---------------------------------------------------------------------

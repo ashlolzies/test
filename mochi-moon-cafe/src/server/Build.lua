@@ -445,6 +445,7 @@ function Build.artSurface(part, face, imageId, label, style)
 		PixelsPerStud = 50,
 		LightInfluence = 1,
 	}, part)
+	imageId = imageId and tostring(imageId):match("%d+") or nil -- "rbxassetid://123" or "123"
 	if imageId and imageId ~= "" then
 		Build.make("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = "rbxassetid://" .. imageId, ScaleType = Enum.ScaleType.Crop }, gui)
 	else
