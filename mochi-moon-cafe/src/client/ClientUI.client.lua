@@ -1158,6 +1158,18 @@ runSection("Hands: reading, koi food, eating", function()
 			end
 		end
 		r.paper.CFrame = r.base * X
+		-- fortune slips come up folded and open on the way to your face
+		-- (the bottom edge stays in your fingers, the top unfolds upward)
+		if r.fold then
+			local open = 1
+			if r.phase == "up" then
+				open = math.clamp((t - 0.55) / 0.5, 0, 1)
+				open = open * open * (3 - 2 * open)
+			end
+			local hNow = r.h * (0.3 + 0.7 * open)
+			r.paper.Size = Vector3.new(r.w, hNow, 0.02 + (1 - open) * 0.04)
+			r.paper.CFrame = r.base * X * CFrame.new(0, -(r.h - hNow) / 2, 0)
+		end
 		local R = X * r.gripR
 		if r.phase == "up" and t < 0.45 then
 			R = lerpTo(Hands.REST_R, TABLE_X * r.gripR, t / 0.45)
@@ -1172,7 +1184,7 @@ runSection("Hands: reading, koi food, eating", function()
 		Hands.prepare()
 		clearHolder()
 		local paper, w, h = buildPaper(info)
-		reading = { phase = "up", start = os.clock(), paper = paper, gripR = gripFor(w, h, 1), gripL = gripFor(w, h, -1), L = Hands.REST_L, auto = info.auto or 30, base = camera.CFrame }
+		reading = { phase = "up", start = os.clock(), paper = paper, w = w, h = h, fold = info.kind == "fortune", gripR = gripFor(w, h, 1), gripL = gripFor(w, h, -1), L = Hands.REST_L, auto = info.auto or 30, base = camera.CFrame }
 		holder.Parent = camera
 		sfx("paper")
 		Hands.custom = function(dt, base)
@@ -2837,10 +2849,27 @@ runSection("Menus, leaderboard, NPC life, Mochi Catch", function()
 			addPerson(child)
 		end)
 
+		-- Adds a small bend on top of the joint's animation for this frame.
+		-- If nothing reset the joint since last frame (no animation playing on it),
+		-- it starts from last frame's base, so bends never pile up and twist an arm out.
+		local frame = 0
+		local stamp, baseOf, lastSet = {}, {}, {}
 		local function layer(m, extra)
-			if m then
-				m.Transform = m.Transform * extra
+			if not m then
+				return
 			end
+			local cur = m.Transform
+			local base
+			if stamp[m] == frame then
+				base = cur -- a second bend on the same joint this frame
+			else
+				base = (lastSet[m] and cur == lastSet[m]) and baseOf[m] or cur
+				baseOf[m] = base
+				stamp[m] = frame
+			end
+			local new = base * extra
+			lastSet[m] = new
+			m.Transform = new
 		end
 		local function showMouth(folder, visible)
 			if folder then
@@ -2853,6 +2882,7 @@ runSection("Menus, leaderboard, NPC life, Mochi Catch", function()
 		end
 
 		RunService.Stepped:Connect(function(_, dt)
+			frame += 1
 			local t = os.clock()
 			local myRoot = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 			for _, p in ipairs(people) do
@@ -2877,11 +2907,11 @@ runSection("Menus, leaderboard, NPC life, Mochi Catch", function()
 						end
 						layer(p.waist, A(r(6), 0, 0))
 					elseif p.action == "feed" then
-						local k = (s % 3.2) / 3.2
-						local throw = k < 0.25 and math.sin(k / 0.25 * math.pi) or 0
-						layer(p.lShoulder, A(r(-40), 0, 0))
-						layer(p.lElbow, A(r(-50), 0, 0))
-						layer(p.rShoulder, A(r(-30 - throw * 60), 0, r(-throw * 10)))
+						-- arms rest at the sides; every few seconds one small toss of food
+						local k = (s % 6) / 6
+						local throw = k < 0.18 and math.sin(k / 0.18 * math.pi) or 0
+						layer(p.rShoulder, A(r(-throw * 70), 0, r(-throw * 8)))
+						layer(p.rElbow, A(r(-throw * 30), 0, 0))
 					elseif p.action == "ring" then
 						local ringAt = p.model:GetAttribute("RingAt") or 0
 						local since = workspace:GetServerTimeNow() - ringAt
@@ -2907,9 +2937,10 @@ runSection("Menus, leaderboard, NPC life, Mochi Catch", function()
 						end
 					elseif p.action == "jar" then
 						p.wave += ((near and 1 or 0) - p.wave) * (1 - math.exp(-dt * 5))
-						layer(p.lShoulder, A(r(-55), 0, r(10)))
-						layer(p.lElbow, A(r(-40), 0, 0))
-						layer(p.rShoulder, A(r(-55 - p.wave * 110), 0, r(p.wave * math.sin(s * 9) * 22)))
+						-- the jar is held low in one arm; the other arm waves when you come close
+						layer(p.lShoulder, A(r(-25), 0, r(6)))
+						layer(p.lElbow, A(r(-45), 0, 0))
+						layer(p.rShoulder, A(r(-p.wave * 150), 0, r(p.wave * math.sin(s * 9) * 22)))
 					elseif p.action == "carry" then
 						layer(p.rShoulder, A(r(-70), 0, r(8)))
 						layer(p.lShoulder, A(r(-70), 0, r(-8)))
@@ -2923,12 +2954,8 @@ runSection("Menus, leaderboard, NPC life, Mochi Catch", function()
 						layer(p.lElbow, A(r(-30), 0, 0))
 						layer(p.waist, A(r(6), r(math.sin(s * 1.3) * 6), 0))
 					elseif p.action == "lean" then
-						-- leaning on the arcade machine: elbow up on the cabinet, weight on one side
-						layer(p.waist, A(r(2), r(-6), r(9 + math.sin(s * 0.8) * 1.5)))
-						layer(p.lShoulder, A(r(-10), 0, r(-62)))
-						layer(p.lElbow, A(r(-70), 0, 0))
-						layer(p.rShoulder, A(r(-6), 0, r(4)))
-						layer(p.rElbow, A(r(-20 - math.max(0, math.sin(s * 0.5)) * 30), 0, 0))
+						-- standing by the arcade, relaxed: arms at the sides, a slow weight shift
+						layer(p.waist, A(0, 0, r(math.sin(s * 0.6) * 1.5)))
 					end
 					-- Fumiko's smile: on when you come close, and it stays a moment too long after
 					if p.smile then

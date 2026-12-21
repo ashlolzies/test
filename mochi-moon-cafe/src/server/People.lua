@@ -58,14 +58,25 @@ end
 -- Hair (all relative to the head size, so it fits any head)
 ---------------------------------------------------------------------
 
+-- The size of the head you SEE. Every NPC has a classic Roblox head: its part is
+-- 2 wide but the round head mesh is only about 1.25 x the part's height each way.
+-- (Using the part size made hair and hats twice too wide: flat discs and spikes.)
+local function headSize(head)
+	if head:GetAttribute("ClassicHead") then
+		local k = head.Size.Y * 1.2
+		return V(k, k, k)
+	end
+	return head.Size
+end
+
 local function hairCap(model, head, color)
-	local h = head.Size
+	local h = headSize(head)
 	blob(model, head, "Hair", V(h.X * 1.1, h.Y * 0.72, h.Z * 1.12), CF(0, h.Y * 0.22, h.Z * 0.1), color)
 end
 
 local HAIR = {
 	lowBun = function(model, head, color, accent)
-		local h = head.Size
+		local h = headSize(head)
 		hairCap(model, head, color)
 		blob(model, head, "Fringe", V(h.X * 0.98, h.Y * 0.26, h.Z * 0.32), CF(0, h.Y * 0.4, -h.Z * 0.34) * A(rad(-12), 0, rad(3)), color)
 		blob(model, head, "Bun", V(h.X * 0.5, h.Y * 0.46, h.Z * 0.42), CF(0, -h.Y * 0.12, h.Z * 0.6), color)
@@ -78,25 +89,25 @@ local HAIR = {
 		end
 	end,
 	topBun = function(model, head, color)
-		local h = head.Size
+		local h = headSize(head)
 		hairCap(model, head, color)
 		blob(model, head, "Fringe", V(h.X * 0.96, h.Y * 0.22, h.Z * 0.3), CF(0, h.Y * 0.42, -h.Z * 0.34) * A(rad(-14), 0, 0), color)
 		blob(model, head, "Bun", V(h.X * 0.5, h.Y * 0.42, h.Z * 0.5), CF(0, h.Y * 0.62, h.Z * 0.1), color)
 	end,
 	messy = function(model, head, color)
-		local h = head.Size
+		local h = headSize(head)
 		hairCap(model, head, color)
 		for i, t in ipairs({ { -0.28, 0.5, -0.32, 25, 10 }, { 0.05, 0.56, -0.36, -15, -8 }, { 0.3, 0.48, -0.28, 10, -20 }, { -0.1, 0.62, 0.05, 30, 15 }, { 0.22, 0.58, 0.2, -25, 5 } }) do
 			blob(model, head, "Tuft" .. i, V(h.X * 0.34, h.Y * 0.24, h.Z * 0.42), CF(h.X * t[1], h.Y * t[2], h.Z * t[3]) * A(rad(t[4]), rad(t[5] * 2), rad(t[5])), color)
 		end
 	end,
 	short = function(model, head, color)
-		local h = head.Size
+		local h = headSize(head)
 		blob(model, head, "Hair", V(h.X * 1.08, h.Y * 0.6, h.Z * 1.08), CF(0, h.Y * 0.28, h.Z * 0.08), color)
 		blob(model, head, "Sides", V(h.X * 1.06, h.Y * 0.36, h.Z * 0.7), CF(0, h.Y * 0.06, h.Z * 0.22), color)
 	end,
 	ponytail = function(model, head, color)
-		local h = head.Size
+		local h = headSize(head)
 		hairCap(model, head, color)
 		blob(model, head, "Fringe", V(h.X * 0.98, h.Y * 0.24, h.Z * 0.3), CF(h.X * 0.06, h.Y * 0.4, -h.Z * 0.34) * A(rad(-10), 0, rad(-6)), color)
 		blob(model, head, "Tie", V(h.X * 0.26, h.Y * 0.24, h.Z * 0.24), CF(0, h.Y * 0.08, h.Z * 0.6), Color3.fromRGB(240, 200, 120))
@@ -355,7 +366,7 @@ end
 PIECES.headband = function(model, look)
 	local head = part(model, "Head")
 	if head then
-		local h = head.Size
+		local h = headSize(head)
 		attach(model, head, "Headband", V(h.X * 1.1, h.Y * 0.16, h.Z * 1.12), CF(0, h.Y * 0.3, 0.02), look.headband, M.SmoothPlastic)
 	end
 end
@@ -363,7 +374,7 @@ end
 PIECES.fishingCap = function(model, look) -- pushed back on the head
 	local head = part(model, "Head")
 	if head then
-		local h = head.Size
+		local h = headSize(head)
 		local tilt = CF(0, h.Y * 0.48, h.Z * 0.12) * A(rad(-20), 0, rad(-4))
 		blob(model, head, "CapCrown", V(h.X * 1.08, h.Y * 0.42, h.Z * 1.08), tilt, look.cap, M.SmoothPlastic)
 		attach(model, head, "CapBrim", V(h.X * 0.82, 0.07, h.Z * 0.5), tilt * CF(0, -h.Y * 0.08, -h.Z * 0.6) * A(rad(-8), 0, 0), look.cap:Lerp(Color3.new(0, 0, 0), 0.12), M.SmoothPlastic)
@@ -373,7 +384,7 @@ end
 PIECES.deliveryCap = function(model, look)
 	local head = part(model, "Head")
 	if head then
-		local h = head.Size
+		local h = headSize(head)
 		blob(model, head, "CapCrown", V(h.X * 1.08, h.Y * 0.45, h.Z * 1.08), CF(0, h.Y * 0.45, 0.02), look.cap, M.SmoothPlastic)
 		attach(model, head, "CapBrim", V(h.X * 0.85, 0.07, h.Z * 0.5), CF(0, h.Y * 0.3, -h.Z * 0.62), look.cap, M.SmoothPlastic)
 	end
@@ -395,7 +406,7 @@ local PROPS = {
 		attach(model, hand, "Jar", V(0.9, 0.9, 0.9), CF(0, -0.35, -0.5) * A(0, 0, rad(90)), Color3.fromRGB(225, 238, 240), M.Glass, Enum.PartType.Cylinder)
 	end,
 	foodBag = function(model, hand)
-		attach(model, hand, "FoodBag", V(0.6, 0.8, 0.4), CF(0, -0.45, 0), Color3.fromRGB(240, 215, 165), M.SmoothPlastic)
+		attach(model, hand, "FoodBag", V(0.42, 0.55, 0.28), CF(0, -0.38, 0), Color3.fromRGB(240, 215, 165), M.SmoothPlastic) -- a small paper bag
 	end,
 	duster = function(model, hand)
 		attach(model, hand, "DusterHandle", V(0.12, 1.2, 0.12), CF(0, -0.4, -0.2), Color3.fromRGB(150, 104, 74), M.Wood)
@@ -446,7 +457,13 @@ local function classicHead(model, skin)
 				child.Parent = newHead
 			end
 		end
-		for _, d in ipairs(model:GetDescendants()) do
+		-- point every joint at the new head: the ones in the body AND the neck,
+		-- which now lives inside the new head
+		local joints = model:GetDescendants()
+		for _, d in ipairs(newHead:GetDescendants()) do
+			table.insert(joints, d)
+		end
+		for _, d in ipairs(joints) do
 			if d:IsA("JointInstance") then
 				if d.Part0 == old then
 					d.Part0 = newHead
@@ -467,8 +484,22 @@ local function classicHead(model, skin)
 			Instance.new("Decal", newHead).Texture = faceTexture
 			newHead:FindFirstChildOfClass("Decal").Name = "face"
 		end
+		newHead:SetAttribute("ClassicHead", true)
 		newHead.Parent = model
 		old:Destroy()
+		-- if no joint holds the head now, weld it on so it can never fall off
+		local held = false
+		for _, d in ipairs(model:GetDescendants()) do
+			if (d:IsA("JointInstance") or d:IsA("WeldConstraint")) and (d.Part0 == newHead or d.Part1 == newHead) and (d.Part0 and d.Part1) then
+				held = true
+			end
+		end
+		local torso = model:FindFirstChild("UpperTorso")
+		if not held and torso then
+			Instance.new("WeldConstraint", newHead).Part0 = newHead
+			newHead:FindFirstChildOfClass("WeldConstraint").Part1 = torso
+			warn("[MochiMoon] " .. model.Name .. "'s neck joint was missing: head welded on instead")
+		end
 		return newHead
 	end)
 	if ok and result then
@@ -549,8 +580,29 @@ function People.spawn(parent, spec)
 	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
 	humanoid.WalkSpeed = 7
+	-- never fall apart: no "died" state, joints never break
+	pcall(function()
+		humanoid.RequiresNeck = false
+		humanoid.BreakJointsOnDeath = false
+		humanoid:SetStateEnabled(Enum.HumanoidStateType.Dead, false)
+	end)
 	local root = model:FindFirstChild("HumanoidRootPart")
 	local head = classicHead(model, skin)
+
+	-- Find the real floor under their spot (a raycast straight down), so the feet
+	-- stand ON it: not sunk into it, not floating.
+	local ground = spec.ground
+	pcall(function()
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = { model }
+		params.RespectCanCollide = true
+		local hit = workspace:Raycast(spec.ground + V(0, 3, 0), V(0, -20, 0), params)
+		if hit then
+			ground = V(spec.ground.X, hit.Position.Y, spec.ground.Z)
+		end
+	end)
+	spec.ground = ground
 
 	-- Stand exactly on the floor: measure where the feet really are, then move the whole body
 	model:PivotTo(CFrame.lookAt(spec.ground + V(0, 5, 0), V(spec.facing.X, spec.ground.Y + 5, spec.facing.Z)))
@@ -562,6 +614,7 @@ function People.spawn(parent, spec)
 	end
 	if lowest < math.huge then
 		model:PivotTo(model:GetPivot() + V(0, spec.ground.Y - lowest, 0))
+		print(string.format("[MochiMoon] %s placed: feet on the floor at %.2f", tostring(spec.name), spec.ground.Y))
 		-- the Humanoid needs to know its leg length too (for walking people)
 		humanoid.HipHeight = (root.Position.Y - root.Size.Y / 2) - spec.ground.Y
 	end

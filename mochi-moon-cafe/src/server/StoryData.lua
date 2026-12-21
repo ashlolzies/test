@@ -409,10 +409,12 @@ StoryData.Inspect = {
 -- Lobby: notice board, fortunes, shop
 ---------------------------------------------------------------------
 
+-- The one info board in front of the spawn (four flyers, left to right)
 StoryData.Notices = {
-	{ title = "NOW HIRING", body = "Mochi Moon Café\nfriendly barista wanted\nevenings only\nask for Theo" },
-	{ title = "LANTERN FESTIVAL", body = "every night this week\nfollow the lights\ndown Sakura Street" },
+	{ title = "HELP WANTED", body = "Mochi Moon Café\nfriendly barista wanted\nevenings only\nno family nearby preferred\nask for Theo" },
 	{ title = "MISSING", body = "Milo Arai, 19\nlast seen leaving work\non Sakura Street\nplease call if seen" },
+	{ title = "LOST CAT", body = "ginger, very friendly\nanswers to Biscuit\nreward: free taiyaki" },
+	{ title = "LANTERN FESTIVAL", body = "every night this week\nfollow the lights\ndown Sakura Street" },
 }
 
 -- Madame Lune's fortune slips. Mostly cute. The three marked odd = true are
@@ -466,7 +468,16 @@ StoryData.LobbyPeople = {
 	madame = {
 		name = "Madame Lune", -- the fortune teller in the tent by the shrine path
 		talk = {
-			{ { speaker = "Madame Lune", text = "The cards like you. That is rarer than you would think." } },
+			{ -- DRAFT
+				{ speaker = "Madame Lune", text = "Ah. Sit, sit. Well... stand. The stool is mine." },
+				{ speaker = "Madame Lune", text = "One fortune a day, from the rack. Take one when your hands feel lucky." },
+			},
+			{ -- DRAFT
+				{ speaker = "Madame Lune", text = "The cards like you. That is rarer than you would think." },
+			},
+			{ -- DRAFT
+				{ speaker = "Madame Lune", text = "Someone keeps asking me about you. I told him the cards are private." },
+			},
 		},
 	},
 	walkerA = {

@@ -479,13 +479,15 @@ for _, snack in ipairs(LobbyWorld.snacks or {}) do
 	end)
 end
 
--- One free fortune a day at Madame Lune's tent. The paper comes up in your hands.
+-- One free fortune a day from the slip rack at Madame Lune's tent.
+-- Your hands pick the slip up, unfold it and bring it up to read.
 onPrompt(LobbyWorld.fortunePrompt, "fortunePrompt", function(player)
 	local profile = profiles[player]
 	if not profile then
 		return
 	end
 	local day = math.floor(os.time() / 86400)
+	print("[MochiMoon] Fortune rack: " .. player.Name .. (profile.fortuneDay == day and " already took today's fortune" or " takes a fortune"))
 	if profile.fortuneDay == day then
 		lobbyTalk(player, {
 			{ speaker = "Madame Lune", text = "One fortune a day, dear. The cards need their sleep. Come back tomorrow." },
@@ -502,22 +504,12 @@ onPrompt(LobbyWorld.fortunePrompt, "fortunePrompt", function(player)
 	print("[MochiMoon] Fortune for " .. player.Name .. ": " .. pick.text .. (pick.odd and " (one of the strange ones)" or ""))
 	lobbyTalk(player, {
 		{ speaker = "Madame Lune", text = "Pick a slip, any slip. No peeking first." },
-		{ text = "You take a paper slip from the rack and unfold it.", read = { kind = "fortune", title = pick.title, body = pick.text } },
+		{ text = "You take a folded slip from the rack and open it.", read = { kind = "fortune", title = pick.title, body = pick.text } },
 		{ speaker = "Madame Lune", text = pick.odd and "...Hm. Keep that one somewhere safe." or "Lovely. Keep it in your pocket." },
 	})
 	saveProfile(player)
 end)
 
-do
-	onPrompt(LobbyWorld.flyerPrompt, "flyerPrompt", function(player)
-		local lines = {}
-		for _, flyer in ipairs(LobbyWorld.flyers) do
-			table.insert(lines, { text = "You peel a flyer off the board.", read = { kind = "flyer", title = flyer.title, body = flyer.body } })
-		end
-		table.insert(lines, { speaker = "You", text = "(Two of them mention the café. That has to be a coincidence.)" })
-		lobbyTalk(player, lines)
-	end)
-end
 
 local bellBusy = false
 local function swingBell()
@@ -571,7 +563,7 @@ onPrompt(LobbyWorld.noticePrompt, "noticePrompt", function(player)
 	local lines = {}
 	for _, notice in ipairs(StoryData.Notices) do
 		local body = string.gsub(notice.body, "\n", " ")
-		table.insert(lines, { speaker = "Note", text = notice.title .. ": " .. body, read = { kind = (notice.title == "MISSING") and "flyer" or "note", title = notice.title, body = body } })
+		table.insert(lines, { speaker = "Note", text = notice.title .. ": " .. body, read = { kind = (notice.title == "MISSING" or notice.title == "LOST CAT") and "flyer" or "note", title = notice.title, body = body } })
 	end
 	table.insert(lines, { speaker = "You", text = "(The missing poster is new. The tape is still shiny.)" })
 	lobbyTalk(player, lines)

@@ -210,7 +210,7 @@ function Build.paperLantern(parent, position, color)
 	Build.cylinder(lantern, "Cap", 0.3, 1.2, position + Vector3.new(0, 1.1, 0), Color3.fromRGB(40, 30, 30), M.Wood)
 	local body = Build.ball(lantern, "Body", 2, position + Vector3.new(0, 0.1, 0), color or Color3.fromRGB(235, 70, 70), M.Neon, { CanCollide = false, Transparency = 0.1 })
 	Build.cylinder(lantern, "Bottom", 0.3, 1.2, position + Vector3.new(0, -1.1, 0), Color3.fromRGB(40, 30, 30), M.Wood)
-	Build.light(body, 0.9, 14, Color3.fromRGB(255, 170, 130))
+	Build.light(body, 1, 16, Color3.fromRGB(255, 218, 186)) -- warm white, so the grey paths stay grey at night
 	return lantern
 end
 
@@ -227,7 +227,7 @@ function Build.stoneLantern(parent, ground)
 	Build.part(lantern, "Platform", Vector3.new(2.4, 0.4, 2.4), up(3.2), stone, M.Slate)
 	-- the firebox: a warm paper box between four little stone posts
 	local paper = Build.part(lantern, "PaperBox", Vector3.new(1.4, 1.4, 1.4), up(4.1), Color3.fromRGB(255, 226, 186), M.SmoothPlastic, { CastShadow = false })
-	Build.light(paper, 0.9, 14, Color3.fromRGB(255, 196, 140))
+	Build.light(paper, 1, 16, Color3.fromRGB(255, 222, 192))
 	for _, x in ipairs({ -0.85, 0.85 }) do
 		for _, z in ipairs({ -0.85, 0.85 }) do
 			Build.part(lantern, "Corner", Vector3.new(0.35, 1.4, 0.35), up(4.1) + Vector3.new(x, 0, z), stone, M.Slate)
@@ -279,6 +279,7 @@ function Build.chair(parent, cf, color)
 			Build.part(chair, "Leg", Vector3.new(0.22, 1.7, 0.22), cf * CFrame.new(x, 0.85, z), gold, M.Metal)
 		end
 	end
+	print(string.format("[MochiMoon] Seat check (chair in %s): floor %.2f, seat top %.2f", parent and parent.Name or "?", cf.Position.Y, seat.Position.Y + seat.Size.Y / 2))
 	return chair, seat
 end
 

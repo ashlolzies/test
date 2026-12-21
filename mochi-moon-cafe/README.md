@@ -73,11 +73,16 @@ When you press Play:
 ```
 [MochiMoon] Remotes ready
 [MochiMoon] Path check (main street): ground top 0.00, path top 0.25   (one line per path)
+[MochiMoon] Info board built 19 studs in front of the spawn (4 flyers)
+[MochiMoon] Seat check (Bench): floor 0.25, bench top 1.95, seat top 2.15   (one line per seat)
+[MochiMoon] Seat check (cushion in Table for Two): floor 0.71, seat top 1.41
+[MochiMoon] Fountain plaza built at the crossroads (cobble circle, fountain, 4 benches)
 [MochiMoon] Map edge built: hedges, fences, stone walls, bamboo and NN trees
-[MochiMoon] Fortune tent built
+[MochiMoon] Fortune tent built (four posts, striped roof, walls, front counter, slip rack)
 [MochiMoon] Studio only: font test sign at the spawn (PatrickHand, Kalam, Fondamento, Merriweather)
 [MochiMoon] Lobby decorations placed
-[MochiMoon] Madame Lune is sitting in her tent   (or: "... (Roblox sit animation)")
+[MochiMoon] Fumiko placed: feet on the floor at 0.50   (one line per person)
+[MochiMoon] Madame Lune is sitting in her tent (legs bent): floor 0.40, stool top 1.40, feet at 0.40
 [MochiMoon] Lobby built!
 [MochiMoon] Sign font: PatrickHand
 [MochiMoon] Collision groups ready (customers pass through each other)
@@ -112,7 +117,9 @@ Then, step by step:
 | Walk into a waiting room | `Name joined waiting room: Table for 2 ...`, `Waiting card shown: Table for 2` |
 | Wait for the countdown | `Countdown finished at Table for 2 ...`, `screen got: loading`, `Started a party game ...`, `Put away 1 lobby snack(s) for Name` (only if you had snacks), `Teleporting 1 player(s) to café world #1`, `screen got: fade`, `screen got: title` |
 | Press E on the koi food bowl | `screen got: koiFeed`, `Hands: tossing koi food`, then `Koi feeding: pellets landed, koi on their way` |
-| Press E at the fortune tent | `Fortune for Name: ...`, `Reading a fortune: ...` (a second try the same day: Madame Lune says come back tomorrow) |
+| Press E on the slip rack at the fortune tent ("Take a fortune") | `E pressed: Take a fortune`, `Fortune rack: Name takes a fortune`, `Fortune for Name: ...`, `Reading a fortune: ...` (the slip opens in your hands; a second try the same day: Madame Lune says come back tomorrow) |
+| Press E on Madame Lune ("Talk") | `E pressed: Talk (Madame Lune)` and her lines in the dialogue box |
+| Press E on the info board in front of the spawn | `E pressed: Read (Info Board)`, then you read 4 flyers one by one |
 | Press E on the flyer board | `Reading a flyer: MISSING` (one per flyer) |
 | Buy a snack, then click with it | `screen got: eat`, `Hands: bite of Taiyaki (2 left)` ... `Name finished their Taiyaki` |
 | Win Mochi Catch (catch 25) | `Name won Mochi Catch with 27: +3 petals` |
@@ -204,7 +211,6 @@ copy its ID number, and paste it into `Config.ART` in `src/server/Config.lua`.
 | Mochi Catch: background | `ART.arcadeBackdrop` | 1024 x 768 | Behind the game |
 | Dialogue box | `ART.dialogueBox` | 600 x 200 PNG, 9-slice (keep 48 px corners, plain middle) | Behind every line of dialogue |
 | Ending picture | `ART.endingCard` | 1600 x 900 | The big picture on the ending card |
-| Missing flyer photo | `ART.missingFlyer` | 400 x 500 | The photo on the MISSING flyers (lobby flyer board) |
 | Photo | `ART.readPhoto` | 600 x 600 | The polaroid you pick up and look at in the escape room |
 
 ## Hand animations

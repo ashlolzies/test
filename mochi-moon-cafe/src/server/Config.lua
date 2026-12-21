@@ -85,7 +85,6 @@ Config.ART = {
 	arcadeBackdrop = "", -- "Mochi Catch: background" 1024 x 768
 
 	-- Lobby story props
-	missingFlyer = "", -- "Missing flyer photo"  400 x 500 (a blurry photo for the MISSING flyers)
 	readPhoto = "", -- "Photo" you pick up and look at (escape room polaroid)  600 x 600
 
 	-- Screens

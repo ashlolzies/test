@@ -103,10 +103,12 @@ end
 local TERRAIN -- set in Lobby.build
 -- Light warm grey cobble. SmoothPlastic keeps the colour true (Slate and the
 -- terrain "Ground" made the paths look black and dirty).
-local PATH_COBBLE = Color3.fromRGB(214, 206, 196)
-local PATH_COBBLE2 = Color3.fromRGB(198, 190, 180)
-local PATH_MORTAR = Color3.fromRGB(178, 170, 160)
-local PATH_BORDER = Color3.fromRGB(188, 180, 170)
+-- (very light, only slightly warm: the pink dusk light and orange lanterns
+-- made the old greys read as red-brown at night)
+local PATH_COBBLE = Color3.fromRGB(236, 233, 228)
+local PATH_COBBLE2 = Color3.fromRGB(224, 221, 216)
+local PATH_MORTAR = Color3.fromRGB(204, 200, 194)
+local PATH_BORDER = Color3.fromRGB(214, 210, 204)
 local PATH_MAT = Enum.Material.SmoothPlastic
 local PATH_LIFT = 0.25 -- the cobbles' tops sit this far above the grass
 
@@ -183,6 +185,17 @@ local function pathLine(...)
 	safe("path", pathLineRaw, ...)
 end
 
+-- The top of whatever solid thing is under a point (a floor, a rug, the ground).
+-- Things that you can walk through (decorations) are skipped.
+local function floorUnder(pos, ignore)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = ignore or {}
+	params.RespectCanCollide = true
+	local hit = workspace:Raycast(pos + V(0, 3, 0), V(0, -40, 0), params)
+	return hit and hit.Position.Y or pos.Y
+end
+
 -- a cushion (or bench) you can sit on: walk onto it, or press E.
 -- With a color, the seat IS the visible cushion (sitting on top of the floor);
 -- without one it is an invisible seat on top of something else (a bench).
@@ -195,8 +208,12 @@ local function sitSpot(parent, cf, size, label, color)
 	else
 		seat.Transparency = 1
 		seat.CanCollide = false
+		-- print the heights, so you can check nothing is sunk or floating
+		local benchTop = floorUnder(cf.Position, { seat })
+		local floor = floorUnder(cf.Position, { parent }) -- the ground under the whole bench
+		print(string.format("[MochiMoon] Seat check (%s): floor %.2f, bench top %.2f, seat top %.2f", label or "bench", floor, benchTop, cf.Position.Y + size.Y / 2))
 	end
-	local prompt = Build.prompt(seat, "Sit", label or "Cushion", 0, 7)
+	local prompt = Build.prompt(seat, "Sit", label or "Cushion", 0, 7, true) -- (no line-of-sight check: the cushion's own parts would block it)
 	prompt.Triggered:Connect(function(player)
 		local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 		if not humanoid or humanoid.Health <= 0 then
@@ -224,6 +241,36 @@ local function sitSpot(parent, cf, size, label, color)
 	seat:GetPropertyChangedSignal("Occupant"):Connect(function()
 		prompt.Enabled = seat.Occupant == nil
 	end)
+	return seat
+end
+
+-- A real cushion: thick (0.7 studs), rounded corners, a soft domed top and a
+-- button in the middle. Its bottom is measured onto the floor under it, so it
+-- never sinks into the floor or floats. The Seat is the cushion's own shape.
+-- spot: where it goes (only X and Z are used), toward: what it faces.
+local CUSHION_H, CUSHION_W = 0.7, 2.2
+local function cushion(parent, spot, toward, where, color)
+	local model = Build.make("Model", { Name = "Cushion" }, parent)
+	local floor = floorUnder(V(spot.X, spot.Y, spot.Z), { model }) -- (spot.Y: the floor height we expect)
+	local base = CFrame.lookAt(V(spot.X, floor, spot.Z), V(toward.X, floor, toward.Z))
+	local mid = base * CF(0, CUSHION_H / 2, 0)
+	local w, r = CUSHION_W, 0.35 -- r: how round the corners are
+	local seat = sitSpot(model, mid, V(w, CUSHION_H, w), "Cushion", color)
+	seat.Transparency = 1 -- the parts below are what you see
+	local edge = color:Lerp(Color3.new(0, 0, 0), 0.08)
+	box(model, "CushionBody", V(w - 2 * r, CUSHION_H, w), mid, color)
+	box(model, "CushionBody", V(w, CUSHION_H, w - 2 * r), mid, color)
+	for _, x in ipairs({ -1, 1 }) do
+		for _, z in ipairs({ -1, 1 }) do
+			Build.cylinder(model, "CushionCorner", CUSHION_H, 2 * r, (base * CF(x * (w / 2 - r), 0, z * (w / 2 - r))).Position, color, M.SmoothPlastic, { CanCollide = false })
+		end
+	end
+	-- the soft dome on top, and a sewn button in the middle
+	local dome = box(model, "CushionTop", V(w - 0.2, 0.3, w - 0.2), base * CF(0, CUSHION_H, 0), color)
+	Build.make("SpecialMesh", { MeshType = Enum.MeshType.Sphere }, dome)
+	Build.ball(model, "CushionButton", 0.22, (base * CF(0, CUSHION_H + 0.14, 0)).Position, edge, M.SmoothPlastic, { CanCollide = false })
+	box(model, "CushionSeam", V(w + 0.02, 0.06, w - 2 * r), mid, edge)
+	print(string.format("[MochiMoon] Seat check (%s): floor %.2f, seat top %.2f", where or "cushion", floor, floor + CUSHION_H))
 	return seat
 end
 
@@ -268,7 +315,7 @@ local function buildTerrain()
 	terrain:FillBlock(CF(0, -6, 0), V(760, 12, 760), M.Grass)
 	-- under paths and buildings: light warm grey (never dark dirt)
 	pcall(function()
-		terrain:SetMaterialColor(M.Pavement, Color3.fromRGB(200, 192, 182))
+		terrain:SetMaterialColor(M.Pavement, Color3.fromRGB(222, 218, 212))
 	end)
 	for i, x in ipairs({ -170, -40, 90, 200 }) do
 		local radius = 95 + (i % 2) * 25
@@ -587,10 +634,9 @@ local function buildHut(parent, center, capacity, name, index, Config)
 	end
 	for k = 1, capacity do
 		local angle = (k / capacity) * math.pi * 2 + 0.3
-		-- floor top is 0.6 and the rug top 0.71: the cushion rests right on the rug
-		local pos = c + V(math.cos(angle) * 4.4, 0.71 + 0.35, -1 + math.sin(angle) * 3.4)
-		local facing = CFrame.lookAt(pos, V(c.X, pos.Y, c.Z - 1))
-		sitSpot(hut, facing, V(2.2, 0.7, 2.2), "Cushion", (k % 2 == 0) and accent or CREAM)
+		-- the cushion measures the rug under it and rests right on top
+		local pos = c + V(math.cos(angle) * 4.4, 0.71, -1 + math.sin(angle) * 3.4)
+		cushion(hut, pos, V(c.X, 0, c.Z - 1), "cushion in " .. name, (k % 2 == 0) and accent or CREAM)
 	end
 	local top = c + V(0, 2.22, -1)
 	Build.ball(hut, "Teapot", 0.9, top + V(-1, 0.45, 0), SAGE, M.SmoothPlastic, { CanCollide = false })
@@ -762,8 +808,8 @@ local function buildBreakRoom(parent, cf, refs, Config)
 	end
 	for k, off in ipairs({ V(-3.4, 0, 0), V(3.4, 0, 0), V(0, 0, 2.8) }) do
 		local spot = tableCF * CF(off)
-		-- the deck top is at the table's base height: the cushion rests on it
-		sitSpot(room, CFrame.lookAt(spot.Position + V(0, 0.35, 0), tableCF.Position + V(0, 0.35, 0)), V(2, 0.7, 2), "Cushion", ({ ROSE, CREAM, SAGE })[k])
+		-- the cushion measures the deck under it and rests right on top
+		cushion(room, spot.Position, tableCF.Position, "cushion in the Break Room", ({ ROSE, CREAM, SAGE })[k])
 	end
 	local chairColor = { PEACH, CREAM }
 	for k, off in ipairs({ V(-10, 0, 6), V(-6.5, 0, 7.6) }) do
@@ -1298,13 +1344,25 @@ end
 ---------------------------------------------------------------------
 
 local function bench(parent, ground, facing)
-	local cf = CFrame.lookAt(ground, V(facing.X, ground.Y, facing.Z))
-	P(parent, "BenchSeat", V(5, 0.35, 1.6), cf * CF(0, 1.65, 0), WOOD, M.Wood)
-	P(parent, "BenchBack", V(5, 1.4, 0.3), cf * CF(0, 2.6, 0.8) * CFrame.Angles(math.rad(-10), 0, 0), WOOD, M.Wood)
-	for _, x in ipairs({ -2, 2 }) do
-		P(parent, "BenchLeg", V(0.35, 1.5, 1.4), cf * CF(x, 0.75, 0), DARK_WOOD, M.Wood)
+	ground = V(ground.X, floorUnder(V(ground.X, ground.Y, ground.Z)), ground.Z) -- stand on the real ground
+	local cf = CFrame.lookAt(ground, V(facing.X, ground.Y, facing.Z)) -- you sit facing -Z
+	local model = Build.make("Model", { Name = "Bench" }, parent)
+	-- four upright legs, a seat of three planks, a backrest of two slats on posts, armrests
+	for _, x in ipairs({ -2.1, 2.1 }) do
+		for _, z in ipairs({ -0.55, 0.55 }) do
+			P(model, "BenchLeg", V(0.3, 1.5, 0.3), cf * CF(x, 0.75, z), DARK_WOOD, M.Wood)
+		end
+		P(model, "BenchBackPost", V(0.3, 2.3, 0.3), cf * CF(x, 2.6, 0.62), DARK_WOOD, M.Wood)
+		P(model, "BenchArm", V(0.3, 0.2, 1.5), cf * CF(x + (x > 0 and 0.05 or -0.05), 2.5, 0), DARK_WOOD, M.Wood)
+		P(model, "BenchArmPost", V(0.22, 0.75, 0.22), cf * CF(x, 2.05, -0.6), DARK_WOOD, M.Wood)
 	end
-	local seat = sitSpot(parent, cf * CF(0, 1.95, 0), V(4, 0.2, 1.4), "Bench")
+	for k, z in ipairs({ -0.5, 0, 0.5 }) do
+		P(model, "BenchPlank", V(4.8, 0.2, 0.46), cf * CF(0, 1.6, z), (k == 2) and WOOD:Lerp(LIGHT_WOOD, 0.12) or WOOD, M.Wood)
+	end
+	for _, y in ipairs({ 2.55, 3.35 }) do
+		P(model, "BenchSlat", V(4.5, 0.45, 0.16), cf * CF(0, y, 0.66), WOOD, M.Wood)
+	end
+	local seat = sitSpot(model, cf * CF(0, 1.8, 0), V(4, 0.2, 1.4), "Bench")
 	return seat
 end
 
@@ -1389,6 +1447,64 @@ local function fountain(parent, ground)
 	}, spout)
 end
 
+-- The fountain plaza at the crossroads: a mortar disc, rings of cobbles,
+-- border stones (with gaps where the four paths come in), the fountain,
+-- four real benches facing it, and the ginger cat loafing by one of them.
+local PLAZA_R = 12
+local function buildPlaza(lobby, paths)
+	local plaza = Build.make("Model", { Name = "FountainPlaza" }, lobby)
+	local top = PATH_LIFT -- same height as the path cobbles
+	if TERRAIN then
+		pcall(function()
+			TERRAIN:FillCylinder(CFrame.new(CROSS + V(0, -2, 0)), 4, PLAZA_R + 1.5, M.Pavement)
+		end)
+	end
+	-- the mortar bed under the cobbles (a little lower, so the two never flicker)
+	Build.cylinder(plaza, "PlazaBed", 0.3, PLAZA_R * 2 + 1.2, CROSS + V(0, top - 0.37, 0), PATH_MORTAR, PATH_MAT)
+	-- rings of cobbles round the fountain
+	-- (the outer ring stops just short of where the path cobbles begin, so no two
+	-- stones ever overlap and flicker)
+	for ring, r in ipairs({ 6.2, 7.95, 9.7, 11.25 }) do
+		local deep = (ring == 4) and 1.1 or 1.5
+		local count = math.floor(2 * math.pi * r / 1.85)
+		for k = 0, count - 1 do
+			local a = (k + (ring % 2) * 0.5) / count * math.pi * 2
+			local pos = CROSS + V(math.cos(a) * r, 0, math.sin(a) * r)
+			local tone = ((k * 3 + ring) % 3 == 0) and PATH_COBBLE2 or PATH_COBBLE
+			P(plaza, "Cobble", V(1.55, 0.4, deep), CFrame.lookAt(V(pos.X, top - 0.2, pos.Z), V(CROSS.X, top - 0.2, CROSS.Z)), tone, PATH_MAT)
+		end
+	end
+	-- border stones, with an opening at each path
+	local count = math.floor(2 * math.pi * (PLAZA_R + 0.3) / 2)
+	for k = 0, count - 1 do
+		local a = k / count * math.pi * 2
+		local nearPath = false
+		for _, pathAngle in ipairs({ 0, math.pi / 2, math.pi, math.pi * 1.5, math.pi * 2 }) do
+			if math.abs(a - pathAngle) < 0.36 then
+				nearPath = true
+			end
+		end
+		if not nearPath then
+			local pos = CROSS + V(math.cos(a) * (PLAZA_R + 0.3), 0, math.sin(a) * (PLAZA_R + 0.3))
+			P(plaza, "BorderStone", V(1.9, 0.55, 0.9), CFrame.lookAt(V(pos.X, top + 0.07, pos.Z), V(CROSS.X, top + 0.07, CROSS.Z)), PATH_BORDER, PATH_MAT)
+		end
+	end
+	fountain(plaza, CROSS + V(0, top - 0.2, 0))
+	-- four benches between the paths, each facing the fountain
+	local benchSpots = {}
+	for k = 0, 3 do
+		local a = math.pi / 4 + k * math.pi / 2
+		local pos = CROSS + V(math.cos(a) * 9, top, math.sin(a) * 9)
+		bench(plaza, pos, CROSS)
+		table.insert(benchSpots, { pos = pos, a = a })
+	end
+	-- the cat, curled up beside the first bench
+	local b = benchSpots[1]
+	local side = V(-math.sin(b.a), 0, math.cos(b.a))
+	sittingCat(plaza, b.pos + side * 3.4, CROSS)
+	print("[MochiMoon] Fountain plaza built at the crossroads (cobble circle, fountain, 4 benches)")
+end
+
 -- a vending machine: a real front with a lit window of drinks on shelves,
 -- a label strip, buttons, a coin slot and the pick-up flap at the bottom
 local function vendingMachine(parent, ground, facing)
@@ -1429,141 +1545,160 @@ local function vendingMachine(parent, ground, facing)
 	Build.light(glass, 0.5, 9, Color3.fromRGB(255, 236, 214))
 end
 
--- a bulletin board with missing-person flyers (part of the story)
-local FLYERS = {
-	{ title = "MISSING", body = "Rin, 19. Last seen walking home from her shift at Mochi Moon Café. Please call.", photo = true },
-	{ title = "LOST CAT", body = "Ginger, very friendly, answers to Biscuit. Reward: free taiyaki!", photo = false },
-	{ title = "MISSING", body = "Have you seen Haruto? He said he was 'just closing up.' That was in spring.", photo = true },
-	{ title = "Help wanted", body = "Mochi Moon Café is hiring! Friendly, hardworking, no family nearby preferred. Ask for Theo.", photo = false },
-}
-local function flyerBoard(parent, ground, facing, Config)
-	local cf = CFrame.lookAt(ground, V(facing.X, ground.Y, facing.Z))
-	for _, x in ipairs({ -3.6, 3.6 }) do
-		P(parent, "BoardPost", V(0.45, 7, 0.45), cf * CF(x, 3.5, 0), DARK_WOOD, M.Wood)
-	end
-	P(parent, "BoardRoof", V(8.6, 0.35, 1.8), cf * CF(0, 7.1, 0), ROOF, M.Slate)
-	local board = P(parent, "FlyerBoard", V(7.2, 4.4, 0.35), cf * CF(0, 4.4, 0), Color3.fromRGB(200, 164, 126), M.Wood)
-	local prompt = Build.prompt(board, "Read", "Flyers", 0, 10)
-	for i, flyer in ipairs(FLYERS) do
-		local x = -2.55 + (i - 1) * 1.7
-		local tilt = ({ -3, 2, -1, 4 })[i]
-		local paper = P(parent, "Flyer", V(1.5, 2.1, 0.05), cf * CF(x, 4.45, -0.2) * CFrame.Angles(0, 0, math.rad(tilt)), Color3.fromRGB(252, 248, 238), M.SmoothPlastic, { CanCollide = false })
-		local gui = Build.make("SurfaceGui", { Face = Enum.NormalId.Front, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 80, LightInfluence = 1 }, paper)
-		Build.make("TextLabel", { Size = UDim2.fromScale(0.9, 0.16), Position = UDim2.fromScale(0.05, 0.03), BackgroundTransparency = 1, Text = flyer.title, TextScaled = true, FontFace = Build.SIGN_FONT, TextColor3 = (flyer.title == "MISSING") and Color3.fromRGB(150, 60, 70) or Build.SIGN_INK }, gui)
-		Build.make("TextLabel", { Size = UDim2.fromScale(0.9, flyer.photo and 0.32 or 0.72), Position = UDim2.fromScale(0.05, flyer.photo and 0.64 or 0.22), BackgroundTransparency = 1, Text = flyer.body, TextScaled = true, TextWrapped = true, FontFace = Build.HAND, TextColor3 = Color3.fromRGB(70, 60, 60) }, gui)
-		if flyer.photo then
-			local photo = P(parent, "FlyerPhoto", V(0.9, 0.85, 0.03), paper.CFrame * CF(0, 0.15, -0.04), Color3.fromRGB(200, 196, 190), M.SmoothPlastic, { CanCollide = false })
-			Build.artSurface(photo, Enum.NormalId.Front, Config.ART.missingFlyer, "Missing flyer photo")
-		end
-		Build.ball(parent, "Pin", 0.18, (paper.CFrame * CF(0, 0.95, -0.08)).Position, LANTERNS[i], M.SmoothPlastic, { CanCollide = false })
-	end
-	return prompt
-end
-
 ---------------------------------------------------------------------
 -- The fortune teller's tent (its own little stall beside the shrine path)
 ---------------------------------------------------------------------
 
+-- Bends an NPC's hips and knees to sit. First it measures the legs while
+-- standing (hip to knee = thigh, knee to sole = shin), so the caller can lower
+-- the body and size the stool: thighs flat on the stool, feet flat on the floor.
+-- Returns the measurements, and whether the joints could be bent here.
 local function sitPose(model)
-	-- bend the hips and knees so they sit on the stool (Roblox has no free sit pose for NPCs)
-	for _, side in ipairs({ "Left", "Right" }) do
-		local upper = model:FindFirstChild(side .. "UpperLeg")
-		local lower = model:FindFirstChild(side .. "LowerLeg")
-		local hip = upper and upper:FindFirstChild(side .. "Hip")
-		local knee = lower and lower:FindFirstChild(side .. "Knee")
-		-- (some Roblox rigs don't allow changing C0: then she simply stays standing)
-		if hip and hip:IsA("Motor6D") then
-			local ok, err = pcall(function()
-				hip.C0 = hip.C0 * CFrame.Angles(math.rad(90), 0, 0)
-			end)
-			if not ok then
-				warn("[MochiMoon] FAILED: could not bend " .. model.Name .. "'s legs to sit (" .. tostring(err) .. "), she stands instead")
-				return nil
-			end
-		end
-		if knee and knee:IsA("Motor6D") then
-			pcall(function()
-				knee.C0 = knee.C0 * CFrame.Angles(math.rad(-90), 0, 0)
-			end)
-		end
-	end
-	-- returns how high the hip joints are now, so the model can be lowered onto the seat
 	local torso = model:FindFirstChild("LowerTorso")
 	local upper = model:FindFirstChild("LeftUpperLeg")
+	local lower = model:FindFirstChild("LeftLowerLeg")
+	local foot = model:FindFirstChild("LeftFoot")
 	local hip = upper and upper:FindFirstChild("LeftHip")
-	if torso and hip then
-		return (torso.CFrame * hip.C0).Position.Y, upper.Size.Z
+	local knee = lower and lower:FindFirstChild("LeftKnee")
+	if not (torso and upper and foot and hip and knee) then
+		return nil
 	end
-	return nil
+	local hipY = (torso.CFrame * hip.C0).Position.Y
+	local kneeY = (upper.CFrame * knee.C0).Position.Y
+	local soleY = foot.Position.Y - foot.Size.Y / 2
+	local legs = { hipY = hipY, thigh = hipY - kneeY, shin = kneeY - soleY, thick = upper.Size.Z, bent = true }
+	for _, side in ipairs({ "Left", "Right" }) do
+		local u = model:FindFirstChild(side .. "UpperLeg")
+		local l = model:FindFirstChild(side .. "LowerLeg")
+		local h = u and u:FindFirstChild(side .. "Hip")
+		local k = l and l:FindFirstChild(side .. "Knee")
+		-- (some Roblox rigs don't allow changing C0: then the sit animation is used)
+		local ok = pcall(function()
+			if h and h:IsA("Motor6D") then
+				h.C0 = h.C0 * CFrame.Angles(math.rad(90), 0, 0) -- thighs forward
+			end
+			if k and k:IsA("Motor6D") then
+				k.C0 = k.C0 * CFrame.Angles(math.rad(-90), 0, 0) -- shins straight down
+			end
+		end)
+		if not ok then
+			legs.bent = false
+		end
+	end
+	return legs
 end
 
 local function buildFortuneTent(parent, refs, StoryData)
 	local tent = Build.make("Model", { Name = "FortuneTent" }, parent)
-	-- the front (local -Z) faces the shrine path
+	-- the open front (local -Z) faces the shrine path. Every part is built
+	-- straight from this one frame, so nothing ends up tilted by accident.
 	local cf = CFrame.lookAt(FORTUNE, FORTUNE + V(0, 0, -1))
-	clearGrass(cf, V(12, 0, 10))
-	P(tent, "TentFloor", V(11, 0.4, 9), cf * CF(0, 0.2, 0), DECK, M.WoodPlanks)
-	P(tent, "Rug", V(8, 0.08, 6), cf * CF(0, 0.44, 0.4), Color3.fromRGB(196, 140, 150), M.Fabric)
-	for _, x in ipairs({ -5, 5 }) do
-		for _, z in ipairs({ -4, 4 }) do
-			P(tent, "TentPole", V(0.4, 8, 0.4), cf * CF(x, 4.2, z), DARK_WOOD, M.Wood)
+	local W, D, H = 10, 8, 7.4 -- width, depth, wall height
+	local FLOOR = 0.4 -- top of the wooden floor
+	clearGrass(cf, V(W + 2, 0, D + 2))
+	P(tent, "TentFloor", V(W + 1, FLOOR, D + 1), cf * CF(0, FLOOR / 2, 0), DECK, M.WoodPlanks)
+	P(tent, "Step", V(4, 0.2, 1.2), cf * CF(0, 0.1, -D / 2 - 1.1), STONE, M.SmoothPlastic)
+	P(tent, "Rug", V(7, 0.06, 4.6), cf * CF(0, FLOOR + 0.03, 1), Color3.fromRGB(226, 186, 192), M.SmoothPlastic)
+	P(tent, "RugBorder", V(7.4, 0.04, 5), cf * CF(0, FLOOR + 0.02, 1), Color3.fromRGB(196, 140, 150), M.SmoothPlastic)
+
+	-- four upright corner posts
+	for _, x in ipairs({ -W / 2, W / 2 }) do
+		for _, z in ipairs({ -D / 2, D / 2 }) do
+			P(tent, "TentPost", V(0.45, H + 0.6, 0.45), cf * CF(x, FLOOR + (H + 0.6) / 2, z), DARK_WOOD, M.Wood)
 		end
 	end
-	-- a peaked roof in cream and muted pink stripes
-	for i = 0, 5 do
-		local x = -5 + 10 / 6 * (i + 0.5)
+	-- the walls: a back wall and two side walls (soft cloth colours, smooth)
+	P(tent, "BackWall", V(W, H, 0.2), cf * CF(0, FLOOR + H / 2, D / 2), Color3.fromRGB(214, 168, 176), M.SmoothPlastic)
+	for _, x in ipairs({ -W / 2, W / 2 }) do
+		P(tent, "SideWall", V(0.2, H, D), cf * CF(x, FLOOR + H / 2, 0), Color3.fromRGB(232, 200, 204), M.SmoothPlastic)
+	end
+	-- a wooden frame along the top edge
+	P(tent, "BeamFront", V(W + 0.4, 0.4, 0.4), cf * CF(0, FLOOR + H + 0.2, -D / 2), DARK_WOOD, M.Wood)
+	P(tent, "BeamBack", V(W + 0.4, 0.4, 0.4), cf * CF(0, FLOOR + H + 0.2, D / 2), DARK_WOOD, M.Wood)
+
+	-- the roof: a gentle two-sided slope in cream and muted pink stripes.
+	-- Each half runs from the eave (low, outside) up to the ridge (high, middle).
+	local eaveY, ridgeY = FLOOR + H + 0.4, FLOOR + H + 2
+	local half = D / 2 + 0.8 -- how far each half reaches out from the middle
+	local slope = math.atan((ridgeY - eaveY) / half)
+	local length = math.sqrt(half * half + (ridgeY - eaveY) ^ 2)
+	local stripes = 6
+	for i = 0, stripes - 1 do
+		local x = -W / 2 - 0.4 + (W + 0.8) / stripes * (i + 0.5)
 		local color = (i % 2 == 0) and CREAM or ROSE
-		P(tent, "TentRoof", V(10 / 6, 0.15, 5.4), cf * CF(x, 9.2, -2.3) * CFrame.Angles(math.rad(22), 0, 0), color, M.SmoothPlastic)
-		P(tent, "TentRoof", V(10 / 6, 0.15, 5.4), cf * CF(x, 9.2, 2.3) * CFrame.Angles(math.rad(-22), 0, 0), color, M.SmoothPlastic)
+		for _, side in ipairs({ -1, 1 }) do -- -1 = front half, 1 = back half
+			local midY = (eaveY + ridgeY) / 2
+			-- tilt so the outer edge goes down and the middle edge goes up
+			local roofCF = cf * CF(x, midY, side * half / 2) * CFrame.Angles(side * slope, 0, 0)
+			P(tent, "TentRoof", V((W + 0.8) / stripes, 0.16, length), roofCF, color, M.SmoothPlastic)
+		end
 	end
-	P(tent, "TentRidge", V(10.4, 0.35, 0.35), cf * CF(0, 10.25, 0), DARK_WOOD, M.Wood)
-	-- back and side curtains (smooth, no knit texture)
-	P(tent, "BackCurtain", V(10, 7.6, 0.15), cf * CF(0, 4.2, 4), Color3.fromRGB(214, 168, 176), M.SmoothPlastic)
-	for _, x in ipairs({ -5, 5 }) do
-		P(tent, "SideCurtain", V(0.15, 7.6, 3), cf * CF(x, 4.2, 2.5), Color3.fromRGB(226, 186, 192), M.SmoothPlastic)
+	P(tent, "TentRidge", V(W + 1, 0.3, 0.3), cf * CF(0, ridgeY + 0.08, 0), DARK_WOOD, M.Wood)
+	-- the triangles under the roof, front and back
+	for _, z in ipairs({ -D / 2, D / 2 }) do
+		for _, sx in ipairs({ -1, 1 }) do
+			local gable = Build.make("WedgePart", { Name = "Gable", Anchored = true, Color = CREAM, Material = M.SmoothPlastic, Size = V(0.15, ridgeY - eaveY, W / 2) }, tent)
+			gable.CFrame = cf * CF(sx * W / 4, (eaveY + ridgeY) / 2, z) * CFrame.Angles(0, math.rad(sx > 0 and -90 or 90), 0) -- tall side toward the middle
+		end
 	end
-	-- the table with a cloth, a crystal ball on a little stand, and fanned cards
-	local tableTop = cf * CF(0, 0.4, -0.5)
-	Build.cylinder(tent, "TableCloth", 2.6, 4.4, tableTop.Position, Color3.fromRGB(200, 140, 152), M.Fabric)
-	Build.cylinder(tent, "TableTop", 0.2, 4.6, tableTop.Position + V(0, 2.6, 0), LIGHT_WOOD, M.Wood)
-	local top = tableTop.Position + V(0, 2.8, 0)
+	-- a scalloped valance along the front edge
+	for i = 0, 9 do
+		local x = -W / 2 + W / 10 * (i + 0.5)
+		local flap = box(tent, "Valance", V(W / 10 - 0.05, 0.7, 0.06), cf * CF(x, FLOOR + H - 0.15, -D / 2 - 0.25), (i % 2 == 0) and ROSE or CREAM)
+		Build.make("SpecialMesh", { MeshType = Enum.MeshType.Sphere, Scale = V(1, 1, 1) }, flap)
+	end
+
+	-- the front counter: a wooden counter across the front, with a gap on the left
+	-- for the slip rack
+	local counterCF = cf * CF(0.8, FLOOR, -1.2)
+	local CH = 3 -- counter height
+	P(tent, "Counter", V(6.8, CH - 0.2, 1.4), counterCF * CF(0, (CH - 0.2) / 2, 0), WOOD, M.Wood)
+	P(tent, "CounterTop", V(7.2, 0.2, 1.8), counterCF * CF(0, CH - 0.1, 0), LIGHT_WOOD, M.Wood)
+	P(tent, "CounterCloth", V(6.9, 1.4, 0.05), counterCF * CF(0, CH - 0.9, -0.73), Color3.fromRGB(200, 140, 152), M.SmoothPlastic, { CanCollide = false })
+	local top = (counterCF * CF(0, CH, 0)).Position
 	Build.cylinder(tent, "BallStand", 0.35, 1, top, DARK_WOOD, M.Wood)
 	Build.cylinder(tent, "BallStandRing", 0.2, 0.75, top + V(0, 0.35, 0), GOLD, M.Metal)
 	local ball = Build.ball(tent, "CrystalBall", 1.3, top + V(0, 1.15, 0), Color3.fromRGB(220, 226, 240), M.Glass)
 	ball.Transparency = 0.25
 	Build.light(ball, 0.5, 6, Color3.fromRGB(230, 214, 255))
-	for k = 0, 4 do
-		local angle = -30 + k * 15
-		box(tent, "Card", V(0.55, 0.03, 0.85), CFrame.new(top + (cf - cf.Position):VectorToWorldSpace(V(1.1, 0.02 + k * 0.006, -0.4))) * (cf - cf.Position) * CFrame.Angles(0, math.rad(angle), 0) * CF(0, 0, -0.25), (k % 2 == 0) and CREAM or Color3.fromRGB(236, 206, 212))
+	for k = 0, 4 do -- fanned cards, flat on the counter
+		local cardCF = counterCF * CF(1.9, CH + 0.02 + k * 0.006, 0) * CFrame.Angles(0, math.rad(-30 + k * 15), 0) * CF(0, 0, -0.25)
+		box(tent, "Card", V(0.55, 0.03, 0.85), cardCF, (k % 2 == 0) and CREAM or Color3.fromRGB(236, 206, 212))
 	end
-	-- a hanging lantern at the front
-	Build.paperLantern(tent, (cf * CF(0, 8, -3.6)).Position, LANTERNS[1])
-	-- the rack of paper fortune slips (left side), each with a few English words
-	local rack = cf * CF(-3.6, 0.4, -2.6)
+	Build.paperLantern(tent, (cf * CF(0, FLOOR + H - 1.6, -1)).Position, LANTERNS[1])
+
+	-- the rack of paper fortune slips, standing at the front left where you can reach it
+	local rack = cf * CF(-3.6, FLOOR, -3)
 	P(tent, "RackBase", V(2.6, 0.3, 0.8), rack * CF(0, 0.15, 0), DARK_WOOD, M.Wood)
 	for _, x in ipairs({ -1.15, 1.15 }) do
-		P(tent, "RackSide", V(0.2, 3.4, 0.2), rack * CF(x, 1.9, 0), DARK_WOOD, M.Wood)
+		P(tent, "RackSide", V(0.2, 3.8, 0.2), rack * CF(x, 2.05, 0), DARK_WOOD, M.Wood)
 	end
-	for _, y in ipairs({ 2.2, 3.4 }) do
+	for _, y in ipairs({ 2.4, 3.6 }) do
 		P(tent, "RackBar", V(2.4, 0.12, 0.12), rack * CF(0, y, 0), DARK_WOOD, M.Wood, { CanCollide = false })
 	end
 	local words = { "luck", "soon", "sweet", "listen", "home", "wait", "smile", "careful" }
 	for k = 0, 7 do
 		local row = math.floor(k / 4)
-		local slip = P(tent, "FortuneSlip", V(0.45, 0.9, 0.03), rack * CF(-0.85 + (k % 4) * 0.56, 1.75 + row * 1.2, -0.08) * CFrame.Angles(0, 0, math.rad((k % 3 - 1) * 6)), Color3.fromRGB(250, 244, 230), M.SmoothPlastic, { CanCollide = false })
+		local slip = P(tent, "FortuneSlip", V(0.45, 0.9, 0.03), rack * CF(-0.85 + (k % 4) * 0.56, 1.95 + row * 1.2, -0.08) * CFrame.Angles(0, 0, math.rad((k % 3 - 1) * 4)), Color3.fromRGB(250, 244, 230), M.SmoothPlastic, { CanCollide = false })
 		local gui = Build.make("SurfaceGui", { Face = Enum.NormalId.Front, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 90 }, slip)
 		Build.make("TextLabel", { Size = UDim2.fromScale(1, 0.4), Position = UDim2.fromScale(0, 0.3), Rotation = 90, BackgroundTransparency = 1, Text = words[k + 1], TextScaled = true, FontFace = Build.SIGN_FONT, TextColor3 = Build.SIGN_INK }, gui)
 	end
-	-- a small sign
-	local sign = P(tent, "FortuneSign", V(4.4, 1.1, 0.2), cf * CF(0, 7.4, -4.1), SIGN_WOOD, M.Wood, { CanCollide = false })
+	-- the E prompt sits on its own little point in front of the rack
+	-- (no line-of-sight check, so the rack's bars never hide it)
+	local rackPoint = P(tent, "RackPrompt", V(2.4, 3, 0.4), rack * CF(0, 2.2, -0.5), Color3.new(1, 1, 1), M.SmoothPlastic, { Transparency = 1, CanCollide = false })
+	refs.fortunePrompt = Build.prompt(rackPoint, "Take a fortune", "Fortune slips", 0, 10, true)
+
+	-- the sign over the front
+	local sign = P(tent, "FortuneSign", V(4.4, 1.1, 0.2), cf * CF(0, ridgeY - 0.9, -D / 2 - 0.15), SIGN_WOOD, M.Wood, { CanCollide = false })
 	Build.sign(sign, "Fortunes", Enum.NormalId.Front)
 	Build.sign(sign, "Fortunes", Enum.NormalId.Back)
-	-- the stool, and the fortune teller sitting on it behind the table
-	local stool = cf * CF(0, 0.4, 1.9)
-	Build.cylinder(tent, "Stool", 1.7, 1.6, stool.Position, DARK_WOOD, M.Wood)
-	refs.fortunePrompt = Build.prompt(P(tent, "FortuneCounter", V(4.6, 3, 4.6), tableTop * CF(0, 1.5, 0), Color3.new(1, 1, 1), M.SmoothPlastic, { Transparency = 1, CanCollide = false }), "Draw a fortune", "Madame Lune", 0, 10)
-	refs.fortuneSeat = { ground = stool.Position, facing = (cf * CF(0, 0, -8)).Position }
-	print("[MochiMoon] Fortune tent built")
+
+	-- Madame Lune's stool behind the counter. Its height is set when she sits,
+	-- so her feet rest flat on the floor.
+	local stoolSpot = cf * CF(0.8, FLOOR, 0.9)
+	local stool = Build.cylinder(tent, "Stool", 1.5, 1.6, stoolSpot.Position, DARK_WOOD, M.Wood)
+	refs.fortuneSeat = { ground = stoolSpot.Position, facing = (cf * CF(0.8, FLOOR, -8)).Position, stool = stool, floorY = stoolSpot.Position.Y }
+	print("[MochiMoon] Fortune tent built (four posts, striped roof, walls, front counter, slip rack)")
 end
 
 function decorateLobby(lobby, refs, StoryData, Config)
@@ -1608,20 +1743,12 @@ function decorateLobby(lobby, refs, StoryData, Config)
 	alongPath(CROSS + V(-14, 0, 0), POND + V(30, 0, 0), 6.5, branches)
 	alongPath(CROSS + V(0, 0, -14), V(0, 0, LAWN_Z + 4), 6.5, {})
 
-	-- story: the flyer board where the paths meet
-	refs.flyerPrompt = safe("flyer board", flyerBoard, decor, CROSS + V(-17, 0, 17), CROSS + V(-6, 0, 8), Config)
-	refs.flyers = FLYERS
-	-- a fountain on the pond side, a cat near the shrine path, a vending machine on the lawn
-	safe("fountain", fountain, decor, V(-48, 0, 28))
-	safe("bench", bench, decor, V(-48, 0, 38), V(-48, 0, 28))
-	safe("cat", sittingCat, decor, V(74, 0, 2), V(74, 0, 10))
-	safe("vending machine", vendingMachine, decor, V(-34, 0, LAWN_Z - 7), V(-34, 0, LAWN_Z))
-	safe("flower bed", flowerBed, decor, V(34, 0, LAWN_Z - 7), 3)
-	safe("bench", bench, decor, V(12, 0, LAWN_Z - 7), V(12, 0, LAWN_Z))
-	-- flower beds where the big gaps were
-	for i, spot in ipairs({ V(-24, 0, -20), V(24, 0, -20), V(-70, 0, -10), V(70, 0, 24), V(-26, 0, 108), V(26, 0, 96) }) do
-		safe("flower bed", flowerBed, decor, spot, i)
-	end
+	-- right at the edge of the waiting-room path: a vending machine, a bench and a
+	-- flower bed for the people waiting. (No lone props out in the grass: the
+	-- fountain is in the plaza now, the cat sits by a plaza bench.)
+	safe("vending machine", vendingMachine, decor, V(-34, 0, LAWN_Z - 6.2), V(-34, 0, LAWN_Z))
+	safe("flower bed", flowerBed, decor, V(34, 0, LAWN_Z - 6), 3)
+	safe("bench", bench, decor, V(12, 0, LAWN_Z - 5.6), V(12, 0, LAWN_Z))
 	safe("fortune tent", buildFortuneTent, decor, refs, StoryData)
 
 	-- Studio only: a test sign showing four fonts side by side (pick one for Config.FONTS.signs)
@@ -1705,52 +1832,60 @@ local function spawnPeople(lobby, refs, StoryData, Config)
 		pieces = { "deliveryCap" }, carry = true, action = "carry",
 	})
 	if kenji then
-		People.wander(kenji, { V(2.5, 0, 30), V(-2.5, 0, 24), V(-2.5, 0, 60), V(2.5, 0, 94) }, 3)
+		People.wander(kenji, { V(2.5, 0, 28), V(-2.5, 0, 26), V(-2.5, 0, 60), V(2.5, 0, 88) }, 3)
 	end
-	-- Madame Lune: sits on her stool behind the crystal ball (shawl colours, long skirt)
+	-- Madame Lune: sits on her stool behind the counter, feet flat on the floor
 	if refs.fortuneSeat then
+		local seat = refs.fortuneSeat
 		local madame = add("madame", {
-			ground = refs.fortuneSeat.ground, facing = refs.fortuneSeat.facing, noPrompt = true,
+			ground = seat.ground, facing = seat.facing,
 			look = { skin = Color3.fromRGB(224, 182, 150), top = Color3.fromRGB(176, 120, 132), bottom = Color3.fromRGB(120, 92, 110), skirt = Color3.fromRGB(120, 92, 110), shoes = Color3.fromRGB(80, 60, 56) },
 			hair = { "lowBun", Color3.fromRGB(150, 146, 150), Color3.fromRGB(222, 184, 112) },
 			pieces = { "longSkirt" },
 		})
 		if madame then
-			local hipY, thigh = safe("Madame Lune sitting", sitPose, madame.model)
-			if hipY then
-				local seatTop = refs.fortuneSeat.ground.Y + 1.7
-				madame.model:PivotTo(madame.model:GetPivot() + V(0, seatTop + thigh / 2 - hipY, 0))
-				print("[MochiMoon] Madame Lune is sitting in her tent")
-			else
-				-- this rig won't let us bend the joints: use Roblox's own sitting animation instead
-				local ok, err = pcall(function()
+			safe("Madame Lune sitting", function()
+				local legs = sitPose(madame.model)
+				if not legs then
+					warn("[MochiMoon] FAILED: Madame Lune's legs were not found, she stands")
+					return
+				end
+				if not legs.bent then
+					-- this rig won't let us bend the joints: use Roblox's own sitting animation instead
 					local animator = madame.humanoid:FindFirstChildOfClass("Animator") or Build.make("Animator", {}, madame.humanoid)
 					local track = animator:LoadAnimation(Build.make("Animation", { AnimationId = "rbxassetid://2506281703" }))
 					track.Priority = Enum.AnimationPriority.Action
 					track.Looped = true
 					track:Play()
-				end)
-				if ok then
-					print("[MochiMoon] Madame Lune is sitting in her tent (Roblox sit animation)")
-				else
-					warn("[MochiMoon] FAILED: Madame Lune's sit animation: " .. tostring(err) .. " (she stands)")
 				end
-			end
+				-- thighs level: the hip joint goes down to one shin-length above the floor
+				local drop = legs.hipY - (seat.floorY + legs.shin)
+				madame.model:PivotTo(madame.model:GetPivot() - V(0, drop, 0))
+				-- the stool's top meets the underside of her thighs
+				local stoolH = math.max(0.8, legs.shin - legs.thick / 2)
+				seat.stool.Size = V(stoolH, seat.stool.Size.Y, seat.stool.Size.Z)
+				seat.stool.CFrame = CFrame.new(seat.ground + V(0, stoolH / 2, 0)) * CFrame.Angles(0, 0, math.rad(90))
+				print(string.format("[MochiMoon] Madame Lune is sitting in her tent (%s): floor %.2f, stool top %.2f, feet at %.2f",
+					legs.bent and "legs bent" or "Roblox sit animation", seat.floorY, seat.floorY + stoolH, seat.floorY))
+			end)
 		end
 	end
 	-- two people out for a walk round the paths (no story, just life)
 	local walkers = {
-		walkerA = { V(-20, 0, 10), V(-60, 0, 10), V(-48, 0, 34), V(-20, 0, 14) },
-		walkerB = { V(20, 0, 10), V(80, 0, 10), V(96, 0, 18), V(30, 0, 12) },
+		-- (only along the middle of the paths, never across the grass or the fountain)
+		walkerA = { V(-15, 0, 10), V(-72, 0, 10) },
+		walkerB = { V(15, 0, 10), V(88, 0, 10) },
 	}
 	for id, points in pairs(walkers) do
 		local person = add(id, {
 			ground = points[1], facing = points[2], walker = true,
+			-- Aiko: soft pink cardigan over a cream top, long skirt, ponytail.
+			-- Taro: warm brown jacket over a cream shirt, dark trousers, sneakers.
 			look = id == "walkerA"
-				and { skin = Color3.fromRGB(238, 204, 178), top = Color3.fromRGB(236, 214, 190), bottom = Color3.fromRGB(150, 120, 130), shoes = Color3.fromRGB(120, 90, 80) }
-				or { skin = Color3.fromRGB(190, 140, 110), top = Color3.fromRGB(150, 170, 150), bottom = Color3.fromRGB(90, 84, 80), shoes = Color3.fromRGB(70, 56, 50) },
-			hair = id == "walkerA" and { "lowBun", Color3.fromRGB(60, 42, 36) } or { "short", Color3.fromRGB(30, 26, 24) },
-			pieces = id == "walkerA" and { "sweater" } or {},
+				and { skin = Color3.fromRGB(238, 204, 178), top = Color3.fromRGB(226, 170, 180), inner = Color3.fromRGB(250, 240, 228), bottom = Color3.fromRGB(140, 112, 120), skirt = Color3.fromRGB(140, 112, 120), shoes = Color3.fromRGB(120, 90, 80) }
+				or { skin = Color3.fromRGB(190, 140, 110), top = Color3.fromRGB(140, 102, 80), inner = Color3.fromRGB(246, 238, 226), bottom = Color3.fromRGB(78, 72, 76), shoes = Color3.fromRGB(70, 56, 50), sole = Color3.fromRGB(236, 230, 222) },
+			hair = id == "walkerA" and { "ponytail", Color3.fromRGB(70, 48, 40) } or { "short", Color3.fromRGB(40, 32, 30) },
+			pieces = id == "walkerA" and { "cardigan", "longSkirt" } or { "jacket", "sneakers" },
 		})
 		if person then
 			People.wander(person, points, 4)
@@ -1815,26 +1950,39 @@ function Lobby.build(StoryData, Config)
 	refs.pipSpot = { ground = at(fundCF, 3.2, 0, 5.4), facing = at(fundCF, 1, 0, 12) }
 	pathLine(paths, SPAWN + V(15, 0, 0), SPAWN + V(29, 0, 0), 6, "spawn -> lantern fund")
 
-	-- Notice board (read the posters) and the welcome sign, either side of the street
-	local boardPos = SPAWN + V(-12, 0, -20)
-	P(lobby, "BoardPostL", V(0.5, 8, 0.5), boardPos + V(0, 4, -5), DARK_WOOD, M.Wood)
-	P(lobby, "BoardPostR", V(0.5, 8, 0.5), boardPos + V(0, 4, 5), DARK_WOOD, M.Wood)
-	P(lobby, "BoardRoof", V(2.4, 0.4, 11.4), boardPos + V(0, 8.2, 0), ROOF, M.Slate)
-	local board = P(lobby, "NoticeBoard", V(0.4, 5, 10), boardPos + V(0, 4.8, 0), Color3.fromRGB(196, 160, 120), M.Cardboard)
-	refs.noticePrompt = Build.prompt(board, "Read", "Notice Board")
-	for i, notice in ipairs(StoryData.Notices) do
-		local paper = P(lobby, "Poster", V(0.1, 3.4, 2.8), boardPos + V(0.25, 4.8, -3.3 + (i - 1) * 3.3), Color3.fromRGB(252, 248, 238))
-		paper.CFrame = paper.CFrame * CFrame.Angles(math.rad(({ -3, 2, -1 })[i] or 0), 0, 0)
-		local missing = notice.title == "MISSING"
-		local gui = Build.make("SurfaceGui", { Face = Enum.NormalId.Right, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 60 }, paper)
-		Build.make("TextLabel", { Size = UDim2.fromScale(0.9, 0.2), Position = UDim2.fromScale(0.05, 0.04), BackgroundTransparency = 1, Text = notice.title, TextScaled = true, FontFace = Build.SOFT, TextColor3 = missing and Color3.fromRGB(150, 40, 60) or DUSTY_ROSE }, gui)
-		Build.make("TextLabel", { Size = UDim2.fromScale(0.9, missing and 0.34 or 0.66), Position = UDim2.fromScale(0.05, missing and 0.62 or 0.28), BackgroundTransparency = 1, Text = notice.body, TextScaled = true, FontFace = Build.HAND, TextColor3 = Color3.fromRGB(70, 60, 60) }, gui)
-		if missing then
-			local photo = P(lobby, "MissingPhoto", V(0.05, 1.1, 1.1), paper.CFrame * CF(0.06, 0.25, 0), Color3.fromRGB(150, 150, 150), M.SmoothPlastic, { CanCollide = false })
-			Build.artSurface(photo, Enum.NormalId.Right, Config.ART.miloPoster, "Milo poster photo")
+	-- The ONE info board: right in front of the spawn, in the middle of the main
+	-- path, facing you, with four flyers (Help Wanted, Missing, Lost Cat, Festival).
+	-- The path widens into a little cobble island around it so you can walk past.
+	safe("info board", function()
+		local spot = SPAWN + V(0, 0, -19) -- 19 studs straight ahead of where you spawn
+		local boardCF = CFrame.lookAt(spot, V(SPAWN.X, 0, SPAWN.Z)) -- front faces the spawn
+		-- (two side pieces only, so no cobble sits on top of the main path's cobbles)
+		pathLine(paths, spot + V(-13, 0, 0), spot + V(-4.9, 0, 0), 8, "info board, left side")
+		pathLine(paths, spot + V(4.9, 0, 0), spot + V(13, 0, 0), 8, "info board, right side")
+		-- two short sturdy legs, the board, a little slate roof (nothing taller than the roof)
+		for _, x in ipairs({ -5.2, 5.2 }) do
+			P(lobby, "BoardLeg", V(0.5, 7.2, 0.5), boardCF * CF(x, 3.6, 0.1), DARK_WOOD, M.Wood)
 		end
-		Build.ball(lobby, "Pin", 0.3, paper.Position + V(0.15, 1.5, 0), LANTERNS[i] or ROSE, M.SmoothPlastic, { CanCollide = false })
-	end
+		P(lobby, "BoardRoof", V(11.8, 0.4, 1.6), boardCF * CF(0, 7.4, 0.1), ROOF, M.Slate)
+		P(lobby, "BoardFrame", V(10.6, 4.9, 0.3), boardCF * CF(0, 4.4, 0.15), DARK_WOOD, M.Wood)
+		local board = P(lobby, "InfoBoard", V(10, 4.4, 0.35), boardCF * CF(0, 4.4, 0), Color3.fromRGB(206, 172, 132), M.Wood)
+		refs.noticePrompt = Build.prompt(board, "Read", "Info Board", 0, 12)
+		for i, notice in ipairs(StoryData.Notices) do
+			local x = -3.75 + (i - 1) * 2.5
+			local tilt = ({ -2.5, 1.5, -1, 2.5 })[i] or 0
+			local paper = P(lobby, "Flyer", V(2.1, 3.3, 0.05), boardCF * CF(x, 4.4, -0.22) * CFrame.Angles(0, 0, math.rad(tilt)), Color3.fromRGB(252, 248, 238), M.SmoothPlastic, { CanCollide = false })
+			local missing = notice.title == "MISSING"
+			local gui = Build.make("SurfaceGui", { Face = Enum.NormalId.Front, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 70, LightInfluence = 1 }, paper)
+			Build.make("TextLabel", { Size = UDim2.fromScale(0.9, 0.16), Position = UDim2.fromScale(0.05, 0.04), BackgroundTransparency = 1, Text = notice.title, TextScaled = true, FontFace = Build.SOFT, TextColor3 = missing and Color3.fromRGB(150, 40, 60) or DUSTY_ROSE }, gui)
+			Build.make("TextLabel", { Size = UDim2.fromScale(0.9, missing and 0.34 or 0.7), Position = UDim2.fromScale(0.05, missing and 0.62 or 0.24), BackgroundTransparency = 1, Text = notice.body, TextScaled = true, TextWrapped = true, FontFace = Build.HAND, TextColor3 = Color3.fromRGB(70, 60, 60) }, gui)
+			if missing then
+				local photo = P(lobby, "MissingPhoto", V(1.2, 1.2, 0.03), paper.CFrame * CF(0, 0.35, -0.04), Color3.fromRGB(200, 196, 190), M.SmoothPlastic, { CanCollide = false })
+				Build.artSurface(photo, Enum.NormalId.Front, Config.ART.miloPoster, "Milo poster photo")
+			end
+			Build.ball(lobby, "Pin", 0.22, (paper.CFrame * CF(0, 1.5, -0.06)).Position, LANTERNS[i] or ROSE, M.SmoothPlastic, { CanCollide = false })
+		end
+		print("[MochiMoon] Info board built 19 studs in front of the spawn (4 flyers)")
+	end)
 	-- the welcome board by the start, turned so you can read it from the spawn
 	safe("welcome sign", function()
 		local spot = SPAWN + V(12, 0, -16)
@@ -1876,10 +2024,9 @@ function Lobby.build(StoryData, Config)
 	postSign(lobby, CROSS + V(16, 0, -8), CROSS + V(28, 0, 0), "Shrine")
 	postSign(lobby, CROSS + V(7, 0, -16), CROSS + V(7, 0, 0), "Waiting Rooms")
 
-	-- the crossroads: a round paved plaza with the big tree in the middle
-	Build.cylinder(lobby, "CrossroadsPlaza", 0.5, 26, CROSS + V(0, -0.2, 0), STONE, M.Slate)
-	Build.cylinder(lobby, "TreeBed", 1, 8, CROSS + V(0, -0.2, 0), WOOD, M.WoodPlanks)
-	Build.sakuraTree(lobby, CROSS + V(0, 0.8, 0), 1.9, 7)
+	-- the crossroads: a round cobbled plaza with the fountain in the middle and
+	-- four benches round it, facing the water. All four paths lead into it.
+	safe("fountain plaza", buildPlaza, lobby, paths)
 	-- only the two lanterns on the market side: the other two stood inside
 	-- the Koi Pond and Shrine signposts and looked like floating lights
 	for k = 0, 1 do
