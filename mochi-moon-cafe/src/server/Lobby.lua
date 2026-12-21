@@ -91,6 +91,58 @@ local function box(parent, name, size, where, color, material)
 	return P(parent, name, size, where, color, material or M.SmoothPlastic, { CanCollide = false })
 end
 
+-- Is this space free of other things? (GetPartBoundsInBox.) The ground and
+-- walkable surfaces don't count; anything else in the box does.
+local surfaceAt -- (defined with the paths, below)
+local WALKABLE = { Cobble = true, PathBed = true, BorderStone = true, PlazaBed = true, SpawnCircle = true, SpawnInner = true, SpawnPattern = true, LobbySpawn = true, Ground = true }
+local function spaceFree(center, size, ignore)
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = ignore or {}
+	local ok, parts = pcall(function()
+		return workspace:GetPartBoundsInBox(CFrame.new(center), size, params)
+	end)
+	if not ok or not parts then
+		return true
+	end
+	for _, part in ipairs(parts) do
+		if not part:IsA("Terrain") and not WALKABLE[part.Name] and part.Transparency < 1 then
+			return false, part
+		end
+	end
+	return true
+end
+
+-- Places one prop only where its footprint is free. If something is already
+-- there it tries spots nearby; if none is free it skips the prop. Every move
+-- and skip prints a line. build(pos) makes the prop at pos (on the ground).
+-- footprint = V(width, height, depth) of the prop, measured from its base.
+local function placeProp(label, pos, footprint, build, ...)
+	local tries = { V(0, 0, 0), V(2, 0, 0), V(-2, 0, 0), V(0, 0, 2), V(0, 0, -2), V(3, 0, 3), V(-3, 0, 3), V(3, 0, -3), V(-3, 0, -3), V(4, 0, 0), V(-4, 0, 0), V(0, 0, 4), V(0, 0, -4) }
+	local firstHit
+	local _, kind = surfaceAt(pos.X, pos.Z)
+	for _, off in ipairs(tries) do
+		local spot = pos + off
+		local _, kindHere = surfaceAt(spot.X, spot.Z)
+		-- (a prop meant for the grass never slides onto a path, and the other way round)
+		local sameGround = kindHere == kind
+		-- the box starts a little above the ground, so the floor itself never counts
+		local free, hit = spaceFree(spot + V(0, 0.4 + footprint.Y / 2, 0), V(footprint.X, footprint.Y, footprint.Z))
+		if free and not sameGround then
+			free = false
+		end
+		if free then
+			if off.Magnitude > 0 then
+				print(string.format("[MochiMoon] Overlap: %s at (%.0f, %.0f) hit %s, moved %.0f studs to a clear spot", label, pos.X, pos.Z, firstHit and firstHit:GetFullName() or "?", off.Magnitude))
+			end
+			return safe(label, build, spot, ...)
+		end
+		firstHit = firstHit or hit
+	end
+	print(string.format("[MochiMoon] Overlap: %s at (%.0f, %.0f) hit %s and no clear spot nearby: skipped", label, pos.X, pos.Z, firstHit and firstHit:GetFullName() or "?"))
+	return nil
+end
+
 -- a point in a building's own space (x right, y up, +z toward the front)
 local function at(cf, x, y, z)
 	return (cf * CF(x, y, z)).Position
@@ -111,6 +163,7 @@ local PATH_MORTAR = Color3.fromRGB(204, 200, 194)
 local PATH_BORDER = Color3.fromRGB(214, 210, 204)
 local PATH_MAT = Enum.Material.SmoothPlastic
 local PATH_LIFT = 0.25 -- the cobbles' tops sit this far above the grass
+local PATH_SEGMENTS = {} -- every path built so far (for the known-height lookup below)
 
 -- the top of the ground (terrain) under a spot, ignoring the lobby's own parts
 local function groundTop(parent, pos)
@@ -142,6 +195,7 @@ local function pathLineRaw(parent, from, to, width, label, keepWidth)
 		end)
 	end
 	local top = base + PATH_LIFT
+	table.insert(PATH_SEGMENTS, { from = V(from.X, 0, from.Z), forward = forward, side = side, length = length, half = width / 2 + 0.9, top = top })
 	if label then
 		print(string.format("[MochiMoon] Path check (%s): ground top %.2f, path top %.2f", label, base, top))
 	end
@@ -185,15 +239,28 @@ local function pathLine(...)
 	safe("path", pathLineRaw, ...)
 end
 
--- The top of whatever solid thing is under a point (a floor, a rug, the ground).
--- Things that you can walk through (decorations) are skipped.
-local function floorUnder(pos, ignore)
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = ignore or {}
-	params.RespectCanCollide = true
-	local hit = workspace:Raycast(pos + V(0, 3, 0), V(0, -40, 0), params)
-	return hit and hit.Position.Y or pos.Y
+-- KNOWN surface heights in the open lobby (no raycasts, so nothing is fooled by
+-- trees or props): grass 0.00, path and plaza cobbles 0.25, spawn plaza 0.32.
+-- Buildings pass their own known floor heights instead.
+local GRASS_Y = 0
+local SPAWN_TOP = 0.32 -- top of the spawn plaza's stone circles
+local PLAZA_R = 12 -- the fountain plaza at the crossroads
+function surfaceAt(x, z)
+	local p = V(x, 0, z)
+	if (p - V(SPAWN.X, 0, SPAWN.Z)).Magnitude <= 15 then
+		return SPAWN_TOP, "spawn plaza"
+	end
+	if (p - V(CROSS.X, 0, CROSS.Z)).Magnitude <= PLAZA_R + 0.8 then
+		return PATH_LIFT, "plaza cobbles"
+	end
+	for _, seg in ipairs(PATH_SEGMENTS) do
+		local rel = p - seg.from
+		local along = rel:Dot(seg.forward)
+		if along >= -0.3 and along <= seg.length + 0.3 and math.abs(rel:Dot(seg.side)) <= seg.half then
+			return seg.top, "path"
+		end
+	end
+	return GRASS_Y, "grass"
 end
 
 -- a cushion (or bench) you can sit on: walk onto it, or press E.
@@ -208,10 +275,6 @@ local function sitSpot(parent, cf, size, label, color)
 	else
 		seat.Transparency = 1
 		seat.CanCollide = false
-		-- print the heights, so you can check nothing is sunk or floating
-		local benchTop = floorUnder(cf.Position, { seat })
-		local floor = floorUnder(cf.Position, { parent }) -- the ground under the whole bench
-		print(string.format("[MochiMoon] Seat check (%s): floor %.2f, bench top %.2f, seat top %.2f", label or "bench", floor, benchTop, cf.Position.Y + size.Y / 2))
 	end
 	local prompt = Build.prompt(seat, "Sit", label or "Cushion", 0, 7, true) -- (no line-of-sight check: the cushion's own parts would block it)
 	prompt.Triggered:Connect(function(player)
@@ -251,7 +314,7 @@ end
 local CUSHION_H, CUSHION_W = 0.7, 2.2
 local function cushion(parent, spot, toward, where, color)
 	local model = Build.make("Model", { Name = "Cushion" }, parent)
-	local floor = floorUnder(V(spot.X, spot.Y, spot.Z), { model }) -- (spot.Y: the floor height we expect)
+	local floor = spot.Y -- the caller gives the known floor height (rug top, deck top)
 	local base = CFrame.lookAt(V(spot.X, floor, spot.Z), V(toward.X, floor, toward.Z))
 	local mid = base * CF(0, CUSHION_H / 2, 0)
 	local w, r = CUSHION_W, 0.35 -- r: how round the corners are
@@ -270,7 +333,7 @@ local function cushion(parent, spot, toward, where, color)
 	Build.make("SpecialMesh", { MeshType = Enum.MeshType.Sphere }, dome)
 	Build.ball(model, "CushionButton", 0.22, (base * CF(0, CUSHION_H + 0.14, 0)).Position, edge, M.SmoothPlastic, { CanCollide = false })
 	box(model, "CushionSeam", V(w + 0.02, 0.06, w - 2 * r), mid, edge)
-	print(string.format("[MochiMoon] Seat check (%s): floor %.2f, seat top %.2f", where or "cushion", floor, floor + CUSHION_H))
+	print(string.format("[MochiMoon] Seat check (%s): cushion bottom %.2f on floor %.2f, top %.2f (%.1f thick) at (%.0f, %.0f)", where or "cushion", mid.Position.Y - CUSHION_H / 2, floor, floor + CUSHION_H, CUSHION_H, spot.X, spot.Z))
 	return seat
 end
 
@@ -283,17 +346,6 @@ local function hangingSign(parent, cf, width, text)
 		box(parent, "Cord", V(0.08, 1.4, 0.08), cf * CF(x, 1.5, 0), Color3.fromRGB(60, 40, 35))
 	end
 	return sign
-end
-
--- a standing wooden sign on two posts (for path ends)
-local function postSign(parent, ground, facing, text)
-	local cf = CFrame.lookAt(ground, V(facing.X, ground.Y, facing.Z))
-	for _, x in ipairs({ -2, 2 }) do
-		P(parent, "SignPost", V(0.4, 4.6, 0.4), cf * CF(x, 2.3, 0), DARK_WOOD, M.Wood)
-	end
-	local board = P(parent, "PathSign", V(5, 1.5, 0.3), cf * CF(0, 3.9, 0), SIGN_WOOD, M.Wood)
-	Build.sign(board, text, Enum.NormalId.Front, { color = SIGN_TEXT, font = Build.SOFT })
-	Build.sign(board, text, Enum.NormalId.Back, { color = SIGN_TEXT, font = Build.SOFT })
 end
 
 local function jar(parent, bottom, height, diameter, color, lidColor)
@@ -313,6 +365,10 @@ local function buildTerrain()
 	end
 	-- wide enough that the edge of the grass is never visible past the hedge
 	terrain:FillBlock(CF(0, -6, 0), V(760, 12, 760), M.Grass)
+	-- no grass blades: they grew over bench legs and cushions and made them look sunk
+	pcall(function()
+		terrain.Decoration = false
+	end)
 	-- under paths and buildings: light warm grey (never dark dirt)
 	pcall(function()
 		terrain:SetMaterialColor(M.Pavement, Color3.fromRGB(222, 218, 212))
@@ -1171,6 +1227,7 @@ local function buildPond(parent, c, refs, terrain)
 	P(pond, "BenchLegs", V(4.4, 1.5, 1.4), benchCF * CF(0, 0.75, 0), DARK_WOOD, M.Wood)
 	sitSpot(pond, benchCF * CF(-1.2, 2, 0), V(2, 0.2, 1.6), "Bench")
 	sitSpot(pond, benchCF * CF(1.2, 2, 0), V(2, 0.2, 1.6), "Bench")
+	print(string.format("[MochiMoon] Bench check at (%.0f, %.0f): legs bottom %.2f, grass %.2f (koi pond bench)", benchCF.X, benchCF.Z, benchCF.Y, surfaceAt(benchCF.X, benchCF.Z)))
 
 	Build.stoneLantern(pond, c + V(-14, 0, 19))
 	Build.stoneLantern(pond, c + V(29, 0, -16))
@@ -1343,8 +1400,13 @@ end
 -- Small things that make the lobby feel lived in
 ---------------------------------------------------------------------
 
-local function bench(parent, ground, facing)
-	ground = V(ground.X, floorUnder(V(ground.X, ground.Y, ground.Z)), ground.Z) -- stand on the real ground
+-- surfaceY: the known height of what the bench stands on (nil = look it up:
+-- grass 0.00, path or plaza cobbles 0.25). The legs' bottoms rest exactly on it.
+local function bench(parent, ground, facing, surfaceY)
+	local surface, kind = surfaceAt(ground.X, ground.Z)
+	surface = surfaceY or surface
+	ground = V(ground.X, surface, ground.Z)
+	-- level: always turn flat (facing at the same height), never tilted
 	local cf = CFrame.lookAt(ground, V(facing.X, ground.Y, facing.Z)) -- you sit facing -Z
 	local model = Build.make("Model", { Name = "Bench" }, parent)
 	-- four upright legs, a seat of three planks, a backrest of two slats on posts, armrests
@@ -1363,6 +1425,13 @@ local function bench(parent, ground, facing)
 		P(model, "BenchSlat", V(4.5, 0.45, 0.16), cf * CF(0, y, 0.66), WOOD, M.Wood)
 	end
 	local seat = sitSpot(model, cf * CF(0, 1.8, 0), V(4, 0.2, 1.4), "Bench")
+	local lowest = math.huge
+	for _, leg in ipairs(model:GetChildren()) do
+		if leg.Name == "BenchLeg" then
+			lowest = math.min(lowest, leg.Position.Y - leg.Size.Y / 2)
+		end
+	end
+	print(string.format("[MochiMoon] Bench check at (%.0f, %.0f): legs bottom %.2f, %s %.2f%s", ground.X, ground.Z, lowest, surfaceY and "floor" or kind, surface, math.abs(lowest - surface) < 0.01 and "" or "  MISMATCH"))
 	return seat
 end
 
@@ -1450,7 +1519,6 @@ end
 -- The fountain plaza at the crossroads: a mortar disc, rings of cobbles,
 -- border stones (with gaps where the four paths come in), the fountain,
 -- four real benches facing it, and the ginger cat loafing by one of them.
-local PLAZA_R = 12
 local function buildPlaza(lobby, paths)
 	local plaza = Build.make("Model", { Name = "FountainPlaza" }, lobby)
 	local top = PATH_LIFT -- same height as the path cobbles
@@ -1598,8 +1666,7 @@ local function buildFortuneTent(parent, refs, StoryData)
 	clearGrass(cf, V(W + 2, 0, D + 2))
 	P(tent, "TentFloor", V(W + 1, FLOOR, D + 1), cf * CF(0, FLOOR / 2, 0), DECK, M.WoodPlanks)
 	P(tent, "Step", V(4, 0.2, 1.2), cf * CF(0, 0.1, -D / 2 - 1.1), STONE, M.SmoothPlastic)
-	P(tent, "Rug", V(7, 0.06, 4.6), cf * CF(0, FLOOR + 0.03, 1), Color3.fromRGB(226, 186, 192), M.SmoothPlastic)
-	P(tent, "RugBorder", V(7.4, 0.04, 5), cf * CF(0, FLOOR + 0.02, 1), Color3.fromRGB(196, 140, 150), M.SmoothPlastic)
+	-- (no rug: the flat pink pad by the entrance looked like a sunk cushion)
 
 	-- four upright corner posts
 	for _, x in ipairs({ -W / 2, W / 2 }) do
@@ -1703,6 +1770,8 @@ end
 
 function decorateLobby(lobby, refs, StoryData, Config)
 	local decor = Build.make("Model", { Name = "Decor" }, lobby)
+	-- the tent first, so the small props after it can see it and keep clear
+	safe("fortune tent", buildFortuneTent, decor, refs, StoryData)
 	-- along the long path to the shrine: benches, lantern posts, flower beds and low fences
 	local function alongPath(from, to, sideOffset, skipNear)
 		local dir = (to - from)
@@ -1722,18 +1791,40 @@ function decorateLobby(lobby, refs, StoryData, Config)
 				local left = pos + sideV * sideOffset
 				local right = pos - sideV * sideOffset
 				local kind = i % 4
+				local alongX = math.abs(f.X) > math.abs(f.Z)
+				local function hedgeSize(len)
+					return alongX and V(len, 2.2, 1.8) or V(1.8, 2.2, len)
+				end
+				local benchSize = alongX and V(5.2, 3.4, 2) or V(2, 3.4, 5.2)
+				local function lantern(spot)
+					placeProp("lamp post", spot, V(2.4, 7, 1.2), function(at)
+						lanternPost(decor, at)
+					end)
+				end
+				local function bed(spot, seed)
+					placeProp("flower bed", spot, V(4.4, 1.6, 4.4), function(at)
+						flowerBed(decor, at, seed)
+					end)
+				end
+				local function hedge(spot, len)
+					placeProp("hedge", spot, hedgeSize(len), function(at)
+						hedgeBlock(decor, at, len, at + f)
+					end)
+				end
 				if kind == 1 then
-					safe("lantern post", lanternPost, decor, left)
-					safe("flower bed", flowerBed, decor, right, i)
+					lantern(left)
+					bed(right, i)
 				elseif kind == 2 then
-					safe("bench", bench, decor, right - sideV * 1, pos)
-					safe("hedge", hedgeBlock, decor, left + sideV * 1, 6, left + sideV * 1 + f)
+					placeProp("bench", right - sideV * 1, benchSize, function(at)
+						bench(decor, at, at + sideV * 6) -- faces the path
+					end)
+					hedge(left + sideV * 1, 6)
 				elseif kind == 3 then
-					safe("flower bed", flowerBed, decor, left, i + 2)
-					safe("lantern post", lanternPost, decor, right)
+					bed(left, i + 2)
+					lantern(right)
 				else
-					safe("hedge", hedgeBlock, decor, left + sideV * 1, 7, left + sideV * 1 + f)
-					safe("hedge", hedgeBlock, decor, right - sideV * 1, 7, right - sideV * 1 + f)
+					hedge(left + sideV * 1, 7)
+					hedge(right - sideV * 1, 7)
 				end
 			end
 		end
@@ -1746,10 +1837,15 @@ function decorateLobby(lobby, refs, StoryData, Config)
 	-- right at the edge of the waiting-room path: a vending machine, a bench and a
 	-- flower bed for the people waiting. (No lone props out in the grass: the
 	-- fountain is in the plaza now, the cat sits by a plaza bench.)
-	safe("vending machine", vendingMachine, decor, V(-34, 0, LAWN_Z - 6.2), V(-34, 0, LAWN_Z))
-	safe("flower bed", flowerBed, decor, V(34, 0, LAWN_Z - 6), 3)
-	safe("bench", bench, decor, V(12, 0, LAWN_Z - 5.6), V(12, 0, LAWN_Z))
-	safe("fortune tent", buildFortuneTent, decor, refs, StoryData)
+	placeProp("vending machine", V(-34, 0, LAWN_Z - 6.2), V(4.4, 7.6, 3.4), function(at)
+		vendingMachine(decor, at, V(at.X, 0, LAWN_Z))
+	end)
+	placeProp("flower bed", V(34, 0, LAWN_Z - 6), V(4.4, 1.6, 4.4), function(at)
+		flowerBed(decor, at, 3)
+	end)
+	placeProp("bench", V(12, 0, LAWN_Z - 6), V(5.2, 3.4, 2), function(at)
+		bench(decor, at, V(at.X, 0, LAWN_Z))
+	end)
 
 	-- Studio only: a test sign showing four fonts side by side (pick one for Config.FONTS.signs)
 	if game:GetService("RunService"):IsStudio() then safe("font test sign", function()
@@ -1791,7 +1887,7 @@ local function spawnPeople(lobby, refs, StoryData, Config)
 	})
 	-- Pip: small, oversized mustard sweater, shorts, messy hair, a paper lantern charm on his belt
 	add("pip", {
-		ground = refs.pipSpot.ground, facing = refs.pipSpot.facing, small = true,
+		ground = V(refs.pipSpot.ground.X, surfaceAt(refs.pipSpot.ground.X, refs.pipSpot.ground.Z), refs.pipSpot.ground.Z), facing = refs.pipSpot.facing, small = true,
 		look = { skin = Color3.fromRGB(214, 164, 132), top = Color3.fromRGB(214, 172, 80), bottom = Color3.fromRGB(110, 96, 82), legs = "shorts", socks = CREAM, shoes = Color3.fromRGB(150, 100, 80), sole = CREAM },
 		hair = { "messy", Color3.fromRGB(60, 42, 36) },
 		pieces = { "sweater", "lanternCharm", "sneakers" }, prop = "jar", action = "jar",
@@ -1826,7 +1922,7 @@ local function spawnPeople(lobby, refs, StoryData, Config)
 	})
 	-- Kenji: the delivery guy, walking up and down the street
 	local kenji = add("kenji", {
-		ground = V(2.5, 0, 90), facing = V(2.5, 0, 0), walker = true,
+		ground = V(2.5, surfaceAt(2.5, 90), 90), facing = V(2.5, 0, 0), walker = true,
 		look = { skin = Color3.fromRGB(230, 190, 160), top = Color3.fromRGB(196, 150, 112), bottom = Color3.fromRGB(80, 76, 84), shoes = Color3.fromRGB(60, 50, 48), cap = DARK_WOOD },
 		hair = { "short", Color3.fromRGB(50, 38, 34) },
 		pieces = { "deliveryCap" }, carry = true, action = "carry",
@@ -1878,7 +1974,7 @@ local function spawnPeople(lobby, refs, StoryData, Config)
 	}
 	for id, points in pairs(walkers) do
 		local person = add(id, {
-			ground = points[1], facing = points[2], walker = true,
+			ground = V(points[1].X, surfaceAt(points[1].X, points[1].Z), points[1].Z), facing = points[2], walker = true,
 			-- Aiko: soft pink cardigan over a cream top, long skirt, ponytail.
 			-- Taro: warm brown jacket over a cream shirt, dark trousers, sneakers.
 			look = id == "walkerA"
@@ -1924,17 +2020,25 @@ function Lobby.build(StoryData, Config)
 		Name = "LobbySpawn", Size = V(10, 1, 10), Position = SPAWN + V(0, -0.2, 0), Anchored = true,
 		Neutral = true, Transparency = 1, CanCollide = false, Duration = 0,
 	}, lobby)
-	for _, degrees in ipairs({ 45, 90, 135, 225, 315 }) do -- not on the paths (0, 180, 270)
+	-- stone lanterns round the plaza: not on the paths (0, 180, 270 degrees), and
+	-- none at 225 (front left), so nothing stands between you and the info board
+	for _, degrees in ipairs({ 45, 90, 135, 315 }) do
 		local angle = math.rad(degrees)
-		Build.stoneLantern(lobby, SPAWN + V(math.cos(angle) * 17, 0, math.sin(angle) * 17))
+		placeProp("stone lantern", SPAWN + V(math.cos(angle) * 17, 0, math.sin(angle) * 17), V(2.6, 5, 2.6), function(pos)
+			Build.stoneLantern(lobby, pos)
+		end)
 	end
-	-- flower planters around the plaza (gaps left for the paths)
+	-- flower planters around the plaza (gaps left for the paths, and none in
+	-- front of the info board at 247.5 degrees)
 	for k = 0, 7 do
 		local angle = k / 8 * math.pi * 2 + math.pi / 8
-		local pos = SPAWN + V(math.cos(angle) * 21, 0, math.sin(angle) * 21)
-		P(lobby, "Planter", V(3, 1.2, 1.6), CFrame.lookAt(pos + V(0, 0.6, 0), SPAWN + V(0, 0.6, 0)), WOOD, M.WoodPlanks)
-		for f = 0, 3 do
-			Build.ball(lobby, "Flower", 0.6, pos + V(math.cos(angle + f) * 0.6, 1.5, math.sin(angle + f) * 0.4), LANTERNS[(k + f) % 4 + 1], M.SmoothPlastic, { CanCollide = false })
+		if k ~= 5 then
+			placeProp("planter", SPAWN + V(math.cos(angle) * 21, 0, math.sin(angle) * 21), V(3.2, 1.4, 3.2), function(pos)
+				P(lobby, "Planter", V(3, 1.2, 1.6), CFrame.lookAt(pos + V(0, 0.6, 0), SPAWN + V(0, 0.6, 0)), WOOD, M.WoodPlanks)
+				for f = 0, 3 do
+					Build.ball(lobby, "Flower", 0.6, pos + V(math.cos(angle + f) * 0.6, 1.5, math.sin(angle + f) * 0.4), LANTERNS[(k + f) % 4 + 1], M.SmoothPlastic, { CanCollide = false })
+				end
+			end)
 		end
 	end
 
@@ -1950,22 +2054,25 @@ function Lobby.build(StoryData, Config)
 	refs.pipSpot = { ground = at(fundCF, 3.2, 0, 5.4), facing = at(fundCF, 1, 0, 12) }
 	pathLine(paths, SPAWN + V(15, 0, 0), SPAWN + V(29, 0, 0), 6, "spawn -> lantern fund")
 
-	-- The ONE info board: right in front of the spawn, in the middle of the main
-	-- path, facing you, with four flyers (Help Wanted, Missing, Lost Cat, Festival).
-	-- The path widens into a little cobble island around it so you can walk past.
+	-- The ONE info board: beside the main path on the left, just before the gate,
+	-- turned 25 degrees toward the spawn. The walkway through the gate stays clear.
+	-- Four flyers: Help Wanted, Missing, Lost Cat, Lantern Festival.
 	safe("info board", function()
-		local spot = SPAWN + V(0, 0, -19) -- 19 studs straight ahead of where you spawn
-		local boardCF = CFrame.lookAt(spot, V(SPAWN.X, 0, SPAWN.Z)) -- front faces the spawn
-		-- (two side pieces only, so no cobble sits on top of the main path's cobbles)
-		pathLine(paths, spot + V(-13, 0, 0), spot + V(-4.9, 0, 0), 8, "info board, left side")
-		pathLine(paths, spot + V(4.9, 0, 0), spot + V(13, 0, 0), 8, "info board, right side")
-		-- two short sturdy legs, the board, a little slate roof (nothing taller than the roof)
-		for _, x in ipairs({ -5.2, 5.2 }) do
-			P(lobby, "BoardLeg", V(0.5, 7.2, 0.5), boardCF * CF(x, 3.6, 0.1), DARK_WOOD, M.Wood)
+		local spot = V(-12.5, 0, 95.5)
+		local toward = V(math.sin(math.rad(25)), 0, math.cos(math.rad(25))) -- +Z is toward the spawn
+		local boardCF = CFrame.lookAt(spot, spot + toward) -- the front (with the flyers) faces the spawn side
+		local made = {}
+		local function part(...)
+			local p = P(...)
+			table.insert(made, p)
+			return p
 		end
-		P(lobby, "BoardRoof", V(11.8, 0.4, 1.6), boardCF * CF(0, 7.4, 0.1), ROOF, M.Slate)
-		P(lobby, "BoardFrame", V(10.6, 4.9, 0.3), boardCF * CF(0, 4.4, 0.15), DARK_WOOD, M.Wood)
-		local board = P(lobby, "InfoBoard", V(10, 4.4, 0.35), boardCF * CF(0, 4.4, 0), Color3.fromRGB(206, 172, 132), M.Wood)
+		for _, x in ipairs({ -5.2, 5.2 }) do
+			part(lobby, "BoardLeg", V(0.5, 7.2, 0.5), boardCF * CF(x, 3.6, 0.1), DARK_WOOD, M.Wood)
+		end
+		part(lobby, "BoardRoof", V(11.8, 0.4, 1.6), boardCF * CF(0, 7.4, 0.1), ROOF, M.Slate)
+		part(lobby, "BoardFrame", V(10.6, 4.9, 0.3), boardCF * CF(0, 4.4, 0.15), DARK_WOOD, M.Wood)
+		local board = part(lobby, "InfoBoard", V(10, 4.4, 0.35), boardCF * CF(0, 4.4, 0), Color3.fromRGB(206, 172, 132), M.Wood)
 		refs.noticePrompt = Build.prompt(board, "Read", "Info Board", 0, 12)
 		for i, notice in ipairs(StoryData.Notices) do
 			local x = -3.75 + (i - 1) * 2.5
@@ -1981,19 +2088,17 @@ function Lobby.build(StoryData, Config)
 			end
 			Build.ball(lobby, "Pin", 0.22, (paper.CFrame * CF(0, 1.5, -0.06)).Position, LANTERNS[i] or ROSE, M.SmoothPlastic, { CanCollide = false })
 		end
-		print("[MochiMoon] Info board built 19 studs in front of the spawn (4 flyers)")
-	end)
-	-- the welcome board by the start, turned so you can read it from the spawn
-	safe("welcome sign", function()
-		local spot = SPAWN + V(12, 0, -16)
-		local signCF = CFrame.lookAt(spot, V(SPAWN.X, 0, SPAWN.Z)) -- front faces the spawn
-		local welcome = P(lobby, "WelcomeSign", V(9, 3.4, 0.5), signCF * CF(0, 5, 0), SIGN_WOOD, M.Wood)
-		Build.sign(welcome, "Sakura Street\nlantern festival", Enum.NormalId.Front)
-		Build.sign(welcome, "Sakura Street\nlantern festival", Enum.NormalId.Back)
-		P(lobby, "WelcomeRoof", V(10, 0.4, 1.4), signCF * CF(0, 6.9, 0), ROOF, M.Slate)
-		for _, dx in ipairs({ -4.2, 4.2 }) do
-			P(lobby, "SignPost", V(0.6, 7, 0.6), signCF * CF(dx, 3.5, 0), DARK_WOOD, M.Wood)
+		-- how close the board's nearest corner comes to the middle of the path (x = 0)
+		local nearest = math.huge
+		for _, p in ipairs(made) do
+			for _, sx in ipairs({ -0.5, 0.5 }) do
+				for _, sz in ipairs({ -0.5, 0.5 }) do
+					local corner = p.CFrame * V(p.Size.X * sx, 0, p.Size.Z * sz)
+					nearest = math.min(nearest, math.abs(corner.X - SPAWN.X))
+				end
+			end
 		end
+		print(string.format("[MochiMoon] Info board built left of the main path at (%.1f, %.1f), turned 25 degrees to the spawn: nearest edge %.2f studs from the path centre line (walkway through the gate: %.1f studs clear)", spot.X, spot.Z, nearest, nearest + 6.3))
 	end)
 	Build.torii(lobby, SPAWN + V(0, 0, -26), 14, 15, "Sakura Street")
 
@@ -2018,11 +2123,7 @@ function Lobby.build(StoryData, Config)
 	pathLine(paths, pc + V(28, 0, 0), pc + V(20, 0, -23), 4, nil, true)
 	pathLine(paths, pc + V(20, 0, -23), pc + V(0, 0, -23), 4, nil, true)
 
-	-- signs only for the far places, where the paths leave the crossroads
-	-- (the Break Room is right there, so it needs no sign)
-	postSign(lobby, CROSS + V(-16, 0, -8), CROSS + V(-28, 0, 0), "Koi Pond")
-	postSign(lobby, CROSS + V(16, 0, -8), CROSS + V(28, 0, 0), "Shrine")
-	postSign(lobby, CROSS + V(7, 0, -16), CROSS + V(7, 0, 0), "Waiting Rooms")
+	-- (no direction signs: the paths and the buildings' own name signs are enough)
 
 	-- the crossroads: a round cobbled plaza with the fountain in the middle and
 	-- four benches round it, facing the water. All four paths lead into it.
@@ -2031,7 +2132,9 @@ function Lobby.build(StoryData, Config)
 	-- the Koi Pond and Shrine signposts and looked like floating lights
 	for k = 0, 1 do
 		local angle = k / 4 * math.pi * 2 + math.pi / 4
-		Build.stoneLantern(lobby, CROSS + V(math.cos(angle) * 15, 0.3, math.sin(angle) * 15))
+		placeProp("stone lantern", CROSS + V(math.cos(angle) * 15, 0, math.sin(angle) * 15), V(2.6, 5, 2.6), function(pos)
+			Build.stoneLantern(lobby, pos)
+		end)
 	end
 
 	-----------------------------------------------------------------
@@ -2068,18 +2171,36 @@ function Lobby.build(StoryData, Config)
 	end
 
 	-- lantern strings across the street, plain cloth banners in the gaps between stalls
-	for _, z in ipairs({ STALL_ZS[1] + 14, STALL_ZS[1] - 15, STALL_ZS[2] - 15, STALL_ZS[3] - 15 }) do
+	-- (the first row is just inside the gate, so it is not in front of the info
+	-- board; the last row is clear of the crossroads lanterns, whose posts it ran through)
+	for _, z in ipairs({ STALL_ZS[1] + 6, STALL_ZS[1] - 15, STALL_ZS[2] - 15, STALL_ZS[3] - 10 }) do
+		local free = true
 		for _, x in ipairs({ -10, 10 }) do
-			P(lobby, "StringPost", V(0.5, 13, 0.5), V(x, 6.5, z), DARK_WOOD, M.Wood)
+			if not spaceFree(V(x, 6.9, z), V(0.6, 12.8, 0.6)) then
+				free = false
+			end
 		end
-		Build.lanternString(lobby, V(-10, 13, z), V(10, 13, z), 7, LANTERNS)
+		if free then
+			for _, x in ipairs({ -10, 10 }) do
+				P(lobby, "StringPost", V(0.5, 13, 0.5), V(x, 6.5, z), DARK_WOOD, M.Wood)
+			end
+			Build.lanternString(lobby, V(-10, 13, z), V(10, 13, z), 7, LANTERNS)
+		else
+			print(string.format("[MochiMoon] Overlap: lantern string posts at z %.0f hit something: string skipped", z))
+		end
 	end
-	for i, z in ipairs({ STALL_ZS[1] - 15, STALL_ZS[2] - 15, STALL_ZS[3] - 15 }) do
-		Build.nobori(lobby, V(-8, 0, z - 3), (i % 2 == 0) and ROSE or CREAM, { trim = WOOD, height = 11 })
-		Build.nobori(lobby, V(7, 0, z - 4), (i % 2 == 0) and CREAM or ROSE, { trim = DUSTY_ROSE, height = 10.5 })
+	for i, z in ipairs({ STALL_ZS[1] - 15, STALL_ZS[2] - 15, STALL_ZS[3] - 10 }) do
+		placeProp("banner", V(-8, 0, z - 3), V(1.6, 10, 1.6), function(pos)
+			Build.nobori(lobby, pos, (i % 2 == 0) and ROSE or CREAM, { trim = WOOD, height = 11 })
+		end)
+		placeProp("banner", V(7, 0, z - 4), V(1.6, 10, 1.6), function(pos)
+			Build.nobori(lobby, pos, (i % 2 == 0) and CREAM or ROSE, { trim = DUSTY_ROSE, height = 10.5 })
+		end)
 	end
 	for _, x in ipairs({ -36, 36 }) do -- a few along the side paths too
-		Build.nobori(lobby, V(x, 0, CROSS.Z - 6), ROSE, { trim = WOOD, height = 10 })
+		placeProp("banner", V(x, 0, CROSS.Z - 6), V(1.6, 10, 1.6), function(pos)
+			Build.nobori(lobby, pos, ROSE, { trim = WOOD, height = 10 })
+		end)
 	end
 	end)
 
@@ -2099,7 +2220,9 @@ function Lobby.build(StoryData, Config)
 	end
 	Build.paperLantern(lobby, V(0, 7, LAWN_Z), LANTERNS[1])
 	for _, x in ipairs({ -39, 0, 39 }) do
-		Build.stoneLantern(lobby, V(x, 0, LAWN_Z - 7))
+		placeProp("stone lantern", V(x, 0, LAWN_Z - 7), V(2.6, 5, 2.6), function(pos)
+			Build.stoneLantern(lobby, pos)
+		end)
 	end
 
 	-- Trees: around the edges and between areas, never on a path
@@ -2118,7 +2241,9 @@ function Lobby.build(StoryData, Config)
 		V(-100, 0, -60), V(100, 0, -58), V(-120, 0, 90), V(120, 0, 92),
 	}
 	for i, pos in ipairs(treeSpots) do
-		safe("tree", Build.sakuraTree, lobby, pos, 1 + (i % 4) * 0.15, i * 17)
+		placeProp("tree", pos, V(3, 8, 3), function(spot)
+			Build.sakuraTree(lobby, spot, 1 + (i % 4) * 0.15, i * 17)
+		end)
 	end
 	Build.fireflies(lobby, V(EDGE.east - EDGE.west, 12, EDGE.south - EDGE.north), V((EDGE.west + EDGE.east) / 2, 6, (EDGE.north + EDGE.south) / 2), 22)
 
@@ -2167,6 +2292,20 @@ function Lobby.build(StoryData, Config)
 	safe("decorations", decorateLobby, lobby, refs, StoryData, Config)
 
 	safe("lobby people", spawnPeople, lobby, refs, StoryData, Config)
+
+	-- every "Sit" spot in the lobby, with where it is and how thick it is
+	safe("seat list", function()
+		local count = 0
+		for _, seat in ipairs(lobby:GetDescendants()) do
+			if seat:IsA("Seat") then
+				local prompt = seat:FindFirstChildOfClass("ProximityPrompt")
+				local isCushion = seat.Name == "CushionSeat" and seat.Parent and seat.Parent.Name == "Cushion"
+				count += 1
+				print(string.format("[MochiMoon] Sit prompt %d: %s at (%.1f, %.2f, %.1f), seat %.2f thick%s", count, prompt and prompt.ObjectText or seat.Name, seat.Position.X, seat.Position.Y, seat.Position.Z, seat.Size.Y,
+					isCushion and (seat.Size.Y >= 0.6 and ", a puffy cushion" or "  TOO THIN") or (prompt and " (bench seat)" or " (chair: walk into it to sit)")))
+			end
+		end
+	end)
 
 	lobby:SetAttribute("CameraFocus", V(0, 10, 60))
 	lobby:SetAttribute("SpawnPoint", SPAWN + V(0, 3, 0)) -- the title screen films around this spot

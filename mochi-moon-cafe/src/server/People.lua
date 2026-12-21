@@ -589,20 +589,9 @@ function People.spawn(parent, spec)
 	local root = model:FindFirstChild("HumanoidRootPart")
 	local head = classicHead(model, skin)
 
-	-- Find the real floor under their spot (a raycast straight down), so the feet
-	-- stand ON it: not sunk into it, not floating.
-	local ground = spec.ground
-	pcall(function()
-		local params = RaycastParams.new()
-		params.FilterType = Enum.RaycastFilterType.Exclude
-		params.FilterDescendantsInstances = { model }
-		params.RespectCanCollide = true
-		local hit = workspace:Raycast(spec.ground + V(0, 3, 0), V(0, -20, 0), params)
-		if hit then
-			ground = V(spec.ground.X, hit.Position.Y, spec.ground.Z)
-		end
-	end)
-	spec.ground = ground
+	-- spec.ground.Y is the KNOWN height of what they stand on (grass 0.00, path 0.25,
+	-- stall deck 0.50, Break Room deck 0.60, dock 0.95, shrine 1.20 / 2.20, ...).
+	-- No raycast: it could land on a counter or a tree.
 
 	-- Stand exactly on the floor: measure where the feet really are, then move the whole body
 	model:PivotTo(CFrame.lookAt(spec.ground + V(0, 5, 0), V(spec.facing.X, spec.ground.Y + 5, spec.facing.Z)))
@@ -614,7 +603,13 @@ function People.spawn(parent, spec)
 	end
 	if lowest < math.huge then
 		model:PivotTo(model:GetPivot() + V(0, spec.ground.Y - lowest, 0))
-		print(string.format("[MochiMoon] %s placed: feet on the floor at %.2f", tostring(spec.name), spec.ground.Y))
+		local feet = math.huge
+		for _, p in ipairs(model:GetChildren()) do
+			if p:IsA("BasePart") and p.Name:find("Foot") then
+				feet = math.min(feet, p.Position.Y - p.Size.Y / 2)
+			end
+		end
+		print(string.format("[MochiMoon] %s placed: feet bottom %.2f, surface %.2f%s", tostring(spec.name), feet, spec.ground.Y, math.abs(feet - spec.ground.Y) < 0.01 and "" or "  MISMATCH"))
 		-- the Humanoid needs to know its leg length too (for walking people)
 		humanoid.HipHeight = (root.Position.Y - root.Size.Y / 2) - spec.ground.Y
 	end

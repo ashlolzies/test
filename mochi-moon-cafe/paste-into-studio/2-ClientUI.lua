@@ -1105,14 +1105,32 @@ runSection("Hands: reading, koi food, eating", function()
 	-------------------------------------------------------------------
 	-- Reading: pick it up from the table, bring it close, hold, lower
 	-------------------------------------------------------------------
+	-- (sizes in studs; the paper is held far enough away that it fills about half
+	-- the screen's height, whatever the camera's field of view)
 	local PAPER = {
 		note = { size = Vector2.new(0.92, 1.15), color = Color3.fromRGB(252, 247, 236) },
-		fortune = { size = Vector2.new(0.6, 1.25), color = Color3.fromRGB(250, 242, 226) },
+		fortune = { size = Vector2.new(0.75, 1.15), color = Color3.fromRGB(250, 242, 226) },
 		photo = { size = Vector2.new(0.95, 1.15), color = Color3.fromRGB(252, 252, 248) },
-		flyer = { size = Vector2.new(1, 1.3), color = Color3.fromRGB(250, 248, 240) },
+		flyer = { size = Vector2.new(0.95, 1.25), color = Color3.fromRGB(250, 248, 240) },
 	}
+	local SCREEN_SHARE_H, SCREEN_SHARE_W = 0.5, 0.42 -- how much of the screen the paper may cover
 	local TABLE_X = cf(0.4, -1.95, -2.4, -75, 0, 8)
-	local READ_X = cf(0, 0.2, -1.75, 0, 0, 0)
+	-- held straight in front of your eyes, centred on the screen
+	-- (+0.22 cancels the hands' "sit a little lower" offset)
+	local function readX(w, h)
+		local okView, fovDeg, vp = pcall(function()
+			return camera.FieldOfView, camera.ViewportSize
+		end)
+		if not okView or type(fovDeg) ~= "number" or typeof(vp) ~= "Vector2" then
+			fovDeg, vp = 70, Vector2.new(16, 9)
+		end
+		local fov = math.rad(fovDeg)
+		local viewH = 2 * math.tan(fov / 2)
+		local viewW = viewH * (vp.X / math.max(vp.Y, 1))
+		local d = math.max(h / (SCREEN_SHARE_H * viewH), w / (SCREEN_SHARE_W * viewW), 1.2)
+		return CFrame.new(0, 0.22, -d)
+	end
+	local READ_X = cf(0, 0.22, -1.75, 0, 0, 0)
 	local DOWN_X = cf(0.35, -2.5, -2.0, -60, 0, 0)
 	local reading = nil
 
@@ -1131,18 +1149,23 @@ runSection("Hands: reading, koi food, eating", function()
 				text(gui, { Size = UDim2.fromScale(0.86, 0.12), Position = UDim2.fromScale(0.07, top), FontFace = F_HEAVY, TextColor3 = (title == "MISSING") and Color3.fromRGB(150, 62, 70) or INK, Text = title })
 				top = 0.2
 			end
-			text(gui, { Size = UDim2.fromScale(0.86, 0.92 - top), Position = UDim2.fromScale(0.07, top), FontFace = HAND_FONT, TextColor3 = INK, Text = fillName(info.body or ""), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
+			-- the words shrink to fit the paper (TextScaled + wrapped), so every word shows
+			local body = text(gui, { Size = UDim2.fromScale(0.86, 0.9 - top), Position = UDim2.fromScale(0.07, top), FontFace = HAND_FONT, TextColor3 = INK, Text = fillName(info.body or ""), TextWrapped = true, TextScaled = true, TextYAlignment = Enum.TextYAlignment.Top })
+			make("UITextSizeConstraint", { MaxTextSize = 40, MinTextSize = 8 }, body)
 		end
 		return paper, w, h
 	end
 
+	-- the hands hold the paper by its bottom corners from BEHIND and below,
+	-- so the fingers never cover a word
 	local function gripFor(w, h, sideSign)
-		return CFrame.new(sideSign * (w / 2 - 0.06), -h / 2 + 0.04, 0.07) * CFrame.Angles(rad(72), 0, rad(-sideSign * 12))
+		return CFrame.new(sideSign * (w / 2 - 0.02), -h / 2 - 0.08, -0.06) * CFrame.Angles(rad(72), 0, rad(-sideSign * 12))
 	end
 
 	local function readStep(dt)
 		local r = reading
 		local t = os.clock() - r.start
+		READ_X = readX(r.w, r.h)
 		local X
 		if r.phase == "up" then
 			X = (t < 0.45) and TABLE_X or lerpTo(TABLE_X, READ_X, (t - 0.45) / 0.65)
@@ -1151,7 +1174,7 @@ runSection("Hands: reading, koi food, eating", function()
 			end
 		elseif r.phase == "hold" then
 			X = READ_X * CFrame.new(0, math.sin(os.clock() * 1.4) * 0.008, 0)
-			if t > r.auto then
+			if r.auto and t > r.auto then
 				Hands.endRead()
 			end
 		else
@@ -1160,6 +1183,7 @@ runSection("Hands: reading, koi food, eating", function()
 				reading = nil
 				Hands.custom = nil
 				clearHolder()
+				Hands.readDone:Fire()
 				return nil
 			end
 		end
@@ -1190,7 +1214,8 @@ runSection("Hands: reading, koi food, eating", function()
 		Hands.prepare()
 		clearHolder()
 		local paper, w, h = buildPaper(info)
-		reading = { phase = "up", start = os.clock(), paper = paper, w = w, h = h, fold = info.kind == "fortune", gripR = gripFor(w, h, 1), gripL = gripFor(w, h, -1), L = Hands.REST_L, auto = info.auto or 30, base = camera.CFrame }
+		-- held up until you click, tap or press a key (auto = seconds, only for the test panel)
+		reading = { phase = "up", start = os.clock(), paper = paper, w = w, h = h, fold = info.kind == "fortune", gripR = gripFor(w, h, 1), gripL = gripFor(w, h, -1), L = Hands.REST_L, auto = info.auto, base = camera.CFrame }
 		holder.Parent = camera
 		sfx("paper")
 		Hands.custom = function(dt, base)
@@ -1205,6 +1230,20 @@ runSection("Hands: reading, koi food, eating", function()
 			reading.phase, reading.start = "down", os.clock()
 		end
 	end
+	Hands.readDone = Instance.new("BindableEvent")
+	function Hands.isReading()
+		return reading ~= nil
+	end
+	-- click, tap or any key lowers the paper (once it is fully up)
+	UserInputService.InputBegan:Connect(function(input)
+		if reading and reading.phase == "hold" and os.clock() - reading.start > 0.3 then
+			local t = input.UserInputType
+			if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch or t == Enum.UserInputType.Keyboard or t == Enum.UserInputType.Gamepad1 then
+				print("[MochiMoon] Reading: put the paper down")
+				Hands.endRead()
+			end
+		end
+	end)
 
 	-------------------------------------------------------------------
 	-- Koi food: dip into the bowl, pinch, lift, toss
@@ -2007,9 +2046,31 @@ runSection("Dialogue box", function()
 		if line.effect then
 			handleEffect(line.effect)
 		end
-		if line.read and Hands.read then
-			-- the paper comes up in your hands while the line is shown
+		if line.read and Hands.read and Hands.readDone then
+			-- Reading: the dialogue box and the E prompts hide, the paper comes up
+			-- in your hands and stays until you click or press a key.
+			if not line.speaker and line.text and line.text ~= "" then
+				-- (a narration line, like "You open the slip", is shown first)
+				arrow.Visible = false
+				typeText(fillName(line.text))
+				arrow.Visible = true
+				advance.Event:Wait()
+				arrow.Visible = false
+			end
+			dialogueGui.Enabled = false
+			local promptService = game:GetService("ProximityPromptService")
+			local promptsWere = true
+			pcall(function()
+				promptsWere = promptService.Enabled
+				promptService.Enabled = false
+			end)
 			Hands.read(line.read)
+			Hands.readDone.Event:Wait()
+			pcall(function()
+				promptService.Enabled = promptsWere
+			end)
+			dialogueGui.Enabled = true
+			return nil
 		end
 		arrow.Visible = false
 		talkingSpeaker = line.speaker and speaker and speaker.name or nil

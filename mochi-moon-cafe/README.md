@@ -73,16 +73,18 @@ When you press Play:
 ```
 [MochiMoon] Remotes ready
 [MochiMoon] Path check (main street): ground top 0.00, path top 0.25   (one line per path)
-[MochiMoon] Info board built 19 studs in front of the spawn (4 flyers)
-[MochiMoon] Seat check (Bench): floor 0.25, bench top 1.95, seat top 2.15   (one line per seat)
-[MochiMoon] Seat check (cushion in Table for Two): floor 0.71, seat top 1.41
+[MochiMoon] Info board built left of the main path at (-12.5, 95.5), turned 25 degrees to the spawn: nearest edge 6.86 studs from the path centre line (walkway through the gate: 13.2 studs clear)
+[MochiMoon] Bench check at (6, 16): legs bottom 0.25, plaza cobbles 0.25   (one line per bench; "MISMATCH" would mean sunk or floating)
+[MochiMoon] Seat check (cushion in Table for Two): cushion bottom 0.71 on floor 0.71, top 1.41 (0.7 thick) at (-62, -90)
+[MochiMoon] Overlap: ... moved / skipped   (only if a prop would have gone through something)
 [MochiMoon] Fountain plaza built at the crossroads (cobble circle, fountain, 4 benches)
 [MochiMoon] Map edge built: hedges, fences, stone walls, bamboo and NN trees
 [MochiMoon] Fortune tent built (four posts, striped roof, walls, front counter, slip rack)
 [MochiMoon] Studio only: font test sign at the spawn (PatrickHand, Kalam, Fondamento, Merriweather)
 [MochiMoon] Lobby decorations placed
-[MochiMoon] Fumiko placed: feet on the floor at 0.50   (one line per person)
+[MochiMoon] Fumiko placed: feet bottom 0.50, surface 0.50   (one line per person)
 [MochiMoon] Madame Lune is sitting in her tent (legs bent): floor 0.40, stool top 1.40, feet at 0.40
+[MochiMoon] Sit prompt 7: Cushion at (47.4, 0.95, 34.0), seat 0.70 thick, a puffy cushion   (one line per Sit spot)
 [MochiMoon] Lobby built!
 [MochiMoon] Sign font: PatrickHand
 [MochiMoon] Collision groups ready (customers pass through each other)
@@ -237,7 +239,7 @@ with the mouse wheel, a finger, or the Up / Down arrow keys. **Close** puts it a
 | holdCup / holdKey / holdNote / putAway | Shows each held item in the hand, or puts it away |
 | eat | Lift the snack to your mouth, a bite comes off (it gets smaller), crumbs fall, the camera bobs while you chew, "nom" |
 | drink | Lift the bottle, tilt it, the level goes down, lower it |
-| read note / fortune / photo / flyer | Pick it up from the table, bring it close, hold it so you can read it, lower it |
+| read note / fortune / photo / flyer | Pick it up, bring it to the middle of the screen (the dialogue box and E prompts hide), hold it until you click, tap or press a key, then lower it |
 | feed koi | Dip into the bowl, pinch some food, toss it forward |
 
 Every note, fortune, photo and flyer in the game uses the reading motion (the line in
